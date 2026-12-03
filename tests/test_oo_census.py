@@ -1,0 +1,337 @@
+"""객체지향 읽기의 귀결 (docs/ses-platform/23_object_oriented_ses.md).
+
+23 문서는 정해야 할 것 1, 4, 5 의 답을 제안하고 그 귀결을 수로 적는다. 이 시험은 그 수를 tools/oo_census.py 의
+계산과 견준다. 제안은 뜻이 아니다. ses_core 는 바뀌지 않았고, 이 시험은 제안을 구현했다고 말하지 않는다.
+문서의 표와 계산이 어긋나지 않게 붙들 뿐이다. "지금"의 칸은 지금의 도구가 낸 것이다.
+
+작은 문서 전체(73,693개)는 묶음마다 23번째 문서만 본다(3,209개). 전부는 다음으로 돌린다.
+  python tools/oo_census.py --bounded
+  SES_BOUNDED=all python -m pytest tests/test_oo_census.py
+"""
+
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
+sys.path.insert(0, os.path.dirname(__file__))
+
+import oo_census as census  # noqa: E402
+
+ALL = os.environ.get("SES_BOUNDED") == "all"
+
+
+@pytest.fixture(scope="module")
+def witnesses():
+    return census.witnesses()
+
+
+def body(w: dict, members: str, sigma=None) -> dict:
+    found = [b for b in w["bodies"] if "+".join(b["members"]) == members and (sigma is None or b["sigma"] == sigma)]
+    assert len(found) == 1, (members, sigma)
+    return found[0]
+
+
+# ---------------------------------------------------------------------------
+# 정해야 할 것 1: 병합체의 분해
+# ---------------------------------------------------------------------------
+
+COUNTS = {
+    # 문서: (지금, 읽기 A, 읽기 B, 읽기 C, 읽기 L, 읽기 G). 저마다 [변이, 핵 적격]
+    "D1-1": ([3, 2], [3, 3], [4, 4], [4, 4], [2, 1], [3, 3]),
+    "D1-2": ([2, 2], [2, 2], [3, 3], [3, 3], [2, 2], [2, 2]),
+    "D1-2 수 없음": ([2, 1], [2, 2], [3, 3], [3, 3], [2, 1], [2, 2]),
+    "D1-2 수를 바꿈": ([2, 2], [2, 2], [3, 3], [3, 3], [2, 2], [2, 2]),
+    "D1-3": ([4, 4], [4, 3], [8, 8], [8, 8], [4, 4], [4, 3]),
+    "D1-3 바탕의 수 없음": ([4, 3], [4, 3], [8, 8], [8, 8], [4, 3], [4, 3]),
+    "D1-4": ([4, 2], [4, 4], [5, 5], [5, 5], [4, 3], [4, 3]),
+    "D1-5": ([4, 4], [5, 4], [6, 5], [6, 5], [4, 4], [4, 2]),
+    "D1-6": ([2, 1], [2, 2], [3, 3], [2, 2], [2, 1], [2, 2]),
+    "D4-2": ([9, 4], [9, 9], [16, 16], [16, 16], [4, 1], [9, 9]),
+    "D5-1": ([1, 1], [1, 1], [1, 1], [1, 1], [1, 1], [1, 1]),
+    "D5-1 바탕을 놓음": ([4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4]),
+    "D5-2": ([2, 2], [2, 2], [2, 2], [2, 2], [2, 2], [2, 2]),
+    "D5-3": ([1, 1], [1, 1], [1, 1], [1, 1], [1, 1], [1, 1]),
+    "D5-4": ([2, 2], [2, 2], [2, 2], [2, 2], [2, 2], [2, 2]),
+}
+
+
+def test_the_small_documents_have_the_counts_the_document_gives(witnesses):
+    assert set(witnesses) == set(COUNTS)
+    for name, want in COUNTS.items():
+        w = witnesses[name]
+        assert tuple(w[k] for k in ("now", "a", "b", "c", "l", "g")) == want, name
+
+
+def test_the_most_specific_owner_gives_the_decomposition_under_reading_a(witnesses):
+    # theory.md 2.4절의 문서. 지금은 바탕의 a 가 되거나 정하지 못한다. 읽기 A 에서는 대안 E 가 b 나 c 를 낸다
+    e = body(witnesses["D1-1"], "R+E")
+    assert (e["owners"], e["frontier"]) == (["R", "E"], ["E"])
+    assert (e["now"], e["a"], e["b"]) == ("a, 정하지 못함", "b, c", "a, b, c")
+    # 대안이 필수 포트를 더한 문서. 지금은 수가 정한다. 읽기 A 는 수와 무관하게 대안의 분해다
+    assert [body(witnesses[n], "R+E")["now"] for n in ("D1-2", "D1-2 수를 바꿈", "D1-2 수 없음")] == \
+        ["a", "b", "정하지 못함"]
+    assert [body(witnesses[n], "R+E")["a"] for n in ("D1-2", "D1-2 수를 바꿈", "D1-2 수 없음")] == ["b", "b", "b"]
+
+
+def test_the_readings_set_beside_the_proposal(witnesses):
+    # 읽기 L (ROADMAP 에 적혀 있던 권고): 모든 분해가 수로 겨룬다. 2.4절의 문서에서는 a 와 b 가 같은 자리여서 정하지 못한다
+    assert body(witnesses["D1-1"], "R+E")["l"] == "정하지 못함"
+    assert [body(witnesses[n], "R+E")["l"] for n in ("D1-2", "D1-2 수를 바꿈", "D1-2 수 없음")] == \
+        ["a", "b", "정하지 못함"]
+    # 읽기 C: 같은 이름이면 더 구체적인 구성원의 것이 덮고, 다른 이름이면 모두 후보다
+    same = body(witnesses["D1-6"], "R+E")
+    assert (same["a"], same["b"], same["c"]) == ("a", "E.a, R.a", "a")
+    assert body(witnesses["D1-2 수 없음"], "R+E")["c"] == "a, b"
+    # 위아래로 놓인 구성원이 같은 이름을 쓴 것은 약한 꼴의 W8 이 받는다
+    assert len(witnesses["D1-6"]["w8"]) == 1 and witnesses["D1-6"]["w8_unrelated"] == []
+    # 바탕의 참인 규칙은 읽기 C 에서 대안의 분해를 밀어낸다 (D1-5 의 v == 2 에서는 바탕의 규칙이 거짓이다)
+    assert body(witnesses["D1-5"], "R+E", {"v": 2})["c"] == "a, b, c"
+
+
+def test_reading_a_loses_two_things(witnesses):
+    # 바탕이 무관한 두 주인 사이를 가르지 못한다
+    both = body(witnesses["D1-3"], "X+A+C")
+    assert (both["frontier"], both["now"], both["a"]) == (["A", "C"], "ax", "정하지 못함")
+    assert body(witnesses["D1-3 바탕의 수 없음"], "X+A+C")["now"] == "정하지 못함"
+    # 가려진 바탕이 끝 주인의 참인 규칙 둘 사이를 가르지 못한다
+    tied = body(witnesses["D1-5"], "R+E", {"v": 1})
+    assert (tied["now"], tied["a"], tied["b"]) == ("a", "정하지 못함", "정하지 못함")
+    assert body(witnesses["D1-5"], "R+E", {"v": 2})["a"] == "b, c"
+
+
+def test_a_rule_keeps_its_meaning_under_reading_a(witnesses):
+    # 바탕의 aspect 는 규칙이 없고 대안의 aspect 는 v == 1 이다. 규칙이 거짓인 v == 2 에서도 대안의 분해가 된다
+    assert [body(witnesses["D1-4"], "R+E", {"v": v})["a"] for v in (1, 2)] == ["b", "b"]
+    assert [body(witnesses["D1-4"], "R+E", {"v": v})["b"] for v in (1, 2)] == ["b", "a, b"]
+
+
+def test_a_false_rule_that_excludes(witnesses):
+    """읽기 G: 읽기 A 에 더해 규칙이 거짓인 분해는 고를 수 없다. 23 문서 5.1절이 권하는 읽기다. 결정 1의 읽기와는 따로 정한다."""
+    # 대안의 분해가 v == 1 하나뿐이면 v == 2 에서 대안은 낼 분해가 없다. 가려진 바탕의 a 로 돌아가지 않는다
+    assert [body(witnesses["D1-4"], "R+E", {"v": v})["g"] for v in (1, 2)] == ["b", "정하지 못함"]
+    # 규칙이 없는 문서에서는 읽기 A 와 같다
+    for name in ("D1-1", "D1-2", "D1-3", "D1-6", "D4-2"):
+        assert witnesses[name]["g"] == witnesses[name]["a"], name
+
+
+def test_the_requirement_on_the_added_port_is_met_only_by_the_derived_decomposition():
+    """D1-2 의 근거. 지금의 도구로 본다. 바탕의 분해가 이기면 대안이 더한 필수 포트 ack 가 구동되지 않는다."""
+    from ses_core import load_ses_dict, local
+    found = {name: [(f.code, f.message) for f in local.check(load_ses_dict(census.WITNESSES[name]))[0]]
+             for name in ("D1-2", "D1-2 수를 바꿈")}
+    assert [code for code, _ in found["D1-2"]] == ["C4"]
+    assert "self.ack" in found["D1-2"][0][1]
+    assert found["D1-2 수를 바꿈"] == []
+
+
+# ---------------------------------------------------------------------------
+# 정해야 할 것 4: 자리를 가리킨 분해의 결정
+# ---------------------------------------------------------------------------
+
+def test_the_decision_table_of_the_section_2_4_document(witnesses):
+    table = {tuple(keep): (now, new, new_a) for keep, now, new, new_a in witnesses["D1-1"]["decision4"]}
+    assert table == {
+        ("a",): (2, 2, 1), ("b",): (0, 0, 1), ("c",): (0, 0, 1), ("~",): (1, 1, 0),
+        ("a", "b"): (1, 2, 2), ("a", "c"): (1, 2, 2), ("a", "~"): (3, 3, 1), ("b", "c"): (0, 0, 2),
+        ("b", "~"): (1, 1, 1), ("c", "~"): (1, 1, 1),
+        ("a", "b", "c"): (1, 2, 3), ("a", "b", "~"): (3, 3, 2), ("a", "c", "~"): (3, 3, 2), ("b", "c", "~"): (1, 1, 2),
+        ("a", "b", "c", "~"): (3, 3, 3),
+    }
+    # 지금의 읽기에서는 남길 것을 늘리면 변이가 준다. 제안한 읽기에서는 늘거나 그대로다
+    assert table[("a",)][0] > table[("a", "b")][0]
+    for keep, (_, new, new_a) in table.items():
+        for more, (_, new2, new_a2) in table.items():
+            if set(keep) < set(more):
+                assert new <= new2 and new_a <= new_a2
+
+
+def test_the_same_definition_in_two_places(witnesses):
+    table = {tuple(keep): (now, new, new_a) for keep, now, new, new_a in witnesses["D4-2"]["decision4"]}
+    assert table[("a",)] == (6, 6, 3)
+    assert table[("a", "b")] == (3, 6, 6)
+    assert table[("a", "b", "c")] == (3, 6, 9)
+
+
+def test_decisions_under_the_proposals(witnesses):
+    rows = {name: {str(choices): (now, a_old, a_new) for choices, now, a_old, a_new in witnesses[name]["decisions"]}
+            for name in ("D1-1", "D4-2")}
+    one = rows["D1-1"]
+    # 정의를 가리킨 결정. 가려진 주인에게도 물으면 더 구체적인 주인이 있는 변이가 모두 지워진다 (가운데 칸)
+    assert one[str([{"at": "R", "aspect": "a"}])] == ([2, 2], [1, 1], [3, 3])
+    assert one[str([{"at": "E", "aspect": "b"}])] == ([1, 1], [2, 2], [2, 2])
+    assert one[str([{"at": "E", "aspect": ["b", "c"]}])] == ([1, 1], [3, 3], [3, 3])
+    assert one[str([{"path": ["R"], "aspect": ["a", "b"]}])] == ([1, 1], [1, 1], [2, 2])
+    two = rows["D4-2"]
+    assert two[str([{"at": "R", "aspect": "a"}])] == ([4, 4], [1, 1], [9, 9])
+    assert two[str([{"path": ["Top", "r1"], "aspect": ["a", "b"]}])] == ([3, 2], [3, 3], [6, 6])
+    # 정의를 가리킨 결정과 자리를 가리킨 결정이 어긋나면 변이가 없다. 덮지 않고 함께 적용된다
+    clash = [{"at": "R", "specialization": "s", "alternative": "D"},
+             {"path": ["Top", "r1"], "specialization": "s", "alternative": "E"}]
+    assert two[str(clash)] == ([0, 0], [0, 0], [0, 0])
+
+
+# ---------------------------------------------------------------------------
+# 정해야 할 것 5: extends 와 직접 놓인 대안
+# ---------------------------------------------------------------------------
+
+def test_a_directly_placed_alternative(witnesses):
+    w = witnesses["D5-1"]
+    assert w["direct"] == [["Root", "top", "Derived"]] and w["w6"] == []
+    assert w["now"] == [1, 1]                          # 지금: Derived 가 적은 것만 가진다
+    assert w["fixed"] == [2, 2]                        # 고정된 선택: 바탕의 mode 가 열린다
+    assert w["fixed_bodies"] == w["decided_bodies"] == [["Base", "Derived", "M1"], ["Base", "Derived", "M2"]]
+    assert witnesses["D5-1 바탕을 놓음"]["kind_other_everywhere"] == [0, 0]
+
+
+def test_documents_the_proposed_condition_refuses(witnesses):
+    assert witnesses["D5-2"]["w6"] == ["open B", "chain C"]             # 사슬 중간의 정의
+    assert witnesses["D5-3"]["w6"] == ["chain B"]                       # 구성원의 순서와 extends 의 순서가 갈린다
+    assert body(witnesses["D5-3"], "Base+A+B")["value_clash"] == ["x"]  # 지금의 도구는 값의 충돌로 본다
+    assert witnesses["D5-4"]["fixed"] == "순환"                         # 자기 대안을 부분으로 가진 분해
+
+
+# ---------------------------------------------------------------------------
+# 문헌의 예제와 저장소의 문서
+# ---------------------------------------------------------------------------
+
+def test_the_literature_examples_written_again_by_structure():
+    lit = census.literature()
+    assert [lit[n]["now"] for n in ("예제 7", "예제 10", "예제 12 적힌 수", "예제 12 수를 뒤집음")] == \
+        [[4, 4], [6, 4], [2, 2], [2, 2]]
+    for n in ("예제 7", "예제 10"):
+        assert lit[n]["now"] == lit[n]["a"] == lit[n]["b"] == lit[n]["c"] == lit[n]["l"] == lit[n]["g"]
+    assert [b["value_clash"] for b in lit["예제 7"]["bodies"]] == [["mb"]] * 4
+    written, turned = (body(lit[n], "a+e") for n in ("예제 12 적힌 수", "예제 12 수를 뒤집음"))
+    assert (written["now"], written["a"], written["c"], written["l"]) == ("aDEC", "eDEC", "aDEC, eDEC", "aDEC")
+    assert (turned["now"], turned["a"], turned["c"], turned["l"]) == ("eDEC", "eDEC", "aDEC, eDEC", "eDEC")
+
+
+def test_no_document_of_the_repository_changes():
+    repo = census.repository()
+    docs = repo["documents"]
+    assert len(docs) == 9
+    for rel, x in docs.items():
+        for key in ("w8", "direct", "bodies_two_owners", "a_changed", "b_changed", "c_changed", "l_changed", "g_changed",
+                    "bodies_false_rule_choosable", "priorities", "abstract",
+                    "bodies_with_attribute_clash", "bodies_with_attribute_set_twice", "alternatives_with_ports",
+                    "alternatives_redeclaring"):
+            assert x[key] == 0, (rel, key)
+        assert x["w6"] == [] and x["extends"] == x["alternatives"], rel
+    total = {k: sum(x[k] for x in docs.values()) for k in
+             ("definitions", "alternatives", "bodies", "rules", "alternatives_with_attributes",
+              "alternatives_with_decompositions", "bases_with_decompositions")}
+    assert total == {"definitions": 114, "alternatives": 32, "bodies": 22, "rules": 4,
+                     "alternatives_with_attributes": 11, "alternatives_with_decompositions": 1,
+                     "bases_with_decompositions": 1}
+    sets = repo["decision_sets"]
+    assert len(sets) == 12
+    assert {k: sum(x[k] for x in sets.values()) for k in
+            ("choose", "decomposition", "placed", "placed_decomposition", "set", "set_placed")} == \
+        {"choose": 8, "decomposition": 0, "placed": 0, "placed_decomposition": 0, "set": 6, "set_placed": 2}
+
+
+# ---------------------------------------------------------------------------
+# 작은 문서 전체
+# ---------------------------------------------------------------------------
+
+SAMPLE = {
+    "documents": 3209, "bodies": 11518, "bodies_two_owners": 7554, "bodies_chained": 7413,
+    "bodies_frontier_two": 729, "a_frontier_two_decided": 296, "a_frontier_two_amb": 433, "a_amb_removed": 2849,
+    "a_dec_changed": 1672, "a_amb_added": 94, "a_amb_added_unrelated": 49, "a_amb_added_one_owner": 45,
+    "a_stuck_only_now": 1931, "b_amb_removed": 2762, "b_dec_changed": 3076, "b_amb_added": 90,
+    "c_amb_removed": 2762, "c_dec_changed": 3076, "c_amb_added": 90, "c_differs_from_b": 48, "l_amb_removed": 995,
+    "l_dec_changed": 1030, "l_amb_added": 531, "now_base_only": 2058, "c_base_only": 1490, "l_base_only": 1747,
+    "docs_a_changed": 1896, "docs_b_changed": 2724, "docs_c_changed": 2724, "docs_l_changed": 1247,
+    "docs_counts_a_differ": 1706, "docs_ill_now": 1996, "docs_ill_a": 955, "docs_ill_b": 996, "docs_ill_c": 996,
+    "docs_ill_l": 2007, "variants_now": 22464, "wf_now": 16800, "variants_a": 22589, "wf_a": 20482,
+    "variants_b": 46707, "wf_b": 44902, "variants_c": 46632, "wf_c": 44827, "variants_l": 20688, "wf_l": 15487,
+    "docs_w6": 17, "docs_w8": 321, "docs_w8_unrelated": 321, "docs_direct": 5, "docs_fixed_cyclic": 5,
+    "d4_decisions": 82615, "d4_same": 63460, "d4_more": 16559, "d4_fewer": 2591, "d4_incomparable": 5,
+    "d4_pairs": 196609, "d4_now_shrinks": 21091, "docs_d4_now_shrinks": 2447, "docs_d4_differs": 2470,
+    "da_checked": 4433, "da_w8_violated_checked": 125, "da_w8_violated_fails": 94, "da_cyclic": 26,
+    "bodies_false_rule_choosable": 3040, "bodies_only_false_rules": 2182,
+    "g_amb_removed": 24, "g_dec_changed": 775, "g_amb_added": 1267, "docs_g_changed": 1257, "docs_ill_g": 1439,
+    "variants_g": 21136, "wf_g": 17787, "da_rule_contradicts": 550,
+}
+FULL = {
+    "documents": 73693, "bodies": 265089, "bodies_two_owners": 174123, "bodies_chained": 170846,
+    "bodies_frontier_two": 16678, "a_frontier_two_decided": 6832, "a_frontier_two_amb": 9846,
+    "a_amb_removed": 65952, "a_dec_changed": 38732, "a_amb_added": 2215, "a_amb_added_unrelated": 1095,
+    "a_amb_added_one_owner": 1120, "a_stuck_only_now": 44731, "b_amb_removed": 63623, "b_dec_changed": 70731,
+    "b_amb_added": 2184, "c_amb_removed": 63623, "c_dec_changed": 70731, "c_amb_added": 2184,
+    "c_differs_from_b": 1142, "l_amb_removed": 23057, "l_dec_changed": 23675, "l_amb_added": 12023,
+    "now_base_only": 47711, "c_base_only": 34152, "l_base_only": 40610, "docs_a_changed": 43689,
+    "docs_b_changed": 62583, "docs_c_changed": 62583, "docs_l_changed": 28484, "docs_counts_a_differ": 39210,
+    "docs_ill_now": 45819, "docs_ill_a": 21927, "docs_ill_b": 22972, "docs_ill_c": 22972, "docs_ill_l": 45706,
+    "variants_now": 526045, "wf_now": 396260, "variants_a": 527881, "wf_a": 480717, "variants_b": 1076827,
+    "wf_b": 1034622, "variants_c": 1075186, "wf_c": 1032981, "variants_l": 485265, "wf_l": 366534, "docs_w6": 378,
+    "docs_w8": 7337, "docs_w8_unrelated": 7337, "docs_direct": 126, "docs_fixed_cyclic": 126,
+    "d4_decisions": 1900049, "d4_same": 1459346, "d4_more": 381141, "d4_fewer": 59362, "d4_incomparable": 200,
+    "d4_pairs": 4524508, "d4_now_shrinks": 484356, "docs_d4_now_shrinks": 56200, "docs_d4_differs": 56660,
+    "da_checked": 101533, "da_w8_violated_checked": 2828, "da_w8_violated_fails": 2175, "da_cyclic": 606,
+    "bodies_false_rule_choosable": 69955, "bodies_only_false_rules": 50564,
+    "g_amb_removed": 504, "g_dec_changed": 17625, "g_amb_added": 29166, "docs_g_changed": 28904, "docs_ill_g": 32969,
+    "variants_g": 494863, "wf_g": 419111, "da_rule_contradicts": 12787,
+}
+# 문서가 성질로 적은 것. 반례가 하나라도 있으면 0 이 아니다
+HOLDS = ("property_ga_counterexamples", "property_ga_iff_fails", "na_mismatches_w6_holds", "da_fails",
+         "d4_new_shrinks", "b_amb_without_true_rule", "docs_b_fewer_wf_than_a_no_rules", "load_errors",
+         "d4_places_skipped", "da_refused_by_loader",
+         # 위아래로 놓인 구성원만 같은 이름의 분해를 가진 문서는 작은 문서 전체에 없다. 그 경우는 D1-6 하나로만 보았다
+         "da_w8_stacked_checked")
+
+
+@pytest.fixture(scope="module")
+def bounded():
+    return census.bounded(jobs=(os.cpu_count() or 1) if ALL else 1, step=1 if ALL else 23)
+
+
+def test_the_counts_over_the_small_documents(bounded):
+    want = FULL if ALL else SAMPLE
+    assert {k: bounded["total"].get(k, 0) for k in want} == want
+
+
+def test_the_four_properties_have_no_counterexample(bounded):
+    """(가) 주인들이 위아래로 놓이지 않으면 읽기 A 는 지금과 같다. (나) W6' 아래에서 구성원의 순서는 extends 의
+    순서다. (다) 직접 놓인 대안은 바탕을 놓고 그 선택을 결정한 것과 같다. (라) 제안한 결정 4 의 읽기에서 남길 것을
+    늘리면 변이가 줄지 않는다."""
+    assert {k: bounded["total"].get(k, 0) for k in HOLDS} == dict.fromkeys(HOLDS, 0)
+    assert bounded["total"]["da_checked"] > 0 and bounded["total"]["d4_pairs"] > 0
+
+
+def test_what_the_proposed_conditions_refuse(bounded):
+    fam = bounded["families"]
+    # W6' 은 한 정의가 두 주인의 대안인 묶음 F11 을 모두 거부하고 다른 묶음에서는 아무것도 거부하지 않는다
+    assert {f for f, st in fam.items() if st.get("docs_w6")} == {"F11"}
+    assert fam["F11"]["docs_w6"] == fam["F11"]["documents"]
+    assert fam["F11"]["na_mismatches_w6_violated"] > 0
+    # W8 은 같은 이름의 specialization 이나 분해가 한 병합체에 든 문서를 거부한다. 묶음 F4, F7, F8 에만 있다
+    assert {f for f, st in fam.items() if st.get("docs_w8")} == {"F4", "F7", "F8"}
+    # 성질 (다)가 깨지는 것은 W8 을 어긴 문서뿐이다
+    assert bounded["total"]["da_w8_violated_fails"] > 0
+    # 고정된 선택의 읽기에서 자기 대안을 부분으로 가진 분해는 순환이다. 그런 문서는 묶음 F9 에만 있다
+    assert {f for f, st in fam.items() if st.get("docs_direct")} == {"F9"}
+    assert fam["F9"]["docs_fixed_cyclic"] == fam["F9"]["docs_direct"]
+
+
+def test_reading_a_is_today_where_owners_do_not_stack():
+    """성질 (가)를 한 문서에서. 무관한 두 주인만 있는 병합체에서는 끝 주인이 주인 전부다."""
+    from ses_core import folded, load_ses_dict
+    doc = load_ses_dict(census.WITNESSES["D1-3 바탕의 수 없음"])
+    S = folded.Semantics(doc)
+    for mu in S.members("X", {}):
+        if not census.chained(doc, mu):
+            assert census.frontier(doc, mu) == S.owners(mu)
+    doc = load_ses_dict(census._unrelated(None))
+    assert census.frontier(doc, folded.Semantics(doc).members("X", {})[0]) == ["A", "C"]
+
+
+def test_the_census_does_not_change_the_tool():
+    """세는 스크립트는 ses_core 를 고치지 않는다. 지금의 뜻은 그대로다."""
+    from ses_core import folded, load_ses_dict
+    doc = load_ses_dict(census.WITNESSES["D1-1"])
+    vs = list(folded.Semantics(doc).variants())
+    assert len(vs) == 3 and folded.above(1, 2) and not folded.above(2, 1)
