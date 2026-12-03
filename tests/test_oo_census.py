@@ -193,6 +193,15 @@ def test_documents_the_proposed_condition_refuses(witnesses):
     assert witnesses["D5-4"]["fixed"] == "순환"                         # 자기 대안을 부분으로 가진 분해
 
 
+def test_a_fixed_selection_against_a_selection_rule():
+    """저장소의 예에서 W9 가 막는 것. 부분 Buffer 를 그 대안 FifoBuffer 로 바꿔 놓는다(파일은 고치지 않는다)."""
+    r = census.fixed_against_rule()
+    assert r["direct"] == [["ProcessingSystem", "pipelineDec", "FifoBuffer"]] and r["w6"] == []
+    assert r["now"] == [15, 15] and r["local"] == {"C1": 3}     # 지금: 바탕의 포트가 없어 결합이 걸린다
+    assert r["fixed"] == [8, 8]                                 # policy 가 priority 인 변수 값 7개에서 병합체가 없다
+    assert r["w9"] == [["ProcessingSystem", "pipelineDec", "FifoBuffer", 1]]
+
+
 # ---------------------------------------------------------------------------
 # 문헌의 예제와 저장소의 문서
 # ---------------------------------------------------------------------------
@@ -222,10 +231,12 @@ def test_no_document_of_the_repository_changes():
         assert x["w6"] == [] and x["extends"] == x["alternatives"], rel
     total = {k: sum(x[k] for x in docs.values()) for k in
              ("definitions", "alternatives", "bodies", "rules", "alternatives_with_attributes",
-              "alternatives_with_decompositions", "bases_with_decompositions")}
+              "alternatives_with_decompositions", "bases_with_decompositions",
+              "specializations", "specializations_with_rule", "alternatives_under_rule")}
     assert total == {"definitions": 114, "alternatives": 32, "bodies": 22, "rules": 4,
                      "alternatives_with_attributes": 11, "alternatives_with_decompositions": 1,
-                     "bases_with_decompositions": 1}
+                     "bases_with_decompositions": 1,
+                     "specializations": 16, "specializations_with_rule": 3, "alternatives_under_rule": 6}
     sets = repo["decision_sets"]
     assert len(sets) == 12
     assert {k: sum(x[k] for x in sets.values()) for k in

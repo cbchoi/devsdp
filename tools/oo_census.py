@@ -18,6 +18,7 @@
              정하지 못한다. 주인이 하나이면 지금과 같다. 수의 방향은 지금의 것(작은 수가 앞선다)으로 둔다.
   W6'        d 가 b 를 extends 하는 것은 d 가 b 의 specialization 하나의 대안인 것과 같다.
   고정된 선택  W6' 아래에서, 부분으로 직접 놓인 대안은 그 바탕을 놓고 그 대안을 고른 것이다.
+  W9         직접 놓인 대안까지의 사슬에서, 선택 규칙은 어느 변수 값에서도 그 사슬과 다른 대안을 내지 않는다.
   W8         있을 수 있는 병합체 안에서 specialization 과 분해의 이름이 서로 다르다.
   결정 4     자리를 가리킨 분해의 결정 (자리, W)는 "그 구성요소의 분해의 이름이 W 에 있다"이다. 분해를 정할 수
              없는 상태는 W 에 "~" 가 있을 때만 남는다. 빠졌거나 분해 주인이 없는 구성요소에는 묻지 않는다.
@@ -364,6 +365,21 @@ def cyclic_when_fixed(doc: m.SesDocument) -> bool:
         state[d] = 2
         return False
     return visit(doc.root.name)
+
+
+def w9(doc: m.SesDocument, functions=None) -> list:
+    """W9 를 어긴 것들: 직접 놓인 파생 정의 가운데, 선택 규칙이 그 사슬과 다른 대안을 내는 변수 값이 있는 것.
+
+    (분해를 가진 정의, 분해, 부분의 정의, 병합체 선택이 없는 변수 값의 수)를 낸다. 변수 값은 그 바탕의 병합체가
+    보는 변수에 대한 것만이다. W6' 을 지키는 문서에만 쓴다.
+    """
+    S = FixedSelection(doc, functions)
+    out = []
+    for owner, x, d in direct(doc):
+        empty = sum(not S.members(d, sigma) for sigma in scoped(doc, chain(doc, d)[0]))
+        if empty:
+            out.append((owner, x, d, empty))
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -1087,6 +1103,11 @@ def repository() -> dict:
             "definitions": len(doc.entities),
             "extends": sum(e.extends is not None for e in doc.entities.values()),
             "alternatives": len(where),
+            "specializations": sum(len(e.specializations) for e in doc.entities.values()),
+            "specializations_with_rule": sum(sp.select is not None for e in doc.entities.values()
+                                             for sp in e.specializations.values()),
+            "alternatives_under_rule": sum(len(sp.alternatives) for e in doc.entities.values()
+                                           for sp in e.specializations.values() if sp.select is not None),
             "w6": [f"{k} {n}" for k, n in w6_prime(doc)],
             "w8": len(w8(doc)),
             "direct": len(direct(doc)),
@@ -1116,6 +1137,27 @@ def repository() -> dict:
             "set_placed": sum(o.path is not None for o in ds.set),
         }
     return out
+
+
+RELINKED = ("docs/ses-platform/examples/processing_system.ses.yaml", "Buffer", "FifoBuffer")
+
+
+def fixed_against_rule() -> dict:
+    """저장소의 예 하나에서 고정된 선택이 선택 규칙과 어긋나는 것을 본다. 파일은 고치지 않는다.
+
+    처리 시스템의 부분 Buffer 를 그 대안 FifoBuffer 로 바꿔 놓는다(tests/test_diagnose.py 의 한 시험이 만드는
+    문서다). Buffer 의 선택 규칙은 변수 policy 가 priority 이면 다른 대안을 낸다.
+    """
+    from ses_core import local, safeyaml
+    rel, base, alt = RELINKED
+    d = safeyaml.load(os.path.join(ROOT, rel))
+    for e in d["entities"].values():
+        for a in (e.get("aspects") or {}).values():
+            a["parts"] = [{"def": alt, "alias": base} if p == base else p for p in a.get("parts") or []]
+    doc = load_ses_dict(d)
+    return {"direct": [list(x) for x in direct(doc)], "w6": w6_prime(doc), "w9": [list(x) for x in w9(doc)],
+            "now": list(counts(F.Semantics(doc))[:2]), "fixed": list(counts(FixedSelection(doc))[:2]),
+            "local": dict(collections.Counter(f.code for f in local.check(doc)[0]))}
 
 
 # ---------------------------------------------------------------------------
@@ -1240,6 +1282,13 @@ def report(result: dict) -> None:
               f"대안 가운데 속성을 더함 {x['alternatives_with_attributes']} 포트를 더함 {x['alternatives_with_ports']} "
               f"바탕의 것을 다시 적음 {x['alternatives_redeclaring']} 분해를 가짐 {x['alternatives_with_decompositions']} "
               f"분해를 가진 바탕 {x['bases_with_decompositions']}")
+    docs = result["repository"]["documents"].values()
+    print(f"저장소의 문서 전체: specialization {sum(x['specializations'] for x in docs)}, "
+          f"선택 규칙을 가진 것 {sum(x['specializations_with_rule'] for x in docs)}, "
+          f"그 대안 {sum(x['alternatives_under_rule'] for x in docs)}")
+    r = result["fixed_against_rule"]
+    print(f"처리 시스템에서 Buffer 자리에 FifoBuffer 를 직접 놓음: 지금 {_pair(r['now'])}  고정된 선택 {_pair(r['fixed'])}  "
+          f"W9 를 어김 {r['w9']}  지금의 국소 검사 {r['local']}")
     ds = result["repository"]["decision_sets"]
     print(f"저장소의 결정 집합 {len(ds)}개: 결정 {sum(x['choose'] for x in ds.values())}, "
           f"분해의 결정 {sum(x['decomposition'] for x in ds.values())}, "
@@ -1282,7 +1331,8 @@ def main() -> int:
     ap.add_argument("--json", default=None)
     args = ap.parse_args()
     started = time.time()
-    result = {"witnesses": witnesses(), "literature": literature(), "repository": repository()}
+    result = {"witnesses": witnesses(), "literature": literature(), "repository": repository(),
+              "fixed_against_rule": fixed_against_rule()}
     if args.bounded is not None:
         result["bounded"] = bounded(args.bounded or None, args.jobs, args.step)
     report(result)
