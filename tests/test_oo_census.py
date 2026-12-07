@@ -503,7 +503,8 @@ def test_the_counts_over_the_small_documents(bounded):
 def test_the_four_properties_have_no_counterexample(bounded):
     """(가) 주인들이 위아래로 놓이지 않으면 읽기 A 는 지금과 같다. (나) W6' 아래에서 구성원의 순서는 extends 의
     순서다. (다) 직접 놓인 대안은 바탕을 놓고 그 선택을 결정한 것과 같다. 작은 문서 전체가 본 것은 그 자리에 닿는
-    부분이 하나뿐인 쌍이다. 닿는 부분이 둘이고 놓은 정의가 다르면 깨진다(D5-6). (라) 제안한 결정 4 의 읽기에서
+    부분이 하나뿐이고 그 부분이 닿는 자리도 하나뿐인 쌍이다. 닿는 부분이 둘이고 놓은 정의가 다르면 깨진다(D5-6).
+    한 부분이 여러 자리에 닿는데 결정을 한 자리에만 걸어도 깨진다(23 문서 4.1절. 이 시험은 그 꼴을 만들지 않는다). (라) 제안한 결정 4 의 읽기에서
     남길 것을 늘리면 변이가 줄지 않는다."""
     assert {k: bounded["total"].get(k, 0) for k in HOLDS} == dict.fromkeys(HOLDS, 0)
     assert bounded["total"]["da_checked"] > 0 and bounded["total"]["d4_pairs"] > 0
