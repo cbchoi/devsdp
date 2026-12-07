@@ -562,6 +562,70 @@ def test_the_marker_counts_over_the_small_documents(markers):
     assert {k: v for k, v in markers["total"].items() if v} == want
 
 
+# 23 문서의 본문이 적은 전체 실행의 수. 문장의 {열쇠} 자리에 FULL 과 MARKERS_FULL 의 수를 넣은 것이 문서에 있어야 한다.
+# 그 두 표는 SES_BOUNDED=all 일 때 스크립트의 계산과 견준다. 그러므로 본문의 수, 시험에 적은 수, 계산이 한 줄로 이어진다.
+# 요약(0.1절), 11절, 12절처럼 같은 수를 되풀이해 적은 곳은 읽지 않는다
+BODY_SENTENCES = (
+    "분해 주인이 있는 것은 {bodies}개다. 주인이 둘 이상인 것이 {bodies_two_owners}개, 주인이 위아래로 놓인 것이 "
+    "{bodies_chained}개, 끝 주인이 둘 이상인 것이 {bodies_frontier_two}개다.",
+    "바탕의 수가 가르던 것이 {a_amb_added_unrelated}개(D1-3의 꼴), 가려진 바탕이 끝 주인의 참인 규칙 둘 사이를 가르던 것이 "
+    "{a_amb_added_one_owner}개(D1-5의 꼴)다.",
+    "끝 주인이 둘 이상인 {bodies_frontier_two}개 가운데 읽기 A에서 정하지 못하는 조합이 없는 것이 {a_frontier_two_decided}개, "
+    "있는 것이 {a_frontier_two_amb}개다.",
+    "작은 문서 전체에서 변이가 {variants_now}개에서 {variants_cf}개가 된다.",
+    "작은 문서 전체에서는 {docs_w6}개이고 모두 묶음 F11(함께 쓰임)이다.",
+    "작은 문서에서 만든 {da_checked}쌍에서 어긋난 것은 0이다.",
+    "W8을 어긴 문서에서 만든 {da_w8_violated_checked}쌍 가운데는 {da_w8_violated_fails}쌍이 어긋난다.",
+    "가운데 {da_rule_contradicts}쌍에 그런 변수 값이 있다.",
+    "파생 정의를 직접 놓은 문서 {docs_direct}개(모두 묶음 F9)",
+    "W에 선택지 하나를 더한 {d4_pairs}쌍 가운데 지금의 읽기는 {d4_now_shrinks}쌍(문서 {docs_d4_now_shrinks}개)에서 변이를 잃고, "
+    "제안한 읽기는 0쌍에서 잃는다.",
+    "결정 {d4_decisions}개 가운데 두 읽기가 같은 것이 {d4_same}개, 제안이 더 남기는 것이 {d4_more}개, 덜 남기는 것이 "
+    "{d4_fewer}개, 서로 견줄 수 없는 것이 {d4_incomparable}개다.",
+    "작은 문서 전체에서는 {docs_w8}개다(묶음 F4에",
+    "그런 결정이 지금의 뜻에서 {mk_now_place}개 가운데 {mk_now_place_one_marker_fails}개, 읽기 A에서 {mk_a_place}개 가운데 "
+    "{mk_a_place_one_marker_fails}개다.",
+    "지금의 조항은 모두 적힌다({mk_now_def}개 가운데 0개. 정리 9 그대로다). 읽기 A의 조항(끝 주인에게만 묻는다)은 "
+    "{mk_a_def}개 가운데 {mk_a_def_one_marker_fails}개가 적히지 않는다.",
+    "자리를 가리킨 것 {split_place}개(지금의 뜻과 읽기 A를 합친 수)와 정의를 가리킨 것 {split_def}개",
+    "병합체 {bodies}개 가운데 {bodies_false_rule_choosable}개에, 참인 규칙이 하나도 없으면서",
+    "{bodies_false_rule_choosable_end_owner}개에서는 그런 주인이 끝 주인이고, {bodies_only_false_rules}개에서는",
+    "지금의 뜻에서 {bodies_false_rule_in_dec_now}개, 읽기 A에서 {bodies_false_rule_in_dec_a}개다.",
+    "읽기 A에서 읽기 G로 바꾸면 {g_amb_added}개 병합체가 정해짐에서 정하지 못함으로 가고, {g_dec_changed}개에서 고를 수 있는 "
+    "분해가 줄고, {g_amb_removed}개가 정하지 못함에서 정해짐으로 간다. 부적격인 변이가 있는 문서는 {docs_ill_a}개에서 "
+    "{docs_ill_g}개로 는다.",
+    "읽기 G의 변이 {mk_g_variants}개 가운데 {mk_g_outside_tree}개(문서 {mk_g_docs_outside_tree}개)는",
+    "{g_amb_added}개에서 {g2_amb_added}개로 줄 뿐이고, 읽기 G와 결과가 다른 병합체는 {g_differs_from_g2}개다.",
+    "결과가 달라지는 병합체는 {bodies}개 가운데 {a_flip_differs_from_a}개다.",
+    "끝 주인이 둘 이상인 병합체는 {bodies_frontier_two}개이고 그 가운데 {a_frontier_two_amb}개에 정하지 못하는 조합이 있다.",
+)
+# 4.2절의 표 "작은 문서 전체에서의 결과"의 줄. 줄마다 (지금의 수의 열쇠 또는 None, 읽기마다의 열쇠의 틀)
+BODY_TABLE = ((None, "{}_amb_removed"), (None, "{}_amb_added"), (None, "{}_dec_changed"), (None, "{}_same"),
+              (None, "docs_{}_changed"), ("docs_ill_now", "docs_ill_{}"), ("variants_now", "variants_{}"),
+              ("wf_now", "wf_{}"), ("now_base_only", "{}_base_only"))
+
+
+def test_the_numbers_in_the_body_of_the_document_are_those_of_the_full_run():
+    """23 문서의 본문을 읽는다. 옮겨 적다가 틀린 수는 여기서 잡힌다."""
+    n = dict(FULL, **MARKERS_FULL)
+    n["split_place"] = 2 * (n["mk_now_place"] + n["mk_a_place"])
+    n["split_def"] = 2 * (n["mk_now_def"] + n["mk_a_def"])
+    n["a_base_only"] = 0                                    # 읽기 A 에서는 정의에 의해 0 이다
+    for r in ("a", "c", "cf", "l", "flip"):
+        n[r + "_same"] = n["bodies"] - n[r + "_amb_removed"] - n[r + "_amb_added"] - n[r + "_dec_changed"]
+    with open(DOCUMENT, encoding="utf-8") as f:
+        text = f.read()
+    written = {k: format(v, ",") for k, v in n.items()}
+    for sentence in BODY_SENTENCES:
+        assert sentence.format(**written) in text, sentence
+    table, = [t for t in tables("4. 세 결정") if t[0][0] == "지금에 견준 것"]
+    head, rows = table
+    assert head[1:] == ["읽기 A", "읽기 C", "읽기 CF", "읽기 L", "방향만 뒤집음"] and len(rows) == len(BODY_TABLE)
+    for row, (now, key) in zip(rows, BODY_TABLE):
+        assert now is None or "지금 " + written[now] + ")" in row[0], row[0]
+        assert row[1:] == [written[key.format(COLUMNS[title])] for title in head[1:]], row[0]
+
+
 def test_reading_g_picks_a_marker_node_that_today_s_tree_does_not_have(markers):
     """읽기 G 에서는 주인이 하나뿐인 병합체도 참인 규칙이 없으면 정하지 못한다. 정의 9 는 그런 주인에게 표시 노드를
     두지 않는다. 그래서 읽기 G 의 변이 가운데 지금의 펼친 나무에 없는 "~" 를 고르는 것이 있다."""
