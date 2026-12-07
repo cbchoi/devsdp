@@ -12,6 +12,8 @@
              있으면 규칙이 참인 것들 가운데 홀로 앞선 것이다.
   읽기 G     규칙의 뜻을 바꾼 것. 읽기 A 에 더해, 규칙이 거짓인 분해는 그 주인이 고를 수 없다. 참인 규칙이 없는
              주인은 규칙이 없는 분해 가운데서 고르고, 고를 것이 없으면 그 병합체의 분해를 정하지 못한다.
+  읽기 G2    읽기 G 의 견줄 갈래. 낼 분해가 없는 끝 주인은 빼고 나머지가 겨룬다. 모두 낼 것이 없을 때만 정하지
+             못한다.
   읽기 C     견줄 읽기. 읽기 B 와 같되, 같은 이름의 분해는 더 구체적인 구성원의 것이 덜 구체적인 것을 덮는다.
   읽기 L     견줄 읽기. ROADMAP 의 정해야 할 것 1 에 적혀 있던 권고(문헌 도구에 맞춘다)다. 주인이 둘 이상인
              병합체에서는 규칙이 거짓이 아닌 모든 분해가 수로 겨루고 홀로 앞선 것이 그 병합체의 분해다. 없으면
@@ -22,12 +24,16 @@
   W8         있을 수 있는 병합체 안에서 specialization 과 분해의 이름이 서로 다르다.
   결정 4     자리를 가리킨 분해의 결정 (자리, W)는 "그 구성요소의 분해의 이름이 W 에 있다"이다. 분해를 정할 수
              없는 상태는 W 에 "~" 가 있을 때만 남는다. 빠졌거나 분해 주인이 없는 구성요소에는 묻지 않는다.
+  표시 노드  펼친 나무의 "~" 를 까닭에 따라 가려졌다(^), 밀렸다(~), 정하지 못했다(?)로 나누어, 제안한 결정이
+             배제할 노드의 집합으로 적히는가를 본다.
 
 쓰는 법
   python tools/oo_census.py                      작은 문서들, 문헌 예제, 저장소의 문서. 몇 초
   python tools/oo_census.py --bounded            tests/bounded_docs.py 의 73,693개도. 4 코어에서 몇 분
   python tools/oo_census.py --bounded F1 F9      일부 묶음
   python tools/oo_census.py --bounded --step 23  묶음마다 23번째 문서만
+  python tools/oo_census.py --markers            표시 노드의 측정도. 23번째마다의 3,209개. 1분 안쪽
+  python tools/oo_census.py --markers 1          표시 노드의 측정을 73,693개 전부에
   python tools/oo_census.py --json 파일          결과를 JSON 으로도 적는다
 
 문서는 고정된 순서로 나오므로 결과는 일꾼의 수와 무관하다. 수는 tests/test_oo_census.py 가 붙든다.
@@ -55,6 +61,7 @@ from ses_core import LoadError, ext_attr, load_ses, load_ses_dict  # noqa: E402
 from ses_core import decisions as dec  # noqa: E402
 from ses_core import folded as F  # noqa: E402
 from ses_core import model as m  # noqa: E402
+from ses_core import unfold as U  # noqa: E402
 from ses_core.algebra import AlgebraError  # noqa: E402
 
 TILDE = F.NO_DECOMPOSITION
@@ -98,17 +105,27 @@ class ReadingA(F.Semantics):
         return frontier(self.doc, mu)
 
 
-def guarded(S: F.Semantics, owners: list, sigma: dict) -> tuple:
-    """읽기 G 의 (Dec, Amb). 주인들은 끝 주인이다."""
+def guarded(S: F.Semantics, owners: list, sigma: dict, drop_empty: bool = False) -> tuple:
+    """읽기 G 의 (Dec, Amb). 주인들은 끝 주인이다.
+
+    낼 수 있는 분해가 없는 주인이 하나라도 있으면 정하지 못한다. drop_empty 이면 견줄 갈래(G2)다. 그런 주인은 빼고
+    나머지가 겨루며, 모두 낼 것이 없을 때만 정하지 못한다.
+    """
     doc = S.doc
-    demands = []
+    demands, giving = [], []
     for y in owners:
         fams = F.decompositions(doc.entities[y])
         forced = [x for x in fams if x.rule is not None and F.value(x.rule, sigma, S.functions)]
         free = [[x] for x in fams if x.rule is None]
         if not forced and not free:
+            if drop_empty:
+                continue
             return [], True                               # 이 주인이 낼 수 있는 분해가 없다
         demands.append([forced] if forced else free)
+        giving.append(y)
+    if not giving:
+        return [], True
+    owners = giving
     dec, ambiguous = [], False
     for combo in product(*demands):
         pool = [(y, x) for y, group in zip(owners, combo) for x in group]
@@ -128,6 +145,13 @@ class ReadingG(F.Semantics):
 
     def outcomes(self, owners: list, sigma: dict) -> tuple:
         return guarded(self, owners, sigma)
+
+
+class ReadingG2(ReadingG):
+    """읽기 G 의 견줄 갈래. 낼 것이 없는 끝 주인은 빼고 나머지가 겨룬다."""
+
+    def outcomes(self, owners: list, sigma: dict) -> tuple:
+        return guarded(self, owners, sigma, drop_empty=True)
 
 
 class ReadingB(F.Semantics):
@@ -265,6 +289,11 @@ def direct(doc: m.SesDocument) -> list:
     return out
 
 
+def derived_root(doc: m.SesDocument) -> bool:
+    """뿌리가 파생 정의인가. 부분으로 적히지 않았어도 그 정의가 그대로 한 구성요소가 된다."""
+    return doc.root.extends is not None
+
+
 def w8(doc: m.SesDocument, functions=None, unrelated_only: bool = False) -> list:
     """W8 을 어긴 것들: (놓인 정의, 병합체의 구성원들, 겹친 이름들).
 
@@ -326,6 +355,7 @@ class FixedSelection(F.Semantics):
     """부분으로 놓인 정의 d 의 병합체 선택은, d 의 맨 위 바탕의 병합체 선택 가운데 d 까지의 선택을 따르는 것이다.
 
     선택 규칙은 그대로 본다. 규칙이 고정된 선택과 다른 대안을 내는 변수 값에서는 병합체 선택이 없다.
+    뿌리가 파생 정의일 때도 같다. members 가 뿌리에도 쓰이므로 뿌리는 맨 위 바탕을 놓고 뿌리까지를 고른 것이다.
     """
 
     def free(self, d: str, sigma: dict) -> list:
@@ -364,18 +394,21 @@ def cyclic_when_fixed(doc: m.SesDocument) -> bool:
             return True
         state[d] = 2
         return False
-    return visit(doc.root.name)
+    top = doc.root.name
+    while doc.entities[top].extends is not None:           # 뿌리가 파생 정의이면 그 바탕들도 쓰인다
+        top = doc.entities[top].extends
+    return visit(top) or visit(doc.root.name)
 
 
 def w9(doc: m.SesDocument, functions=None) -> list:
     """W9 를 어긴 것들: 직접 놓인 파생 정의 가운데, 선택 규칙이 그 사슬과 다른 대안을 내는 변수 값이 있는 것.
 
     (분해를 가진 정의, 분해, 부분의 정의, 병합체 선택이 없는 변수 값의 수)를 낸다. 변수 값은 그 바탕의 병합체가
-    보는 변수에 대한 것만이다. W6' 을 지키는 문서에만 쓴다.
+    보는 변수에 대한 것만이다. W6' 을 지키는 문서에만 쓴다. 뿌리가 파생 정의이면 뿌리도 본다(앞의 둘은 None 이다).
     """
     S = FixedSelection(doc, functions)
     out = []
-    for owner, x, d in direct(doc):
+    for owner, x, d in direct(doc) + ([(None, None, doc.root.name)] if derived_root(doc) else []):
         empty = sum(not S.members(d, sigma) for sigma in scoped(doc, chain(doc, d)[0]))
         if empty:
             out.append((owner, x, d, empty))
@@ -422,6 +455,193 @@ def obeys_all_proposed(rest: F.Restriction, doc: m.SesDocument, root: str, sigma
             if c.count is not None and not rest.count_ok(pos, c.owner, c.dec, c.count):
                 return False
     return True
+
+
+# ---------------------------------------------------------------------------
+# 표시 노드를 까닭에 따라 나눈다
+# ---------------------------------------------------------------------------
+
+HIDDEN, LOST, STUCK_MARK = "^", "~", "?"
+
+
+def tagged(S: F.Semantics, sigma: dict, kappa: F.Comp, hide: bool) -> dict:
+    """변이가 고르는 노드에서 꼬리표로. folded.Semantics.nodes 와 같은 노드이되 "~" 를 까닭에 따라 셋으로 나눈다.
+
+    가려졌다(^): hide 이고 그 구성원이 끝 주인이 아니다. 밀렸다(~): 그 구성요소의 분해를 다른 주인이 냈다.
+    정하지 못했다(?): 그 구성요소가 stuck 이다. 꼬리표는 분해의 노드와 표시 노드에만 있고
+    (자리, 구성원, 종류, 분해의 이름)이다. 종류는 aspect, gone, hidden, lost, stuck 이다.
+    """
+    doc, out = S.doc, {}
+    for name, v in sigma.items():
+        out[(S.root, "$" + name)] = None
+        out[(S.root, "$" + name, str(v))] = None
+
+    def member(mu: F.Member, at: tuple, c: F.Comp, pos: tuple, ends) -> None:
+        out[at] = None
+        if F.decompositions(doc.entities[mu.name]):
+            if c.state == F.GONE:
+                out[at + ("-",)] = (pos, mu.name, "gone", None)
+            elif c.state == F.SPLIT and c.owner == mu.name:
+                a = at + (c.dec if c.count is None else f"{c.dec}[{c.count}]",)
+                out[a] = (pos, mu.name, "aspect", c.dec)
+                for part, sub in c.parts:
+                    comp(sub, a + (part,), pos + (part,))
+            elif hide and mu.name not in ends:
+                out[at + (HIDDEN,)] = (pos, mu.name, "hidden", None)
+            elif c.state == F.SPLIT:
+                out[at + (LOST,)] = (pos, mu.name, "lost", None)
+            else:
+                out[at + (STUCK_MARK,)] = (pos, mu.name, "stuck", None)
+        for s, sub in mu.picks:
+            out[at + (s,)] = None
+            member(sub, at + (s, sub.name), c, pos, ends)
+
+    def comp(c: F.Comp, at: tuple, pos: tuple) -> None:
+        member(c.member, at, c, pos, set(frontier(doc, c.member)) if hide else None)
+
+    comp(kappa, (S.root,), (S.root,))
+    return out
+
+
+def one_marker(tags: dict) -> frozenset:
+    """지금의 표시로 되돌린 노드 집합. 가려졌다와 정하지 못했다를 "~" 로 적는다."""
+    return frozenset(n[:-1] + (TILDE,) if t is not None and t[2] in ("hidden", "stuck") else n
+                     for n, t in tags.items())
+
+
+def separable(node_sets: list, keep: list) -> bool:
+    """지울 변이마다, 남길 변이 어디에도 없는 노드가 있는가. 그래야 배제할 노드의 집합으로 그 결정을 적을 수 있다."""
+    kept: set = set()
+    for nodes, ok in zip(node_sets, keep):
+        if ok:
+            kept |= set(nodes)
+    return not any((not ok) and set(nodes) <= kept for nodes, ok in zip(node_sets, keep))
+
+
+def excludes(tag, choice: dict, names: set) -> bool:
+    """나눈 표시에서, 결정이 그 노드를 배제하는가. choice 는 {"path", "aspect"} 이거나 {"at", "aspect"} 다.
+
+    자리의 결정(제안한 읽기): 그 자리의 분해 노드 가운데 이름이 W 에 없는 것, 그리고 "~" 가 W 에 없으면 그 자리의 "?".
+    정의의 결정(읽기 A 의 조항): 그 정의의 분해 노드 가운데 이름이 W 에 없는 것, 그리고 "~" 가 W 에 없고 그 정의가
+    W 의 이름의 분해를 가지면 그 정의의 "~" 와 "?". 가려졌다(^)와 빠졌다(-)는 어느 결정도 배제하지 않는다.
+    """
+    if tag is None:
+        return False
+    pos, member, kind, name = tag
+    keep = set(choice["aspect"])
+    if "path" in choice:
+        if pos != tuple(choice["path"]):
+            return False
+        return (kind == "aspect" and name not in keep) or (kind == "stuck" and TILDE not in keep)
+    if member != choice["at"]:
+        return False
+    return (kind == "aspect" and name not in keep) or (
+        kind in ("lost", "stuck") and TILDE not in keep and bool(names & keep))
+
+
+def marker_split(d: dict, choice: dict, reading_a: bool) -> dict:
+    """결정 하나가 배제할 노드의 집합으로 적히는가를 지금의 표시와 나눈 표시에서 본다.
+
+    자리의 결정은 제안한 읽기(obeys_proposed)로, 정의의 결정은 읽기 A 와 함께 쓰는 조항(obeys_all_proposed)으로 읽는다.
+    """
+    doc = load_ses_dict(d)
+    S = ReadingA(doc) if reading_a else F.Semantics(doc)
+    vs = list(S.variants())
+    tags = [tagged(S, sigma, kappa, reading_a) for sigma, kappa in vs]
+    if "path" in choice:
+        pos, want = tuple(choice["path"]), frozenset(choice["aspect"])
+        keep = [obeys_proposed(dict(k.walk((S.root,))).get(pos), want) for _, k in vs]
+        names: set = set()
+    else:
+        rest = F.Restriction(doc, dec.DecisionSet(choose=(dec.Choice.from_dict(
+            {"at": choice["at"], "aspect": list(choice["aspect"])}),)))
+        keep = [obeys_all_proposed(rest, doc, S.root, s, k) for s, k in vs]
+        names = {x.name for x in F.decompositions(doc.entities[choice["at"]])}
+    avoid = [not any(excludes(t, choice, names) for t in tg.values()) for tg in tags]
+    return {"variants": len(vs), "kept": sum(keep),
+            "one_marker": separable([one_marker(t) for t in tags], keep),
+            "split_markers": separable([frozenset(t) for t in tags], keep),
+            "exact": avoid == keep}
+
+
+def wants(names: list):
+    """names 로 만든 비지 않은 집합 전부. 저마다 그대로 한 번, "분해를 내지 않는다"를 더해 한 번 낸다."""
+    for r in range(1, len(names) + 1):
+        for keep in combinations(names, r):
+            yield frozenset(keep)
+            yield frozenset(keep) | {TILDE}
+
+
+def marker_census(d: dict, limit: int = 6) -> collections.Counter:
+    """표시 노드에 걸린 두 가지를 작은 문서 하나에서 센다 (23 문서의 4.3절과 5.1절).
+
+    나무. 읽기마다 변이가 고르는 노드가 지금의 펼친 나무(theory.md 의 정의 9) 안에 있는가. 읽기 G 에서는 주인이
+    하나뿐이고 그 분해가 모두 규칙을 가진 병합체가 정하지 못할 수 있는데, 정의 9 는 그런 주인에게 표시 노드를
+    두지 않는다.
+
+    결정. 분해의 결정 하나가 배제할 노드의 집합으로 적히는가를 지금의 표시와 나눈 표시에서 본다. 지금의 뜻의
+    변이와 읽기 A 의 변이에서 따로 본다. 자리의 결정은 제안한 읽기(obeys_proposed)로 읽는다. 정의의 결정은
+    지금의 뜻의 변이에서는 지금의 조항(Restriction.obeys)으로, 읽기 A 의 변이에서는 읽기 A 와 함께 쓰는 조항
+    (obeys_all_proposed)으로 읽는다. 남길 것 W 는 그 자리에 올 수 있는 구성원들의(정의의 결정에서는 그 정의의)
+    분해 이름으로 만든 비지 않은 집합 전부이고, "분해를 내지 않는다"를 더한 것(_tilde)을 따로 센다. 지금의 도구가
+    그 W 를 받는가는 보지 않는다. 이름이 limit 개보다 많은 곳은 건너뛴다.
+
+    열쇠마다 셋을 센다. _one_marker_fails 는 지금의 표시에서, _split_fails 는 나눈 표시에서 배제할 노드의 집합으로
+    적히지 않는 결정의 수다. _not_exact 는 excludes 가 고른 노드를 피하는 변이가 결정을 따르는 변이와 다른 결정의 수다.
+    """
+    st: collections.Counter = collections.Counter(mk_documents=1)
+    doc = load_ses_dict(d)
+    tree = set(U.unfold(doc).tree.kinds)
+    for label, S in (("now", F.Semantics(doc)), ("a", ReadingA(doc)), ("g", ReadingG(doc))):
+        vs = list(S.variants())
+        st[f"mk_{label}_variants"] += len(vs)
+        outside = 0
+        for sigma, kappa in vs:
+            extra = S.nodes(sigma, kappa) - tree
+            if not extra:
+                continue
+            outside += 1
+            st[f"mk_{label}_outside_other_than_marker"] += any(n[-1] != TILDE for n in extra)
+            st[f"mk_{label}_outside_no_single_owner_stuck"] += not any(
+                c.state == F.STUCK and len(F.Semantics.owners(S, c.member)) == 1 for _, c in kappa.walk((S.root,)))
+        st[f"mk_{label}_outside_tree"] += outside
+        st[f"mk_{label}_docs_outside_tree"] += outside > 0
+        if label == "g":
+            continue
+        hide = label == "a"
+        tags = [tagged(S, sigma, kappa, hide) for sigma, kappa in vs]
+        split, single = [frozenset(t) for t in tags], [one_marker(t) for t in tags]
+        comps = [dict(kappa.walk((S.root,))) for _, kappa in vs]
+
+        def tally(key: str, choice: dict, names: set, keep: list) -> None:
+            st[key] += 1
+            st[key + "_one_marker_fails"] += not separable(single, keep)
+            st[key + "_split_fails"] += not separable(split, keep)
+            st[key + "_not_exact"] += keep != [not any(excludes(t, choice, names) for t in tg.values())
+                                               for tg in tags]
+
+        for pos in sorted({p for c in comps for p in c}):
+            names = sorted({x.name for y in F.possible_members(doc, pos) for x in F.decompositions(doc.entities[y])})
+            if not names or len(names) > limit:
+                continue
+            at = [c.get(pos) for c in comps]
+            for want in wants(names):
+                tally(f"mk_{label}_place" + ("_tilde" if TILDE in want else ""), {"path": pos, "aspect": want},
+                      set(), [obeys_proposed(c, want) for c in at])
+        owners = sorted({y for c in comps for cc in c.values() for y in cc.member.names()
+                         if F.decompositions(doc.entities[y])})
+        for y in owners:
+            names = sorted(x.name for x in F.decompositions(doc.entities[y]))
+            if len(names) > limit:
+                continue
+            rest = F.Restriction(doc, dec.DecisionSet(choose=(dec.Choice(at=y, aspect=(names[0],)),)))
+            for want in wants(names):
+                rest.give_at = {y: [want]}
+                keep = [obeys_all_proposed(rest, doc, S.root, s, k) if hide else rest.obeys(S.root, s, k)
+                        for s, k in vs]
+                tally(f"mk_{label}_def" + ("_tilde" if TILDE in want else ""), {"at": y, "aspect": want},
+                      set(names), keep)
+    return st
 
 
 def place_key(comp) -> tuple:
@@ -525,8 +745,11 @@ def examine_bodies(doc: m.SesDocument, functions=None) -> collections.Counter:
         front = frontier(doc, mu)
         if (front == owners) == chain_:
             st["property_ga_iff_fails"] += 1              # 끝 주인이 주인 전부인 것은 위아래로 놓인 주인이 없는 것과 같다
-        now = signature(S.outcomes(owners, sigma))
-        a = signature(S.outcomes(front, sigma))
+        raw_now, raw_a = S.outcomes(owners, sigma), S.outcomes(front, sigma)
+        now, a = signature(raw_now), signature(raw_a)
+        for key, raw in (("now", raw_now), ("a", raw_a)):  # 규칙이 거짓인 분해가 실제로 그 병합체의 분해가 될 수 있다
+            st[f"bodies_false_rule_in_dec_{key}"] += any(
+                x.rule is not None and not F.value(x.rule, sigma, functions) for _, x in raw[0])
         b = signature(pooled(S, owners, sigma))
         c = signature(pooled(S, owners, sigma, effective(doc, owners)))
         lit = signature(contest(S, owners, sigma))
@@ -537,6 +760,9 @@ def examine_bodies(doc: m.SesDocument, functions=None) -> collections.Counter:
         st["c_differs_from_b"] += b != c
         g = signature(guarded(S, front, sigma))
         st["g_" + change(a, g)] += 1                       # 읽기 A 에 견준 것
+        g2 = signature(guarded(S, front, sigma, drop_empty=True))
+        st["g2_" + change(a, g2)] += 1                     # 견줄 갈래: 낼 것이 없는 끝 주인은 뺀다
+        st["g_differs_from_g2"] += g != g2
         if chain_:                                         # 가장 구체적인 주인들의 분해가 하나도 될 수 없는 병합체
             for key, sig in (("now", now), ("b", b), ("c", c), ("l", lit)):
                 st[key + "_base_only"] += bool(sig[0]) and not any(y in front for y, _ in sig[0])
@@ -547,7 +773,8 @@ def examine_bodies(doc: m.SesDocument, functions=None) -> collections.Counter:
         quiet = [y for y in owners if not any(x.rule is not None and F.value(x.rule, sigma, functions)
                                               for x in F.decompositions(doc.entities[y]))]
         ruled = [y for y in quiet if any(x.rule is not None for x in F.decompositions(doc.entities[y]))]
-        st["bodies_false_rule_choosable"] += bool(ruled)   # 규칙이 거짓인 분해를 그 주인이 고를 수 있다 (정의 3)
+        st["bodies_false_rule_choosable"] += bool(ruled)   # 규칙이 거짓인 분해를 어느 주인이 요구로 낼 수 있다 (정의 3)
+        st["bodies_false_rule_choosable_end_owner"] += any(y in front for y in ruled)
         st["bodies_only_false_rules"] += any(
             all(x.rule is not None for x in F.decompositions(doc.entities[y])) for y in ruled)
         if change(now, a) == "amb_added":
@@ -678,6 +905,7 @@ def examine(d: dict, with_decisions: bool = True) -> collections.Counter:
     st.update(property_da(d))
     placed = direct(doc)
     st["docs_direct"] += bool(placed)
+    st["docs_root_extends"] += derived_root(doc)
     now = F.Semantics(doc)
     n_now, wf_now, vs_now = counts(now)
     n_a, wf_a, vs_a = counts(ReadingA(doc))
@@ -790,6 +1018,16 @@ def _placed(part) -> dict:
     })
 
 
+def _same_place(part) -> dict:
+    """뿌리 Top 의 두 분해 a1 과 a2 가 같은 이름 x 의 부분을 가진다. a1 의 것은 part 이고 a2 의 것은 Base 다."""
+    return _doc("Top", {
+        "Base": {"aspects": {"inner": {"parts": ["P"]}},
+                 "specializations": {"kind": {"alternatives": ["Derived", "Other"]}}},
+        "Derived": {"extends": "Base"}, "Other": {"extends": "Base"}, "P": {},
+        "Top": {"root": True, "aspects": {"a1": {"parts": [part]}, "a2": {"parts": [{"def": "Base", "alias": "x"}]}}},
+    })
+
+
 WITNESSES = {
     # 정해야 할 것 1
     "D1-1": _doc("R", _SECTION_2_4),
@@ -815,8 +1053,35 @@ WITNESSES = {
                                           "c": {"parts": ["Q"], "priority": 2, "rule": {"var": "v", "eq": 1}}}},
         "P": {}, "Q": {},
     }, variables={"v": {"type": "int", "range": [1, 2]}}),
+    # 무관한 두 끝 주인 가운데 하나가 낼 분해가 없는 변수 값이 있다 (읽기 G 와 그 견줄 갈래 G2 가 갈린다)
+    "D1-7": _doc("X", {
+        "X": {"root": True,
+              "specializations": {"s": {"alternatives": ["A", "A0"]}, "t": {"alternatives": ["C", "C0"]}}},
+        "A": {"extends": "X", "aspects": {"da": {"parts": ["Q"], "priority": 1, "rule": {"var": "v", "eq": 1}}}},
+        "C": {"extends": "X", "aspects": {"dc": {"parts": ["Q2"], "priority": 2}}},
+        "A0": {"extends": "X"}, "C0": {"extends": "X"}, "Q": {}, "Q2": {},
+    }, variables={"v": {"type": "int", "range": [1, 2]}}),
     # 정해야 할 것 4
     "D4-2": _doc("Top", _twice()),
+    # 자리의 결정이 지금의 표시 노드로는 배제할 노드의 집합으로 적히지 않는다. eq 와 mid 가 비긴다
+    "D4-3": _doc("X", {
+        "X": {"root": True, "aspects": {"hi": {"parts": ["P"], "priority": 1}, "eq": {"parts": ["P"], "priority": 3},
+                                        "lo": {"parts": ["P"], "priority": 5}},
+              "specializations": {"s": {"alternatives": ["Y", "Y0"]}}},
+        "Y": {"extends": "X", "aspects": {"mid": {"parts": ["P"], "priority": 3}}},
+        "Y0": {"extends": "X"}, "P": {},
+    }),
+    # 읽기 A 에서 정의의 결정이 지금의 표시 노드로는 적히지 않는다. 가려진 Y 와 밀린 Y 가 같은 "~" 를 고른다
+    "D4-4": _doc("X", {
+        "X": {"root": True,
+              "specializations": {"s": {"alternatives": ["Y", "Y0"]}, "t": {"alternatives": ["C", "C0"]}}},
+        "Y": {"extends": "X", "aspects": {"ya": {"parts": ["P"], "priority": 2}},
+              "specializations": {"u": {"alternatives": ["Z", "Z0"]}}},
+        "Z": {"extends": "Y", "aspects": {"za": {"parts": ["P"], "priority": 3}}},
+        "Z0": {"extends": "Y"}, "Y0": {"extends": "X"},
+        "C": {"extends": "X", "aspects": {"dc": {"parts": ["P"], "priority": 1}}},
+        "C0": {"extends": "X"}, "P": {},
+    }),
     # 정해야 할 것 5
     "D5-1": _placed("Derived"),
     "D5-1 바탕을 놓음": _placed({"def": "Base", "alias": "Derived"}),
@@ -840,6 +1105,16 @@ WITNESSES = {
         "X": {"aspects": {"xa": {"parts": ["B"]}}, "specializations": {"s": {"alternatives": ["A", "B"]}}},
         "A": {"extends": "X"}, "B": {"extends": "X"},
     }),
+    # 뿌리가 파생 정의다. 부분으로 적히지 않았어도 직접 놓인 것이다
+    "D5-5": _doc("Derived", {
+        "Base": {"specializations": {"kind": {"alternatives": ["Derived", "Other"]},
+                                     "mode": {"alternatives": ["M1", "M2"]}}},
+        "Derived": {"root": True, "extends": "Base"},
+        "Other": {"extends": "Base"}, "M1": {"extends": "Base"}, "M2": {"extends": "Base"},
+    }),
+    # 성질 (다)의 반례. 부모의 두 분해가 같은 이름의 부분에 서로 다른 정의를 놓았다
+    "D5-6": _same_place({"def": "Derived", "alias": "x"}),
+    "D5-6 바탕을 놓음": _same_place({"def": "Base", "alias": "x"}),
 }
 
 # 문헌 도구의 예제 가운데 구조만 이 형식으로 다시 적은 것. 이름과 수는 그 예제의 것이고 파일은 가져오지 않았다.
@@ -919,8 +1194,9 @@ def describe(d: dict) -> dict:
                  "w8": [list(x) for x in w8(doc)],
                  "direct": [list(x) for x in direct(doc)]}
     out["w8_unrelated"] = [list(x) for x in w8(doc, unrelated_only=True)]
+    out["root_extends"] = derived_root(doc)
     for key, cls in (("now", F.Semantics), ("a", ReadingA), ("b", ReadingB), ("c", ReadingC), ("l", ReadingL),
-                     ("g", ReadingG)):
+                     ("g", ReadingG), ("g2_counts", ReadingG2)):
         n, wf, _ = counts(cls(doc))
         out[key] = [n, wf]
     rows = []
@@ -939,9 +1215,11 @@ def describe(d: dict) -> dict:
                      "c": outcome_text(signature(pooled(S, owners, sigma, effective(doc, owners)))) if owners else "",
                      "l": outcome_text(signature(contest(S, owners, sigma))) if owners else "",
                      "g": outcome_text(signature(guarded(S, frontier(doc, mu), sigma))) if owners else "",
+                     "g2": outcome_text(signature(guarded(S, frontier(doc, mu), sigma, drop_empty=True)))
+                     if owners else "",
                      "type_clash": clash[0], "value_clash": clash[1]})
     out["bodies"] = rows
-    if out["direct"] and not out["w6"]:
+    if (out["direct"] or out["root_extends"]) and not out["w6"]:
         if cyclic_when_fixed(doc):
             out["fixed"] = "순환"
         else:
@@ -995,6 +1273,14 @@ def decided(d: dict, choices: list) -> list:
     return out
 
 
+# 표시 노드를 나누어 보는 결정들: (작은 문서, 결정, 읽기 A 인가, 글)
+MARKER_ROWS = [
+    ("D4-3", {"path": ["X"], "aspect": ["hi", "mid"]}, False, "자리 (X)의 분해는 hi 또는 mid, 지금의 정의 3"),
+    ("D4-3", {"path": ["X"], "aspect": ["hi", "mid"]}, True, "자리 (X)의 분해는 hi 또는 mid, 읽기 A"),
+    ("D4-4", {"at": "Y", "aspect": ["ya"]}, True, "정의 Y 의 분해는 ya, 읽기 A"),
+]
+SAME_PLACE = {"path": ["Top", "x"], "specialization": "kind", "alternative": "Derived"}
+
 DECISION_ROWS = {
     "D1-1": [
         [{"at": "R", "aspect": "a"}],
@@ -1038,6 +1324,11 @@ def witnesses() -> dict:
         WITNESSES["D5-1 바탕을 놓음"],
         [{"at": "Base", "specialization": "kind", "alternative": "Other"},
          {"path": ["Root", "Derived"], "specialization": "kind", "alternative": "Derived"}])
+    for name, choice, reading_a, _ in MARKER_ROWS:
+        out[name].setdefault("markers", {})["a" if reading_a else "now"] = marker_split(
+            WITNESSES[name], choice, reading_a)
+    # 성질 (다)의 반례. 고정된 선택은 부분에 붙고 결정은 자리에 붙는다
+    out["D5-6 바탕을 놓음"]["decided"] = restricted(WITNESSES["D5-6 바탕을 놓음"], [SAME_PLACE])
     return out
 
 
@@ -1111,6 +1402,7 @@ def repository() -> dict:
             "w6": [f"{k} {n}" for k, n in w6_prime(doc)],
             "w8": len(w8(doc)),
             "direct": len(direct(doc)),
+            "root_extends": int(derived_root(doc)),
             "bodies": st["bodies"],
             "bodies_two_owners": st["bodies_two_owners"],
             "a_changed": st["a_amb_removed"] + st["a_amb_added"] + st["a_dec_changed"],
@@ -1212,6 +1504,42 @@ def bounded(families=None, jobs: int = 0, step: int = 1) -> dict:
             "first": first, "step": step}
 
 
+def marker_work(job: tuple) -> tuple:
+    import bounded_docs
+    family, start, stop, stride, step = job
+    stats: collections.Counter = collections.Counter()
+    for i, d in enumerate(bounded_docs.FAMILIES[family]()):
+        if i < start or i >= stop or (i - start) % stride or i % step:
+            continue
+        stats.update(marker_census(copy.deepcopy(d)))
+    return family, stats
+
+
+def markers(families=None, jobs: int = 0, step: int = 23) -> dict:
+    """표시 노드의 측정을 작은 문서의 표본에 돌린다. step 이 1 이면 전부다."""
+    import bounded_docs
+    families = list(families or bounded_docs.FAMILIES)
+    jobs = jobs or os.cpu_count() or 1
+    sizes = {f: sum(1 for _ in bounded_docs.FAMILIES[f]()) for f in families}
+    todo = [(f, k, sizes[f], jobs * 4, step) for f in families for k in range(jobs * 4)]
+    per: dict = {f: collections.Counter() for f in families}
+    if jobs == 1:
+        results = map(marker_work, todo)
+    else:
+        pool = multiprocessing.Pool(jobs)
+        results = pool.imap_unordered(marker_work, todo)
+    for family, stats in results:
+        per[family].update(stats)
+    if jobs != 1:
+        pool.close()
+        pool.join()
+    total: collections.Counter = collections.Counter()
+    for f in families:
+        total.update(per[f])
+    return {"families": {f: dict(sorted(per[f].items())) for f in families}, "total": dict(sorted(total.items())),
+            "step": step}
+
+
 # ---------------------------------------------------------------------------
 # 적기
 # ---------------------------------------------------------------------------
@@ -1233,6 +1561,8 @@ def report(result: dict) -> None:
             extra += f"  W8 을 어김: {len(w['w8'])} (무관한 구성원만 보면 {len(w['w8_unrelated'])})"
         if "fixed" in w:
             extra += f"  고정된 선택: {_pair(w['fixed'])}"
+        if w["g2_counts"] != w["g"]:
+            extra += f"  G2 {_pair(w['g2_counts'])}"
         print(f"  {name}: 지금 {_pair(w['now'])}  A {_pair(w['a'])}  B {_pair(w['b'])}  C {_pair(w['c'])}  "
               f"L {_pair(w['l'])}  G {_pair(w['g'])}{extra}")
         for b in w["bodies"]:
@@ -1241,6 +1571,8 @@ def report(result: dict) -> None:
             if b["owners"]:
                 line += (f" 지금 [{b['now']}]  A [{b['a']}]  B [{b['b']}]  C [{b['c']}]  L [{b['l']}]"
                          f"  G [{b['g']}]")
+                if b["g2"] != b["g"]:
+                    line += f"  G2 [{b['g2']}]"
             if b["value_clash"] or b["type_clash"]:
                 line += f"  속성 충돌 {b['type_clash'] + b['value_clash']}"
             print(line)
@@ -1258,6 +1590,13 @@ def report(result: dict) -> None:
           f"바탕을 놓고 결정한 것의 병합체 {w['D5-1']['decided_bodies']}")
     print(f"D5-1 바탕을 놓음, 정의를 가리킨 kind=Other 와 자리를 가리킨 kind=Derived 를 함께: "
           f"{_pair(w['D5-1 바탕을 놓음']['kind_other_everywhere'])}")
+    print(f"성질 (다)의 반례, D5-6: 고정된 선택 {_pair(w['D5-6']['fixed'])}, "
+          f"바탕을 놓고 자리 (Top, x)에 kind=Derived 를 건 것 {_pair(w['D5-6 바탕을 놓음']['decided'])}")
+    for name, _, reading_a, what in MARKER_ROWS:
+        x = w[name]["markers"]["a" if reading_a else "now"]
+        print(f"표시 노드, {name}, {what}: 변이 {x['variants']} 남는 것 {x['kept']}  "
+              f"지금의 표시로 가를 수 있는가 {x['one_marker']}  나눈 표시로 {x['split_markers']}  "
+              f"배제할 노드의 집합이 정확한가 {x['exact']}")
     print("문헌 예제를 구조만 다시 적은 것")
     for name, x in result["literature"].items():
         print(f"  {name}: 지금 {_pair(x['now'])}  A {_pair(x['a'])}  B {_pair(x['b'])}  C {_pair(x['c'])}  "
@@ -1273,7 +1612,8 @@ def report(result: dict) -> None:
     print("저장소의 SES 문서")
     for rel, x in result["repository"]["documents"].items():
         print(f"  {rel}: 정의 {x['definitions']} extends {x['extends']} 대안 {x['alternatives']} "
-              f"W6' {len(x['w6'])} W8 {x['w8']} 직접 놓인 파생 정의 {x['direct']} 병합체 {x['bodies']} "
+              f"W6' {len(x['w6'])} W8 {x['w8']} 직접 놓인 파생 정의 {x['direct']} "
+              f"뿌리가 파생 정의 {x['root_extends']} 병합체 {x['bodies']} "
               f"주인 둘 이상 {x['bodies_two_owners']} A 에서 바뀜 {x['a_changed']} B 에서 바뀜 {x['b_changed']} "
               f"C 에서 바뀜 {x['c_changed']} L 에서 바뀜 {x['l_changed']} G 에서 바뀜 {x['g_changed']} "
               f"거짓인 규칙의 분해를 고를 수 있는 병합체 {x['bodies_false_rule_choosable']} "
@@ -1304,7 +1644,8 @@ def report(result: dict) -> None:
                 "docs_b_changed", "docs_c_changed", "docs_l_changed", "docs_ill_c", "docs_ill_l",
                 "docs_w8_unrelated",
                 "docs_counts_a_differ", "docs_counts_b_differ", "docs_ill_now", "docs_ill_a", "docs_ill_b",
-                "docs_w6", "docs_w8", "docs_direct", "docs_fixed", "docs_fixed_differs", "docs_fixed_cyclic",
+                "docs_w6", "docs_w8", "docs_direct", "docs_root_extends", "docs_fixed", "docs_fixed_differs",
+                "docs_fixed_cyclic",
                 "d4_decisions", "d4_same", "d4_more", "d4_fewer", "d4_incomparable", "d4_with_a_differs",
                 "docs_d4_differs", "d4_pairs", "d4_now_shrinks", "docs_d4_now_shrinks", "d4_new_shrinks",
                 "property_ga_counterexamples", "property_ga_iff_fails", "na_mismatches_w6_holds",
@@ -1312,15 +1653,32 @@ def report(result: dict) -> None:
                 "da_w8_stacked_fails", "da_w8_violated_checked", "da_w8_violated_fails", "da_cyclic",
                 "da_rule_contradicts",
                 "bodies_frontier_two", "a_frontier_two_decided", "a_frontier_two_amb",
-                "bodies_false_rule_choosable", "bodies_only_false_rules",
+                "bodies_false_rule_choosable", "bodies_only_false_rules", "bodies_false_rule_choosable_end_owner",
+                "bodies_false_rule_in_dec_now", "bodies_false_rule_in_dec_a",
                 "now_base_only", "b_base_only", "c_base_only", "l_base_only",
-                "g_amb_removed", "g_dec_changed", "g_amb_added", "docs_g_changed", "docs_ill_g", "da_refused_by_loader", "b_amb_without_true_rule",
+                "g_amb_removed", "g_dec_changed", "g_amb_added", "docs_g_changed", "docs_ill_g",
+                "g2_amb_removed", "g2_dec_changed", "g2_amb_added", "g_differs_from_g2",
+                "da_refused_by_loader", "b_amb_without_true_rule",
                 "docs_b_fewer_wf_than_a_no_rules", "load_errors", "d4_places_skipped"]
         print(f"작은 문서 전체 (step {b['step']})")
         print("  " + " | ".join(["묶음"] + keys))
         for f, st in list(b["families"].items()) + [("합계", b["total"])]:
             print("  " + " | ".join([f] + [str(st.get(k, 0)) for k in keys]))
         print("  묶음마다 처음 나온 문서의 번호:", json.dumps(b["first"], ensure_ascii=False))
+    if "markers" in result:
+        t = result["markers"]["total"]
+        print(f"표시 노드 (step {result['markers']['step']}, 문서 {t.get('mk_documents', 0)}개)")
+        print("  읽기 | 변이 | 지금의 펼친 나무에 없는 노드를 고르는 변이 | 그런 변이를 가진 문서")
+        for label, name in (("now", "지금"), ("a", "A"), ("g", "G")):
+            print(f"  {name} | {t.get(f'mk_{label}_variants', 0)} | {t.get(f'mk_{label}_outside_tree', 0)} | "
+                  f"{t.get(f'mk_{label}_docs_outside_tree', 0)}")
+        print("  변이 | 결정 | 수 | 지금의 표시에서 적히지 않음 | 나눈 표시에서 적히지 않음 | 고른 노드가 어긋남")
+        for label, name in (("now", "지금"), ("a", "A")):
+            for kind, what in (("place", "자리"), ("place_tilde", "자리, 분해를 내지 않는다를 남김"),
+                               ("def", "정의"), ("def_tilde", "정의, 분해를 내지 않는다를 남김")):
+                k = f"mk_{label}_{kind}"
+                print(f"  {name} | {what} | {t.get(k, 0)} | {t.get(k + '_one_marker_fails', 0)} | "
+                      f"{t.get(k + '_split_fails', 0)} | {t.get(k + '_not_exact', 0)}")
 
 
 def main() -> int:
@@ -1328,6 +1686,7 @@ def main() -> int:
     ap.add_argument("--bounded", nargs="*", default=None, metavar="묶음")
     ap.add_argument("--jobs", type=int, default=0)
     ap.add_argument("--step", type=int, default=1)
+    ap.add_argument("--markers", nargs="?", type=int, const=23, default=None, metavar="걸음")
     ap.add_argument("--json", default=None)
     args = ap.parse_args()
     started = time.time()
@@ -1335,6 +1694,8 @@ def main() -> int:
               "fixed_against_rule": fixed_against_rule()}
     if args.bounded is not None:
         result["bounded"] = bounded(args.bounded or None, args.jobs, args.step)
+    if args.markers is not None:
+        result["markers"] = markers(None, args.jobs, args.markers)
     report(result)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:

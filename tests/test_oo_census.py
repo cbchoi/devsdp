@@ -6,6 +6,7 @@
 
 작은 문서 전체(73,693개)는 묶음마다 23번째 문서만 본다(3,209개). 전부는 다음으로 돌린다.
   python tools/oo_census.py --bounded
+  python tools/oo_census.py --markers 1
   SES_BOUNDED=all python -m pytest tests/test_oo_census.py
 """
 
@@ -49,12 +50,18 @@ COUNTS = {
     "D1-4": ([4, 2], [4, 4], [5, 5], [5, 5], [4, 3], [4, 3]),
     "D1-5": ([4, 4], [5, 4], [6, 5], [6, 5], [4, 4], [4, 2]),
     "D1-6": ([2, 1], [2, 2], [3, 3], [2, 2], [2, 1], [2, 2]),
+    "D1-7": ([8, 8], [8, 8], [9, 9], [9, 9], [8, 8], [8, 6]),
     "D4-2": ([9, 4], [9, 9], [16, 16], [16, 16], [4, 1], [9, 9]),
+    "D4-3": ([6, 5], [4, 4], [7, 7], [7, 7], [4, 4], [4, 4]),
+    "D4-4": ([6, 6], [6, 6], [10, 10], [10, 10], [6, 6], [6, 6]),
     "D5-1": ([1, 1], [1, 1], [1, 1], [1, 1], [1, 1], [1, 1]),
     "D5-1 바탕을 놓음": ([4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4]),
     "D5-2": ([2, 2], [2, 2], [2, 2], [2, 2], [2, 2], [2, 2]),
     "D5-3": ([1, 1], [1, 1], [1, 1], [1, 1], [1, 1], [1, 1]),
     "D5-4": ([2, 2], [2, 2], [2, 2], [2, 2], [2, 2], [2, 2]),
+    "D5-5": ([1, 1], [1, 1], [1, 1], [1, 1], [1, 1], [1, 1]),
+    "D5-6": ([3, 3], [3, 3], [3, 3], [3, 3], [3, 3], [3, 3]),
+    "D5-6 바탕을 놓음": ([4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4]),
 }
 
 
@@ -117,6 +124,23 @@ def test_a_false_rule_that_excludes(witnesses):
         assert witnesses[name]["g"] == witnesses[name]["a"], name
 
 
+def test_reading_g_when_one_of_two_unrelated_end_owners_has_nothing_to_give(witnesses):
+    """읽기 G 의 견줄 갈래 G2. 낼 분해가 없는 끝 주인을 빼고 남은 끝 주인들끼리 겨룬다. 23 문서 5.1절은 G 를 권하고
+    G2 는 견주기만 한다. 둘이 갈리는 것은 무관한 끝 주인이 둘 이상이고 그 가운데 하나만 낼 분해가 없을 때다."""
+    w = witnesses["D1-7"]
+    assert (w["g"], w["g2_counts"]) == ([8, 6], [8, 7])
+    # v == 2 에서 A 의 하나뿐인 분해의 규칙이 거짓이다. 지금과 읽기 A 는 그 분해를 낸다. 읽기 G 는 정하지 못하고
+    # G2 는 남은 끝 주인 C 의 분해를 낸다
+    both = body(w, "X+A+C", {"v": 2})
+    assert (both["frontier"], both["now"], both["a"], both["g"], both["g2"]) == \
+        (["A", "C"], "da", "da", "정하지 못함", "dc")
+    one = body(w, "X+A+C", {"v": 1})
+    assert (one["g"], one["g2"]) == ("da", "da")
+    # 끝 주인이 하나뿐이면 G 와 G2 는 같다
+    for name in ("D1-4", "D1-5"):
+        assert witnesses[name]["g2_counts"] == witnesses[name]["g"], name
+
+
 def test_the_requirement_on_the_added_port_is_met_only_by_the_derived_decomposition():
     """D1-2 의 근거. 지금의 도구로 본다. 바탕의 분해가 이기면 대안이 더한 필수 포트 ack 가 구동되지 않는다."""
     from ses_core import load_ses_dict, local
@@ -173,6 +197,18 @@ def test_decisions_under_the_proposals(witnesses):
     assert two[str(clash)] == ([0, 0], [0, 0], [0, 0])
 
 
+def test_markers_split_by_cause(witnesses):
+    """펼친 나무는 분해를 내지 않은 구성원에게 "~" 하나를 준다. 제안한 결정 가운데 그 표시로는 배제할 노드의
+    집합으로 적히지 않는 것이 있다. 표시를 까닭에 따라 나누면(가려졌다, 밀렸다, 정하지 못했다) 적힌다."""
+    place = witnesses["D4-3"]["markers"]
+    # 자리 (X)의 분해는 hi 또는 mid. 지금의 정의 3 에서 eq 와 mid 가 비긴 변이 하나를 "~" 로는 가르지 못한다
+    assert place["now"] == {"variants": 6, "kept": 3, "one_marker": False, "split_markers": True, "exact": True}
+    assert place["a"] == {"variants": 4, "kept": 2, "one_marker": True, "split_markers": True, "exact": True}
+    # 정의 Y 의 분해는 ya. 읽기 A 에서 Y 가 Z 에 가려진 변이는 남고 Y 가 C 에 밀린 변이는 빠진다. 둘이 같은 "~" 를 고른다
+    assert witnesses["D4-4"]["markers"]["a"] == \
+        {"variants": 6, "kept": 5, "one_marker": False, "split_markers": True, "exact": True}
+
+
 # ---------------------------------------------------------------------------
 # 정해야 할 것 5: extends 와 직접 놓인 대안
 # ---------------------------------------------------------------------------
@@ -184,6 +220,26 @@ def test_a_directly_placed_alternative(witnesses):
     assert w["fixed"] == [2, 2]                        # 고정된 선택: 바탕의 mode 가 열린다
     assert w["fixed_bodies"] == w["decided_bodies"] == [["Base", "Derived", "M1"], ["Base", "Derived", "M2"]]
     assert witnesses["D5-1 바탕을 놓음"]["kind_other_everywhere"] == [0, 0]
+
+
+def test_a_derived_definition_as_the_root(witnesses):
+    """뿌리가 파생 정의이면 부분으로 적히지 않았어도 그 정의가 그대로 한 구성요소가 된다. 직접 놓인 것과 같은 일이
+    일어나는데 direct 는 부분만 보므로 따로 센다."""
+    w = witnesses["D5-5"]
+    assert w["direct"] == [] and w["root_extends"] is True and w["w6"] == []
+    assert w["now"] == [1, 1]                          # 지금: Derived 가 적은 것만 가진다
+    assert w["fixed"] == [2, 2]                        # 고정된 선택: 바탕의 mode 가 열린다
+
+
+def test_property_da_needs_every_part_at_the_place_to_place_the_same_definition(witnesses):
+    """성질 (다)의 반례. 고정된 선택은 부분에 붙고 결정은 자리에 붙는다. 뿌리의 두 분해가 같은 이름 x 의 부분에
+    하나는 Derived 를, 하나는 Base 를 놓았다. 고정된 선택의 변이는 3개다(a1 에서 1개, a2 에서 2개). 두 부분에 모두
+    Base 를 놓고 자리 (Top, x)에 kind=Derived 를 건 변이는 2개다."""
+    assert witnesses["D5-6"]["direct"] == [["Top", "a1", "Derived"]]
+    assert witnesses["D5-6"]["w6"] == [] and witnesses["D5-6"]["w8"] == []
+    assert witnesses["D5-6"]["fixed"] == [3, 3]
+    assert witnesses["D5-6 바탕을 놓음"]["now"] == [4, 4]
+    assert witnesses["D5-6 바탕을 놓음"]["decided"] == [2, 2]
 
 
 def test_documents_the_proposed_condition_refuses(witnesses):
@@ -223,7 +279,8 @@ def test_no_document_of_the_repository_changes():
     docs = repo["documents"]
     assert len(docs) == 9
     for rel, x in docs.items():
-        for key in ("w8", "direct", "bodies_two_owners", "a_changed", "b_changed", "c_changed", "l_changed", "g_changed",
+        for key in ("w8", "direct", "root_extends", "bodies_two_owners", "a_changed", "b_changed", "c_changed",
+                    "l_changed", "g_changed",
                     "bodies_false_rule_choosable", "priorities", "abstract",
                     "bodies_with_attribute_clash", "bodies_with_attribute_set_twice", "alternatives_with_ports",
                     "alternatives_redeclaring"):
@@ -264,7 +321,10 @@ SAMPLE = {
     "d4_pairs": 196609, "d4_now_shrinks": 21091, "docs_d4_now_shrinks": 2447, "docs_d4_differs": 2470,
     "da_checked": 4433, "da_w8_violated_checked": 125, "da_w8_violated_fails": 94, "da_cyclic": 26,
     "bodies_false_rule_choosable": 3040, "bodies_only_false_rules": 2182,
+    "bodies_false_rule_choosable_end_owner": 2090, "bodies_false_rule_in_dec_now": 1735,
+    "bodies_false_rule_in_dec_a": 2019,
     "g_amb_removed": 24, "g_dec_changed": 775, "g_amb_added": 1267, "docs_g_changed": 1257, "docs_ill_g": 1439,
+    "g2_amb_removed": 80, "g2_dec_changed": 758, "g2_amb_added": 1224, "g_differs_from_g2": 99,
     "variants_g": 21136, "wf_g": 17787, "da_rule_contradicts": 550,
 }
 FULL = {
@@ -284,7 +344,10 @@ FULL = {
     "d4_pairs": 4524508, "d4_now_shrinks": 484356, "docs_d4_now_shrinks": 56200, "docs_d4_differs": 56660,
     "da_checked": 101533, "da_w8_violated_checked": 2828, "da_w8_violated_fails": 2175, "da_cyclic": 606,
     "bodies_false_rule_choosable": 69955, "bodies_only_false_rules": 50564,
+    "bodies_false_rule_choosable_end_owner": 47932, "bodies_false_rule_in_dec_now": 39490,
+    "bodies_false_rule_in_dec_a": 46336,
     "g_amb_removed": 504, "g_dec_changed": 17625, "g_amb_added": 29166, "docs_g_changed": 28904, "docs_ill_g": 32969,
+    "g2_amb_removed": 1890, "g2_dec_changed": 17149, "g2_amb_added": 28284, "g_differs_from_g2": 2268,
     "variants_g": 494863, "wf_g": 419111, "da_rule_contradicts": 12787,
 }
 # 문서가 성질로 적은 것. 반례가 하나라도 있으면 0 이 아니다
@@ -292,7 +355,9 @@ HOLDS = ("property_ga_counterexamples", "property_ga_iff_fails", "na_mismatches_
          "d4_new_shrinks", "b_amb_without_true_rule", "docs_b_fewer_wf_than_a_no_rules", "load_errors",
          "d4_places_skipped", "da_refused_by_loader",
          # 위아래로 놓인 구성원만 같은 이름의 분해를 가진 문서는 작은 문서 전체에 없다. 그 경우는 D1-6 하나로만 보았다
-         "da_w8_stacked_checked")
+         "da_w8_stacked_checked",
+         # 뿌리가 파생 정의인 문서도 작은 문서 전체에 없다. 그 경우는 D5-5 하나로만 보았다
+         "docs_root_extends")
 
 
 @pytest.fixture(scope="module")
@@ -307,8 +372,9 @@ def test_the_counts_over_the_small_documents(bounded):
 
 def test_the_four_properties_have_no_counterexample(bounded):
     """(가) 주인들이 위아래로 놓이지 않으면 읽기 A 는 지금과 같다. (나) W6' 아래에서 구성원의 순서는 extends 의
-    순서다. (다) 직접 놓인 대안은 바탕을 놓고 그 선택을 결정한 것과 같다. (라) 제안한 결정 4 의 읽기에서 남길 것을
-    늘리면 변이가 줄지 않는다."""
+    순서다. (다) 직접 놓인 대안은 바탕을 놓고 그 선택을 결정한 것과 같다. 작은 문서 전체가 본 것은 그 자리에 닿는
+    부분이 하나뿐인 쌍이다. 닿는 부분이 둘이고 놓은 정의가 다르면 깨진다(D5-6). (라) 제안한 결정 4 의 읽기에서
+    남길 것을 늘리면 변이가 줄지 않는다."""
     assert {k: bounded["total"].get(k, 0) for k in HOLDS} == dict.fromkeys(HOLDS, 0)
     assert bounded["total"]["da_checked"] > 0 and bounded["total"]["d4_pairs"] > 0
 
@@ -326,6 +392,61 @@ def test_what_the_proposed_conditions_refuse(bounded):
     # 고정된 선택의 읽기에서 자기 대안을 부분으로 가진 분해는 순환이다. 그런 문서는 묶음 F9 에만 있다
     assert {f for f, st in fam.items() if st.get("docs_direct")} == {"F9"}
     assert fam["F9"]["docs_fixed_cyclic"] == fam["F9"]["docs_direct"]
+
+
+# ---------------------------------------------------------------------------
+# 표시 노드 (23 문서의 4.3절과 5.1절)
+# ---------------------------------------------------------------------------
+
+MARKERS_SAMPLE = {
+    "mk_documents": 3209, "mk_now_variants": 22464, "mk_a_variants": 22589, "mk_g_variants": 21136,
+    "mk_g_outside_tree": 37, "mk_g_docs_outside_tree": 27,
+    "mk_now_place": 40535, "mk_now_place_tilde": 40535, "mk_now_place_one_marker_fails": 2399,
+    "mk_a_place": 40535, "mk_a_place_tilde": 40535, "mk_a_place_one_marker_fails": 1005,
+    "mk_now_def": 13207, "mk_now_def_tilde": 13207,
+    "mk_a_def": 13194, "mk_a_def_tilde": 13194, "mk_a_def_one_marker_fails": 177,
+}
+MARKERS_FULL = {
+    "mk_documents": 73693, "mk_now_variants": 526045, "mk_a_variants": 527881, "mk_g_variants": 494863,
+    "mk_g_outside_tree": 832, "mk_g_docs_outside_tree": 683,
+    "mk_now_place": 931889, "mk_now_place_tilde": 931889, "mk_now_place_one_marker_fails": 56903,
+    "mk_a_place": 932074, "mk_a_place_tilde": 932074, "mk_a_place_one_marker_fails": 23941,
+    "mk_now_def": 302733, "mk_now_def_tilde": 302733,
+    "mk_a_def": 302461, "mk_a_def_tilde": 302461, "mk_a_def_one_marker_fails": 4343,
+}
+
+
+@pytest.fixture(scope="module")
+def markers():
+    return census.markers(jobs=(os.cpu_count() or 1) if ALL else 1, step=1 if ALL else 23)
+
+
+def test_the_marker_counts_over_the_small_documents(markers):
+    """세는 것은 모두 MARKERS 에 적은 것이고 나머지는 0 이다.
+
+    0 이어야 하는 것이 문서의 말이다. 지금의 뜻과 읽기 A 의 변이는 지금의 펼친 나무 밖의 노드를 고르지 않는다.
+    나눈 표시에서는 모든 결정이 배제할 노드의 집합으로 적히고(_split_fails), 23 문서가 적은 노드 집합이 바로 그것이다
+    (_not_exact). 지금의 표시에서 적히지 않는 것은 "분해를 내지 않는다"를 남기지 않은 결정뿐이고, 지금의 조항으로
+    읽은 정의의 결정은 지금의 표시에서도 모두 적힌다(정리 9)."""
+    want = MARKERS_FULL if ALL else MARKERS_SAMPLE
+    assert {k: v for k, v in markers["total"].items() if v} == want
+
+
+def test_reading_g_picks_a_marker_node_that_today_s_tree_does_not_have(markers):
+    """읽기 G 에서는 주인이 하나뿐인 병합체도 참인 규칙이 없으면 정하지 못한다. 정의 9 는 그런 주인에게 표시 노드를
+    두지 않는다. 그래서 읽기 G 의 변이 가운데 지금의 펼친 나무에 없는 "~" 를 고르는 것이 있다."""
+    d = {"ses": "1.0", "name": "R", "version": "0.1.0", "variables": {"v": {"type": "int", "range": [1, 2]}},
+         "entities": {"R": {"root": True, "aspects": {"a": {"parts": ["P"], "rule": {"var": "v", "eq": 1}}}},
+                      "P": {}}}
+    st = census.marker_census(d)
+    assert (st["mk_now_variants"], st["mk_now_outside_tree"]) == (2, 0)
+    assert (st["mk_a_variants"], st["mk_a_outside_tree"]) == (2, 0)
+    assert (st["mk_g_variants"], st["mk_g_outside_tree"]) == (2, 1)
+    total = markers["total"]
+    # 나무 밖의 노드는 모두 "~" 이고, 그런 변이마다 주인이 하나뿐인데 정하지 못한 구성요소가 있다
+    assert total["mk_g_outside_tree"] > 0
+    assert total.get("mk_g_outside_other_than_marker", 0) == 0
+    assert total.get("mk_g_outside_no_single_owner_stuck", 0) == 0
 
 
 def test_reading_a_is_today_where_owners_do_not_stack():
