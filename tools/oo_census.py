@@ -1120,6 +1120,16 @@ WITNESSES = {
         "C": {"extends": "X", "aspects": {"dc": {"parts": ["Q2"], "priority": 2}}},
         "A0": {"extends": "X"}, "C0": {"extends": "X"}, "Q": {}, "Q2": {},
     }, variables={"v": {"type": "int", "range": [1, 2]}}),
+    # 바탕의 규칙 둘이 변수 값을 빠짐없이 덮고 대안의 분해에는 규칙이 없다. 규칙의 뜻을 그대로 두고 모든 구성원의
+    # 분해를 한데 모아 읽으면(읽기 C) 대안의 분해는 어느 변수 값에서도 쓰이지 않는다
+    "D1-8": _doc("R", {
+        "R": {"root": True, "aspects": {"a": {"parts": ["P"], "rule": {"var": "v", "eq": 1}},
+                                        "a2": {"parts": ["P"], "rule": {"var": "v", "eq": 2}}},
+              "specializations": {"s": {"alternatives": ["D", "E"]}}},
+        "D": {"extends": "R"},
+        "E": {"extends": "R", "aspects": {"b": {"parts": ["Q"]}}},
+        "P": {}, "Q": {},
+    }, variables={"v": {"type": "int", "range": [1, 2]}}),
     # 정해야 할 것 4
     "D4-2": _doc("Top", _twice()),
     # 자리의 결정이 지금의 표시 노드로는 배제할 노드의 집합으로 적히지 않는다. eq 와 mid 가 비긴다

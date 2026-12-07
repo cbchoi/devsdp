@@ -51,6 +51,7 @@ COUNTS = {
     "D1-5": ([4, 4], [5, 4], [6, 5], [6, 5], [4, 4], [4, 2]),
     "D1-6": ([2, 1], [2, 2], [3, 3], [2, 2], [2, 1], [2, 2]),
     "D1-7": ([8, 8], [8, 8], [9, 9], [9, 9], [8, 8], [8, 6]),
+    "D1-8": ([4, 2], [4, 4], [4, 4], [4, 4], [4, 2], [4, 4]),
     "D4-2": ([9, 4], [9, 9], [16, 16], [16, 16], [4, 1], [9, 9]),
     "D4-3": ([6, 5], [4, 4], [7, 7], [7, 7], [4, 4], [4, 4]),
     "D4-4": ([6, 6], [6, 6], [10, 10], [10, 10], [6, 6], [6, 6]),
@@ -77,6 +78,7 @@ MORE = {
     "D1-5": ([6, 6], [5, 4]),
     "D1-6": ([2, 2], [2, 1]),
     "D1-7": ([9, 8], [8, 8]),
+    "D1-8": ([6, 6], [4, 2]),
     "D4-2": ([16, 16], [9, 4]),
     "D4-3": ([7, 7], [6, 5]),
     "D4-4": ([10, 10], [6, 6]),
@@ -137,6 +139,11 @@ def test_reading_c_with_rules_that_only_filter(witnesses):
     # 끝 주인의 분해가 모두 거짓인 규칙을 가졌으면 바탕의 분해만 남는다. 바탕이 막은 것이 아니고 대안이 자기 조건으로
     # 물러난 것이다
     assert body(witnesses["D1-5"], "R+E", {"v": 2})["cf_body"] == "a"
+    # D1-8: 바탕의 규칙 둘이 변수 값을 빠짐없이 덮고 대안의 b 에는 규칙이 없다. 규칙의 뜻을 그대로 두고 한데 모아
+    # 읽는 C 에서는 b 가 어느 값에서도 쓰이지 않는다. CF 에서는 늘 후보다. 읽기 A 에서는 b 하나다
+    covered = [body(witnesses["D1-8"], "R+E", {"v": v}) for v in (1, 2)]
+    assert [(x["now"], x["a"], x["c"], x["cf_body"]) for x in covered] == \
+        [("정하지 못함", "b", "a", "a, b"), ("정하지 못함", "b", "a2", "a2, b")]
     # 무관한 두 끝 주인. 낼 것이 있는 쪽의 분해가 후보다. 수는 쓰이지 않는다
     assert [body(witnesses["D1-7"], "X+A+C", {"v": v})["cf_body"] for v in (1, 2)] == ["da, dc", "dc"]
     # 규칙이 없는 문서에서는 읽기 C 와 같다
@@ -361,6 +368,55 @@ def test_no_document_of_the_repository_changes():
     assert {k: sum(x[k] for x in sets.values()) for k in
             ("choose", "decomposition", "placed", "placed_decomposition", "set", "set_placed")} == \
         {"choose": 8, "decomposition": 0, "placed": 0, "placed_decomposition": 0, "set": 6, "set_placed": 2}
+
+
+# ---------------------------------------------------------------------------
+# 문서의 표
+# ---------------------------------------------------------------------------
+
+DOCUMENT = os.path.join(os.path.dirname(__file__), "..", "docs", "ses-platform", "23_object_oriented_ses.md")
+COLUMNS = {"지금": "now", "읽기 A": "a", "읽기 C": "c", "읽기 CF": "cf", "읽기 L": "l", "읽기 G": "g",
+           "방향만 뒤집음": "flip"}
+
+
+def tables(section: str) -> list:
+    """23 문서의 한 절(## 로 시작하는 제목의 앞머리로 가리킨다)에 있는 표들. 표마다 (머리의 칸들, 줄들)이다."""
+    with open(DOCUMENT, encoding="utf-8") as f:
+        text = f.read()
+    assert text.count("\n## " + section) == 1, section
+    start = text.index("\n## " + section)
+    end = text.find("\n## ", start + 1)
+    out, rows = [], []
+    for line in text[start:end if end > 0 else len(text)].splitlines() + [""]:
+        if line.startswith("|"):
+            rows.append([c.strip() for c in line.strip().strip("|").split("|")])
+        elif rows:
+            out.append((rows[0], rows[2:]))
+            rows = []
+    return out
+
+
+def test_appendix_a_of_the_document_is_what_the_script_computes(witnesses):
+    """23 문서의 부록 A 를 읽어 칸마다 스크립트의 계산과 견준다. 문서에 옮겨 적다가 틀리면 여기서 잡힌다."""
+    (head, rows), (lit_head, lit_rows) = tables("부록 A.")
+    assert head == ["문서", "무엇을 보이는가"] + list(COLUMNS)
+    assert sorted(r[0] for r in rows) == sorted(witnesses)
+    for r in rows:
+        for title, cell in zip(head[2:], r[2:]):
+            assert [int(x) for x in cell.split(", ")] == witnesses[r[0]][COLUMNS[title]], (r[0], title)
+    lit = census.literature()
+    assert lit_head == ["문서"] + list(COLUMNS)
+    of_body = {"now": "now", "a": "a", "c": "c", "cf": "cf_body", "l": "l", "g": "g", "flip": "flip_body"}
+    twelve = [n for n in lit if n.startswith("예제 12")]
+    assert sorted(r[0] for r in lit_rows) == sorted(list(lit) + [n + ", {a, e}의 분해" for n in twelve])
+    for r in lit_rows:
+        name, _, what = r[0].partition(", ")
+        for title, cell in zip(lit_head[1:], r[1:]):
+            key = COLUMNS[title]
+            if what:
+                assert cell == body(lit[name], "a+e")[of_body[key]], (r[0], title)
+            else:
+                assert [int(x) for x in cell.split(", ")] == lit[name][key], (r[0], title)
 
 
 # ---------------------------------------------------------------------------
