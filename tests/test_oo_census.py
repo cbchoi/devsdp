@@ -65,11 +65,38 @@ COUNTS = {
 }
 
 
+# 결정 1 의 다른 두 답을 재려고 더한 읽기: (읽기 CF, 방향만 뒤집음). 저마다 [변이, 핵 적격]
+MORE = {
+    "D1-1": ([4, 4], [3, 2]),
+    "D1-2": ([3, 3], [2, 2]),
+    "D1-2 수 없음": ([3, 3], [2, 1]),
+    "D1-2 수를 바꿈": ([3, 3], [2, 2]),
+    "D1-3": ([8, 8], [4, 3]),
+    "D1-3 바탕의 수 없음": ([8, 8], [4, 3]),
+    "D1-4": ([5, 5], [4, 2]),
+    "D1-5": ([6, 6], [5, 4]),
+    "D1-6": ([2, 2], [2, 1]),
+    "D1-7": ([9, 8], [8, 8]),
+    "D4-2": ([16, 16], [9, 4]),
+    "D4-3": ([7, 7], [6, 5]),
+    "D4-4": ([10, 10], [6, 6]),
+    "D5-1": ([1, 1], [1, 1]),
+    "D5-1 바탕을 놓음": ([4, 4], [4, 4]),
+    "D5-2": ([2, 2], [2, 2]),
+    "D5-3": ([1, 1], [1, 1]),
+    "D5-4": ([2, 2], [2, 2]),
+    "D5-5": ([1, 1], [1, 1]),
+    "D5-6": ([3, 3], [3, 3]),
+    "D5-6 바탕을 놓음": ([4, 4], [4, 4]),
+}
+
+
 def test_the_small_documents_have_the_counts_the_document_gives(witnesses):
-    assert set(witnesses) == set(COUNTS)
+    assert set(witnesses) == set(COUNTS) == set(MORE)
     for name, want in COUNTS.items():
         w = witnesses[name]
         assert tuple(w[k] for k in ("now", "a", "b", "c", "l", "g")) == want, name
+        assert (w["cf"], w["flip"]) == MORE[name], name
 
 
 def test_the_most_specific_owner_gives_the_decomposition_under_reading_a(witnesses):
@@ -96,6 +123,40 @@ def test_the_readings_set_beside_the_proposal(witnesses):
     assert len(witnesses["D1-6"]["w8"]) == 1 and witnesses["D1-6"]["w8_unrelated"] == []
     # 바탕의 참인 규칙은 읽기 C 에서 대안의 분해를 밀어낸다 (D1-5 의 v == 2 에서는 바탕의 규칙이 거짓이다)
     assert body(witnesses["D1-5"], "R+E", {"v": 2})["c"] == "a, b, c"
+
+
+def test_reading_c_with_rules_that_only_filter(witnesses):
+    """읽기 CF. 읽기 C 의 후보에서 규칙은 거르기만 한다. 거짓이면 빠지고, 참이어도 다른 분해를 밀어내지 않는다.
+    23 문서가 읽기 C 와 함께 보아야 한다고 적은 읽기다."""
+    # D1-4: 대안의 b 는 v == 1 일 때만이다. 읽기 C 는 v == 1 에서 참인 규칙의 b 만 남긴다. CF 는 바탕의 a 도 후보로 둔다
+    assert [body(witnesses["D1-4"], "R+E", {"v": v})["c"] for v in (1, 2)] == ["b", "a, b"]
+    assert [body(witnesses["D1-4"], "R+E", {"v": v})["cf_body"] for v in (1, 2)] == ["a, b", "a"]
+    # D1-5: 대안의 참인 규칙 둘이 비긴다. 읽기 C 는 정하지 못하고 CF 는 셋을 모두 후보로 둔다
+    tied = body(witnesses["D1-5"], "R+E", {"v": 1})
+    assert (tied["c"], tied["cf_body"]) == ("정하지 못함", "a, b, c")
+    # 끝 주인의 분해가 모두 거짓인 규칙을 가졌으면 바탕의 분해만 남는다. 바탕이 막은 것이 아니고 대안이 자기 조건으로
+    # 물러난 것이다
+    assert body(witnesses["D1-5"], "R+E", {"v": 2})["cf_body"] == "a"
+    # 무관한 두 끝 주인. 낼 것이 있는 쪽의 분해가 후보다. 수는 쓰이지 않는다
+    assert [body(witnesses["D1-7"], "X+A+C", {"v": v})["cf_body"] for v in (1, 2)] == ["da, dc", "dc"]
+    # 규칙이 없는 문서에서는 읽기 C 와 같다
+    for name in ("D1-1", "D1-2", "D1-3", "D1-6", "D4-2", "D4-3", "D4-4"):
+        assert witnesses[name]["cf"] == witnesses[name]["c"], name
+
+
+def test_today_s_definition_with_only_the_direction_turned(witnesses):
+    """결정 1 의 셋째 답. 지금의 정의 3 을 두고 수의 방향만 뒤집는다(큰 수가 앞선다)."""
+    # 수가 구조를 정한다는 것은 그대로다. 적힌 수가 같으면 결과가 맞바뀐다
+    assert [body(witnesses[n], "R+E")["now"] for n in ("D1-2", "D1-2 수를 바꿈", "D1-2 수 없음")] == \
+        ["a", "b", "정하지 못함"]
+    assert [body(witnesses[n], "R+E")["flip_body"] for n in ("D1-2", "D1-2 수를 바꿈", "D1-2 수 없음")] == \
+        ["b", "a", "정하지 못함"]
+    # theory.md 2.4절의 문서. 지금은 바탕의 a 가 되거나 정하지 못한다. 뒤집으면 대안의 c 가 되거나 정하지 못한다
+    assert body(witnesses["D1-1"], "R+E")["flip_body"] == "c, 정하지 못함"
+    # 문헌 도구의 예제 12 를 적힌 수 그대로 읽으면 그 도구의 글이 적은 결과(eDEC)가 나온다
+    lit = census.literature()
+    assert body(lit["예제 12 적힌 수"], "a+e")["flip_body"] == "eDEC"
+    assert body(lit["예제 12 수를 뒤집음"], "a+e")["flip_body"] == "aDEC"
 
 
 def test_reading_a_loses_two_things(witnesses):
@@ -268,6 +329,7 @@ def test_the_literature_examples_written_again_by_structure():
         [[4, 4], [6, 4], [2, 2], [2, 2]]
     for n in ("예제 7", "예제 10"):
         assert lit[n]["now"] == lit[n]["a"] == lit[n]["b"] == lit[n]["c"] == lit[n]["l"] == lit[n]["g"]
+        assert lit[n]["now"] == lit[n]["cf"] == lit[n]["flip"]
     assert [b["value_clash"] for b in lit["예제 7"]["bodies"]] == [["mb"]] * 4
     written, turned = (body(lit[n], "a+e") for n in ("예제 12 적힌 수", "예제 12 수를 뒤집음"))
     assert (written["now"], written["a"], written["c"], written["l"]) == ("aDEC", "eDEC", "aDEC, eDEC", "aDEC")
@@ -280,7 +342,7 @@ def test_no_document_of_the_repository_changes():
     assert len(docs) == 9
     for rel, x in docs.items():
         for key in ("w8", "direct", "root_extends", "bodies_two_owners", "a_changed", "b_changed", "c_changed",
-                    "l_changed", "g_changed",
+                    "l_changed", "g_changed", "cf_changed", "flip_changed",
                     "bodies_false_rule_choosable", "priorities", "abstract",
                     "bodies_with_attribute_clash", "bodies_with_attribute_set_twice", "alternatives_with_ports",
                     "alternatives_redeclaring"):
@@ -326,6 +388,11 @@ SAMPLE = {
     "g_amb_removed": 24, "g_dec_changed": 775, "g_amb_added": 1267, "docs_g_changed": 1257, "docs_ill_g": 1439,
     "g2_amb_removed": 80, "g2_dec_changed": 758, "g2_amb_added": 1224, "g_differs_from_g2": 99,
     "variants_g": 21136, "wf_g": 17787, "da_rule_contradicts": 550,
+    "cf_amb_removed": 3291, "cf_dec_changed": 4263, "cf_amb_added": 585, "cf_differs_from_c": 5519,
+    "cf_base_only": 522, "docs_cf_changed": 2843, "docs_ill_cf": 1003, "variants_cf": 48950, "wf_cf": 47174,
+    "flip_amb_removed": 351, "flip_dec_changed": 2119, "flip_amb_added": 138, "flip_base_only": 2698,
+    "docs_flip_changed": 1275, "docs_ill_flip": 1898, "docs_counts_flip_differ": 873, "variants_flip": 27488,
+    "wf_flip": 22451, "a_flip_differs_from_a": 314, "c_flip_differs_from_c": 425,
 }
 FULL = {
     "documents": 73693, "bodies": 265089, "bodies_two_owners": 174123, "bodies_chained": 170846,
@@ -349,6 +416,11 @@ FULL = {
     "g_amb_removed": 504, "g_dec_changed": 17625, "g_amb_added": 29166, "docs_g_changed": 28904, "docs_ill_g": 32969,
     "g2_amb_removed": 1890, "g2_dec_changed": 17149, "g2_amb_added": 28284, "g_differs_from_g2": 2268,
     "variants_g": 494863, "wf_g": 419111, "da_rule_contradicts": 12787,
+    "cf_amb_removed": 76271, "cf_dec_changed": 97653, "cf_amb_added": 13317, "cf_differs_from_c": 126987,
+    "cf_base_only": 12224, "docs_cf_changed": 65446, "docs_ill_cf": 22766, "variants_cf": 1128122, "wf_cf": 1087427,
+    "flip_amb_removed": 8030, "flip_dec_changed": 48615, "flip_amb_added": 3052, "flip_base_only": 62466,
+    "docs_flip_changed": 28904, "docs_ill_flip": 43612, "docs_counts_flip_differ": 19624, "variants_flip": 641497,
+    "wf_flip": 525316, "a_flip_differs_from_a": 7163, "c_flip_differs_from_c": 9558,
 }
 # 문서가 성질로 적은 것. 반례가 하나라도 있으면 0 이 아니다
 HOLDS = ("property_ga_counterexamples", "property_ga_iff_fails", "na_mismatches_w6_holds", "da_fails",
@@ -357,7 +429,9 @@ HOLDS = ("property_ga_counterexamples", "property_ga_iff_fails", "na_mismatches_
          # 위아래로 놓인 구성원만 같은 이름의 분해를 가진 문서는 작은 문서 전체에 없다. 그 경우는 D1-6 하나로만 보았다
          "da_w8_stacked_checked",
          # 뿌리가 파생 정의인 문서도 작은 문서 전체에 없다. 그 경우는 D5-5 하나로만 보았다
-         "docs_root_extends")
+         "docs_root_extends",
+         # 읽기 CF 에서 끝 주인의 분해가 후보에서 빠지는 것은 자기 규칙이 거짓일 때뿐이다 (읽기의 정의에서 바로 나온다)
+         "cf_end_owner_not_candidate")
 
 
 @pytest.fixture(scope="module")

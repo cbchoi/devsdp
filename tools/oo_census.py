@@ -15,6 +15,9 @@
   읽기 G2    읽기 G 의 견줄 갈래. 낼 분해가 없는 끝 주인은 빼고 나머지가 겨룬다. 모두 낼 것이 없을 때만 정하지
              못한다.
   읽기 C     견줄 읽기. 읽기 B 와 같되, 같은 이름의 분해는 더 구체적인 구성원의 것이 덜 구체적인 것을 덮는다.
+  읽기 CF    견줄 읽기. 읽기 C 의 후보에서 규칙은 거르기만 한다. 규칙이 거짓인 분해는 빠지고, 참인 규칙은 다른
+             분해를 밀어내지 않으며, 남은 것이 모두 후보다. 남은 것이 없으면 정하지 못한다. 수는 쓰이지 않는다.
+  뒤집음     견줄 읽기. 지금의 정의 3 을 그대로 두고 수의 방향만 뒤집는다(큰 수가 앞선다). 결정 1 의 셋째 답이다.
   읽기 L     견줄 읽기. ROADMAP 의 정해야 할 것 1 에 적혀 있던 권고(문헌 도구에 맞춘다)다. 주인이 둘 이상인
              병합체에서는 규칙이 거짓이 아닌 모든 분해가 수로 겨루고 홀로 앞선 것이 그 병합체의 분해다. 없으면
              정하지 못한다. 주인이 하나이면 지금과 같다. 수의 방향은 지금의 것(작은 수가 앞선다)으로 둔다.
@@ -175,6 +178,44 @@ class ReadingL(F.Semantics):
         return contest(self, owners, sigma)
 
 
+class ReadingCF(F.Semantics):
+    """견줄 읽기: 읽기 C 의 후보에서 규칙은 거르기만 한다."""
+
+    def outcomes(self, owners: list, sigma: dict) -> tuple:
+        return filtered(self, owners, sigma)
+
+
+class ReadingFlip(F.Semantics):
+    """견줄 읽기: 지금의 정의 3 을 두고 수의 방향만 뒤집는다."""
+
+    def outcomes(self, owners: list, sigma: dict) -> tuple:
+        return reversed_outcomes(self, owners, sigma)
+
+
+def flipped(p, q) -> bool:
+    """우선순위 p 가 q 보다 앞서는가를 큰 수가 앞서는 방향으로 읽은 것. 없는 것은 그대로 가장 뒤다."""
+    return p is not None and (q is None or p > q)
+
+
+def reversed_outcomes(S: F.Semantics, owners: list, sigma: dict) -> tuple:
+    """folded.Semantics.outcomes 와 같고 수를 견주는 방향만 다르다. 요구(demands)는 지금의 것이다."""
+    dec, ambiguous = [], False
+    for combo in product(*(F.Semantics.demands(S, y, sigma) for y in owners)):
+        pool = [(y, x) for y, group in zip(owners, combo) for x in group]
+        first = [(y, x) for y, x in pool if all(flipped(x.priority, w.priority) for _, w in pool if w is not x)]
+        if not first:
+            ambiguous = True
+        elif first[0] not in dec:
+            dec.append(first[0])
+    return dec, ambiguous
+
+
+def filtered(S: F.Semantics, owners: list, sigma: dict) -> tuple:
+    """읽기 CF 의 (Dec, Amb). 읽기 C 의 후보 가운데 규칙이 거짓이 아닌 것이 모두 후보다."""
+    pool = [(y, x) for y, x in effective(S.doc, owners) if x.rule is None or F.value(x.rule, sigma, S.functions)]
+    return pool, not pool
+
+
 def effective(doc: m.SesDocument, owners: list) -> list:
     """읽기 C 의 후보. 한 병합체의 구성원 y 와 z 에 대해, z 가 y 아래에 있다는 것은 z 가 y 에서 대안으로 닿는다는
     것과 같다 (W1 과 W3)."""
@@ -194,13 +235,13 @@ def contest(S: F.Semantics, owners: list, sigma: dict) -> tuple:
     return first, not first
 
 
-def pooled(S: F.Semantics, owners: list, sigma: dict, pool: list = None) -> tuple:
+def pooled(S: F.Semantics, owners: list, sigma: dict, pool: list = None, before=F.above) -> tuple:
     if pool is None:
         pool = [(y, x) for y in owners for x in F.decompositions(S.doc.entities[y])]
     forced = [(y, x) for y, x in pool if x.rule is not None and F.value(x.rule, sigma, S.functions)]
     if not forced:
         return pool, False
-    first = [(y, x) for y, x in forced if all(F.above(x.priority, w.priority) for _, w in forced if w is not x)]
+    first = [(y, x) for y, x in forced if all(before(x.priority, w.priority) for _, w in forced if w is not x)]
     return first, not first
 
 
@@ -763,8 +804,20 @@ def examine_bodies(doc: m.SesDocument, functions=None) -> collections.Counter:
         g2 = signature(guarded(S, front, sigma, drop_empty=True))
         st["g2_" + change(a, g2)] += 1                     # 견줄 갈래: 낼 것이 없는 끝 주인은 뺀다
         st["g_differs_from_g2"] += g != g2
+        cf = signature(filtered(S, owners, sigma))
+        flip = signature(reversed_outcomes(S, owners, sigma))
+        st["cf_" + change(now, cf)] += 1
+        st["flip_" + change(now, flip)] += 1
+        st["cf_differs_from_c"] += cf != c
+        # 읽기 CF 에서 끝 주인의 분해가 후보에서 빠지는 것은 자기 규칙이 거짓일 때뿐이다. 반례를 센다
+        st["cf_end_owner_not_candidate"] += any(
+            (y, x.name) not in cf[0] for y in front for x in F.decompositions(doc.entities[y])
+            if x.rule is None or F.value(x.rule, sigma, functions))
+        # 수의 방향이 읽기 A 와 읽기 C 에서 하는 일
+        st["a_flip_differs_from_a"] += signature(reversed_outcomes(S, front, sigma)) != a
+        st["c_flip_differs_from_c"] += signature(pooled(S, owners, sigma, effective(doc, owners), flipped)) != c
         if chain_:                                         # 가장 구체적인 주인들의 분해가 하나도 될 수 없는 병합체
-            for key, sig in (("now", now), ("b", b), ("c", c), ("l", lit)):
+            for key, sig in (("now", now), ("b", b), ("c", c), ("l", lit), ("cf", cf), ("flip", flip)):
                 st[key + "_base_only"] += bool(sig[0]) and not any(y in front for y, _ in sig[0])
         st["a_stuck_only_now"] += bool(now[1] and not now[0] and not a[1])   # 지금은 정해지는 조합이 하나도 없던 것
         if len(front) >= 2:                                # 서로 위아래가 아닌 주인들이 겨룬다
@@ -890,7 +943,7 @@ def examine(d: dict, with_decisions: bool = True) -> collections.Counter:
         st["load_errors"] += 1
         return st
     st.update(examine_bodies(doc))
-    for k in ("a", "b", "c", "l", "g"):
+    for k in ("a", "b", "c", "l", "g", "cf", "flip"):
         changed = st[f"{k}_amb_removed"] + st[f"{k}_amb_added"] + st[f"{k}_dec_changed"]
         st[f"docs_{k}_changed"] += changed > 0
     st["docs_a_amb_added"] += st["a_amb_added"] > 0
@@ -915,6 +968,12 @@ def examine(d: dict, with_decisions: bool = True) -> collections.Counter:
     n_g, wf_g, _ = counts(ReadingG(doc))
     st.update(variants_g=n_g, wf_g=wf_g)
     st["docs_ill_g"] += n_g != wf_g
+    n_cf, wf_cf, _ = counts(ReadingCF(doc))
+    n_fl, wf_fl, _ = counts(ReadingFlip(doc))
+    st.update(variants_cf=n_cf, wf_cf=wf_cf, variants_flip=n_fl, wf_flip=wf_fl)
+    st["docs_ill_cf"] += n_cf != wf_cf
+    st["docs_ill_flip"] += n_fl != wf_fl
+    st["docs_counts_flip_differ"] += (n_now, wf_now) != (n_fl, wf_fl)
     st.update(variants_now=n_now, wf_now=wf_now, variants_a=n_a, wf_a=wf_a, variants_b=n_b, wf_b=wf_b,
               variants_c=n_c, wf_c=wf_c, variants_l=n_l, wf_l=wf_l)
     st["docs_ill_c"] += n_c != wf_c
@@ -1196,7 +1255,7 @@ def describe(d: dict) -> dict:
     out["w8_unrelated"] = [list(x) for x in w8(doc, unrelated_only=True)]
     out["root_extends"] = derived_root(doc)
     for key, cls in (("now", F.Semantics), ("a", ReadingA), ("b", ReadingB), ("c", ReadingC), ("l", ReadingL),
-                     ("g", ReadingG), ("g2_counts", ReadingG2)):
+                     ("g", ReadingG), ("g2_counts", ReadingG2), ("cf", ReadingCF), ("flip", ReadingFlip)):
         n, wf, _ = counts(cls(doc))
         out[key] = [n, wf]
     rows = []
@@ -1217,6 +1276,8 @@ def describe(d: dict) -> dict:
                      "g": outcome_text(signature(guarded(S, frontier(doc, mu), sigma))) if owners else "",
                      "g2": outcome_text(signature(guarded(S, frontier(doc, mu), sigma, drop_empty=True)))
                      if owners else "",
+                     "cf_body": outcome_text(signature(filtered(S, owners, sigma))) if owners else "",
+                     "flip_body": outcome_text(signature(reversed_outcomes(S, owners, sigma))) if owners else "",
                      "type_clash": clash[0], "value_clash": clash[1]})
     out["bodies"] = rows
     if (out["direct"] or out["root_extends"]) and not out["w6"]:
@@ -1410,6 +1471,8 @@ def repository() -> dict:
             "c_changed": st["c_amb_removed"] + st["c_amb_added"] + st["c_dec_changed"],
             "l_changed": st["l_amb_removed"] + st["l_amb_added"] + st["l_dec_changed"],
             "g_changed": st["g_amb_removed"] + st["g_amb_added"] + st["g_dec_changed"],
+            "cf_changed": st["cf_amb_removed"] + st["cf_amb_added"] + st["cf_dec_changed"],
+            "flip_changed": st["flip_amb_removed"] + st["flip_amb_added"] + st["flip_dec_changed"],
             "bodies_false_rule_choosable": st["bodies_false_rule_choosable"],
             "priorities": sum(x.priority is not None for e in doc.entities.values() for x in F.decompositions(e)),
             "rules": sum(x.rule is not None for e in doc.entities.values() for x in F.decompositions(e)),
@@ -1564,13 +1627,13 @@ def report(result: dict) -> None:
         if w["g2_counts"] != w["g"]:
             extra += f"  G2 {_pair(w['g2_counts'])}"
         print(f"  {name}: 지금 {_pair(w['now'])}  A {_pair(w['a'])}  B {_pair(w['b'])}  C {_pair(w['c'])}  "
-              f"L {_pair(w['l'])}  G {_pair(w['g'])}{extra}")
+              f"L {_pair(w['l'])}  G {_pair(w['g'])}  CF {_pair(w['cf'])}  뒤집음 {_pair(w['flip'])}{extra}")
         for b in w["bodies"]:
             sig = f" {b['sigma']}" if b["sigma"] else ""
             line = f"      {'+'.join(b['members'])}{sig}:"
             if b["owners"]:
                 line += (f" 지금 [{b['now']}]  A [{b['a']}]  B [{b['b']}]  C [{b['c']}]  L [{b['l']}]"
-                         f"  G [{b['g']}]")
+                         f"  G [{b['g']}]  CF [{b['cf_body']}]  뒤집음 [{b['flip_body']}]")
                 if b["g2"] != b["g"]:
                     line += f"  G2 [{b['g2']}]"
             if b["value_clash"] or b["type_clash"]:
@@ -1600,12 +1663,12 @@ def report(result: dict) -> None:
     print("문헌 예제를 구조만 다시 적은 것")
     for name, x in result["literature"].items():
         print(f"  {name}: 지금 {_pair(x['now'])}  A {_pair(x['a'])}  B {_pair(x['b'])}  C {_pair(x['c'])}  "
-              f"L {_pair(x['l'])}  G {_pair(x['g'])}")
+              f"L {_pair(x['l'])}  G {_pair(x['g'])}  CF {_pair(x['cf'])}  뒤집음 {_pair(x['flip'])}")
         for b in x["bodies"]:
             line = f"      {'+'.join(b['members'])} {b['sigma']}:"
             if b["owners"]:
                 line += (f" 지금 [{b['now']}]  A [{b['a']}]  B [{b['b']}]  C [{b['c']}]  L [{b['l']}]"
-                         f"  G [{b['g']}]")
+                         f"  G [{b['g']}]  CF [{b['cf_body']}]  뒤집음 [{b['flip_body']}]")
             if b["value_clash"] or b["type_clash"]:
                 line += f"  속성 충돌 {b['type_clash'] + b['value_clash']}"
             print(line)
@@ -1616,6 +1679,7 @@ def report(result: dict) -> None:
               f"뿌리가 파생 정의 {x['root_extends']} 병합체 {x['bodies']} "
               f"주인 둘 이상 {x['bodies_two_owners']} A 에서 바뀜 {x['a_changed']} B 에서 바뀜 {x['b_changed']} "
               f"C 에서 바뀜 {x['c_changed']} L 에서 바뀜 {x['l_changed']} G 에서 바뀜 {x['g_changed']} "
+              f"CF 에서 바뀜 {x['cf_changed']} 방향을 뒤집으면 바뀜 {x['flip_changed']} "
               f"거짓인 규칙의 분해를 고를 수 있는 병합체 {x['bodies_false_rule_choosable']} "
               f"우선순위 {x['priorities']} 규칙 {x['rules']} abstract {x['abstract']} "
               f"속성 충돌 {x['bodies_with_attribute_clash']} 속성을 둘 이상이 줌 {x['bodies_with_attribute_set_twice']} "
@@ -1658,6 +1722,11 @@ def report(result: dict) -> None:
                 "now_base_only", "b_base_only", "c_base_only", "l_base_only",
                 "g_amb_removed", "g_dec_changed", "g_amb_added", "docs_g_changed", "docs_ill_g",
                 "g2_amb_removed", "g2_dec_changed", "g2_amb_added", "g_differs_from_g2",
+                "cf_amb_removed", "cf_dec_changed", "cf_amb_added", "cf_differs_from_c", "cf_base_only",
+                "cf_end_owner_not_candidate", "docs_cf_changed", "docs_ill_cf", "variants_cf", "wf_cf",
+                "flip_amb_removed", "flip_dec_changed", "flip_amb_added", "flip_base_only", "docs_flip_changed",
+                "docs_ill_flip", "docs_counts_flip_differ", "variants_flip", "wf_flip",
+                "a_flip_differs_from_a", "c_flip_differs_from_c",
                 "da_refused_by_loader", "b_amb_without_true_rule",
                 "docs_b_fewer_wf_than_a_no_rules", "load_errors", "d4_places_skipped"]
         print(f"작은 문서 전체 (step {b['step']})")
