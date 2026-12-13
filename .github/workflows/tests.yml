@@ -36,7 +36,7 @@ jobs:
       - name: mutant list matches the sources
         run: python tools/mutate.py --dry
 
-  # 작은 문서의 전수 검사. 열한 묶음의 문서 73,693개를 빠짐없이 본다 (tests/bounded_docs.py).
+  # 작은 문서의 전수 검사. 열두 묶음에서 적재되는 문서 67,788개를 빠짐없이 본다 (tests/bounded_docs.py).
   # 전체 시험은 그 가운데 23번째마다만 보므로 전부는 여기서 따로 돌린다.
   bounded:
     runs-on: ubuntu-latest

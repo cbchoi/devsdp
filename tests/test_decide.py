@@ -95,6 +95,36 @@ def test_decided_variants_are_the_variants_of_the_pruned_tree(seed):
     STATS["variables"] += bool(ds.variables)
 
 
+@pytest.mark.parametrize("seed", range(300))
+def test_place_decisions_exclude_stuck_components_on_the_enumeration_path(seed):
+    """정의 15의 자리 조항: "분해를 내지 않는다"를 남기지 않은 자리의 결정은 정하지 못하는 구성요소를 금한다.
+    규칙이 없는 무작위 문서에는 정하지 못하는 구성요소가 없어서 위 시험이 열거하는 길(Restriction.obeys)의 이 조항을
+    보지 못했다(변이 R16이 살아남았다). 규칙을 단 문서에서 자리의 결정만으로 두 길을 견준다."""
+    from test_diagnose import ruled_document
+    d = ruled_document(seed)
+    doc = load_ses_dict(d)
+    rng = random.Random(seed)
+    S, ann = unfold_annotated(doc)
+    T = S.tree
+    stuck_at = [q for q in T.kinds if T.kind(q) == ENT and q + (UNDECIDED,) in T.nodes]
+    if not stuck_at:
+        return
+    ds = DecisionSet()
+    for y in rng.sample(stuck_at, min(2, len(stuck_at))):
+        fams = list(dict.fromkeys(family(a[-1]) for a in real_aspects(T, y)))
+        ds = ds.decide(Choice(path=component_path(T, y), aspect=tuple(fams)))      # 모든 분해, "~" 없이
+    if problems(S, ds):
+        return
+    R = apply(S, ds)
+    theirs = set(sem(R)) if R is not None else set()
+    s = F.Semantics(doc)
+    rest = F.Restriction(doc, ds)
+    mine = [s.nodes(sigma, kappa) for sigma, kappa in s.variants() if rest.obeys(s.root, sigma, kappa)]
+    assert set(mine) == theirs and len(mine) == len(theirs)
+    STATS["stuck_place_docs"] += 1
+    STATS["stuck_place_removed"] += sum(1 for _ in s.variants()) - len(mine)
+
+
 def spoil(rng, T, ds: DecisionSet) -> DecisionSet:
     """결정 하나를 문서에 맞지 않게 바꾼다."""
     kind = rng.randrange(6)
