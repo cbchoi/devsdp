@@ -1,0 +1,567 @@
+{
+ "experiment": "E2 import (22 문서 A-1)",
+ "tool": "SESToPy 28ec67d",
+ "examples": 24,
+ "date": "2026-12-13",
+ "converter": "tools/compare/import_sestopy.py",
+ "verdict_meaning": {
+  "옮김": "구성을 모두 옮겼다",
+  "일부": "옮기지 못했거나 바꾸어 옮긴 구성이 있다",
+  "못옮김": "옮긴 문서를 적재기가 거부했다"
+ },
+ "note": "판정은 구성을 옮겼는가만 본다. 그 도구의 결과나 문서의 그림과 견주지 않았다",
+ "summary": {
+  "옮김": 8,
+  "일부": 16,
+  "못옮김": 0
+ },
+ "rows": [
+  {
+   "name": "Clock",
+   "file": "Clock/Clock.jsonsestree",
+   "verdict": "옮김",
+   "variables_in_file": 2,
+   "reasons": [],
+   "notes": [
+    "date/dateSPEC: 없음 대안. 없음을 고른 구성요소는 이 플랫폼에서 빠지고 그리로 가는 결합도 빠진다. 그 도구는 NONE 노드로 남긴다. 정규형에서 없는 것으로 치면 같다 [P9]"
+   ],
+   "decisions": null,
+   "variables": 2,
+   "assignments_declared": 4,
+   "assignments_tried": 4,
+   "variants": 4,
+   "wellformed": 4
+  },
+  {
+   "name": "Example_01",
+   "file": "Example_01.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 0,
+   "reasons": [
+    "lost a/aDEC: 결합. a.in2 / SPR 에서 a.out2 / SPR: 부모의 입력에서 부모의 출력으로 곧장 간다. 이 플랫폼이 받지 않는다 [P10]"
+   ],
+   "notes": [],
+   "decisions": null,
+   "variables": 0,
+   "assignments_declared": 1,
+   "assignments_tried": 1,
+   "variants": 1,
+   "wellformed": 1
+  },
+  {
+   "name": "Example_02",
+   "file": "Example_02.jsonsestree",
+   "verdict": "옮김",
+   "variables_in_file": 0,
+   "reasons": [],
+   "notes": [
+    "b._b: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "a/aMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]"
+   ],
+   "decisions": null,
+   "variables": 0,
+   "assignments_declared": 1,
+   "assignments_tried": 1,
+   "variants": 1,
+   "wellformed": 1
+  },
+  {
+   "name": "Example_03",
+   "file": "Example_03.jsonsestree",
+   "verdict": "옮김",
+   "variables_in_file": 1,
+   "reasons": [],
+   "notes": [],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 2,
+   "assignments_tried": 2,
+   "variants": 2,
+   "wellformed": 2
+  },
+  {
+   "name": "Example_04",
+   "file": "Example_04.jsonsestree",
+   "verdict": "옮김",
+   "variables_in_file": 1,
+   "reasons": [],
+   "notes": [],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 2,
+   "assignments_tried": 2,
+   "variants": 2,
+   "wellformed": 2
+  },
+  {
+   "name": "Example_05",
+   "file": "Example_05.jsonsestree",
+   "verdict": "옮김",
+   "variables_in_file": 1,
+   "reasons": [],
+   "notes": [
+    "의미 조건 1: 의미 조건. 'nR1 >2 and (nR1%2==1 or nR1%2==0)': SES 변수가 아닌 이름만 쓴다. 어떤 변수도 묶지 않으므로 뺐다. 그 도구의 명령줄은 이 조건을 거짓으로 쳐서 가지치기를 거부할 것이다(22 문서 2.6절)",
+    "의미 조건 2: 의미 조건. 'nR2 > 1 and (nR2%2==1 or nR2%2==0)': SES 변수가 아닌 이름만 쓴다. 어떤 변수도 묶지 않으므로 뺐다. 그 도구의 명령줄은 이 조건을 거짓으로 쳐서 가지치기를 거부할 것이다(22 문서 2.6절)",
+    "b._b: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "a/aMASP1: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]",
+    "c._c: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "a/aMASP2: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]"
+   ],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 2,
+   "assignments_tried": 2,
+   "variants": 2,
+   "wellformed": 2
+  },
+  {
+   "name": "Example_06",
+   "file": "Example_06.jsonsestree",
+   "verdict": "옮김",
+   "variables_in_file": 1,
+   "reasons": [],
+   "notes": [
+    "b._b: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "a/aMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]"
+   ],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 2,
+   "assignments_tried": 2,
+   "variants": 2,
+   "wellformed": 2
+  },
+  {
+   "name": "Example_07",
+   "file": "Example_07.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 2,
+   "reasons": [
+    "lost b.para1: 속성. 값 [1, 2] 는 낱값이 아니다. metadata 에 글로만 남겼다 [P16]",
+    "lost c.para2: 속성. 값 [3, 4] 는 낱값이 아니다. metadata 에 글로만 남겼다 [P16]"
+   ],
+   "notes": [
+    "a/aSPEC1,aSPEC2: mb 의 병합. 대안 b 와 d 가 서로 다른 mb 를 준다. 그 도구는 나중 것이 덮어쓴다. mb 를 metadata 에 두었으므로 이 플랫폼에서는 겨루지 않는다 [P12]",
+    "a/aSPEC1,aSPEC2: mb 의 병합. 대안 b 와 e 가 서로 다른 mb 를 준다. 그 도구는 나중 것이 덮어쓴다. mb 를 metadata 에 두었으므로 이 플랫폼에서는 겨루지 않는다 [P12]",
+    "a/aSPEC1,aSPEC2: mb 의 병합. 대안 c 와 d 가 서로 다른 mb 를 준다. 그 도구는 나중 것이 덮어쓴다. mb 를 metadata 에 두었으므로 이 플랫폼에서는 겨루지 않는다 [P12]",
+    "a/aSPEC1,aSPEC2: mb 의 병합. 대안 c 와 e 가 서로 다른 mb 를 준다. 그 도구는 나중 것이 덮어쓴다. mb 를 metadata 에 두었으므로 이 플랫폼에서는 겨루지 않는다 [P12]"
+   ],
+   "decisions": null,
+   "variables": 2,
+   "assignments_declared": 4,
+   "assignments_tried": 4,
+   "variants": 4,
+   "wellformed": 4
+  },
+  {
+   "name": "Example_08",
+   "file": "Example_08.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 1,
+   "reasons": [
+    "changed a/aSPEC: 없음 대안. 뿌리의 대안에 없음이 있다. 이 플랫폼에서 뿌리가 없음을 고른 변이는 부적격이다. 그 도구는 NONE 이라는 결과를 정상으로 낸다 [P9]"
+   ],
+   "notes": [],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 2,
+   "assignments_tried": 2,
+   "variants": 2,
+   "wellformed": 1
+  },
+  {
+   "name": "Example_09",
+   "file": "Example_09.jsonsestree",
+   "verdict": "옮김",
+   "variables_in_file": 2,
+   "reasons": [],
+   "notes": [
+    "b/bSPEC: 없음 대안. 없음을 고른 구성요소는 이 플랫폼에서 빠지고 그리로 가는 결합도 빠진다. 그 도구는 NONE 노드로 남긴다. 정규형에서 없는 것으로 치면 같다 [P9]",
+    "NONE: uniformity. 같은 이름의 노드가 다른 내용으로 다시 나온다(식별자 10). 새 정의 NONE_c 로 옮겼다. 부분이면 별칭에 원래 이름을 두었다",
+    "c/cSPEC: 없음 대안. 없음을 고른 구성요소는 이 플랫폼에서 빠지고 그리로 가는 결합도 빠진다. 그 도구는 NONE 노드로 남긴다. 정규형에서 없는 것으로 치면 같다 [P9]"
+   ],
+   "decisions": null,
+   "variables": 2,
+   "assignments_declared": 4,
+   "assignments_tried": 3,
+   "variants": 3,
+   "wellformed": 3
+  },
+  {
+   "name": "Example_10",
+   "file": "Example_10.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 2,
+   "reasons": [
+    "changed a/aSPEC: 없음 대안. 뿌리의 대안에 없음이 있다. 이 플랫폼에서 뿌리가 없음을 고른 변이는 부적격이다. 그 도구는 NONE 이라는 결과를 정상으로 낸다 [P9]"
+   ],
+   "notes": [],
+   "decisions": null,
+   "variables": 2,
+   "assignments_declared": 6,
+   "assignments_tried": 6,
+   "variants": 6,
+   "wellformed": 4
+  },
+  {
+   "name": "Example_11",
+   "file": "Example_11.jsonsestree",
+   "verdict": "옮김",
+   "variables_in_file": 1,
+   "reasons": [],
+   "notes": [],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 2,
+   "assignments_tried": 2,
+   "variants": 2,
+   "wellformed": 2
+  },
+  {
+   "name": "Example_12",
+   "file": "Example_12.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 1,
+   "reasons": [
+    "lost d.para: 속성. 값 [1, 2] 는 낱값이 아니다. metadata 에 글로만 남겼다 [P16]"
+   ],
+   "notes": [
+    "a: 우선순위. 병합된 분해의 우선순위를 결정 1개로 옮겼다. 결정 집합과 함께 써야 그 도구가 고르는 분해와 같다 [P4]"
+   ],
+   "decisions": [
+    {
+     "at": "e",
+     "aspect": "eDEC"
+    }
+   ],
+   "variables": 1,
+   "assignments_declared": 2,
+   "assignments_tried": 2,
+   "variants": 3,
+   "wellformed": 3,
+   "variants_with_decisions": 2,
+   "wellformed_with_decisions": 2
+  },
+  {
+   "name": "FeedbackControl",
+   "file": "FeedbackControl/Feedback.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 1,
+   "reasons": [
+    "lost ctrlSys/ctrlSysDEC: 결합 함수. 결합을 함수 'cplfcn(feedforward,CHILDREN)' 로 준다. 변수에 따라 달라지는 결합은 이 플랫폼에 없다. 손으로 다시 적어야 한다 [P15]",
+    "lost 함수 cplfcn: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다"
+   ],
+   "notes": [
+    "feedforwardCtrl/feedforwardCtrlSPEC: 없음 대안. 없음을 고른 구성요소는 이 플랫폼에서 빠지고 그리로 가는 결합도 빠진다. 그 도구는 NONE 노드로 남긴다. 정규형에서 없는 것으로 치면 같다 [P9]"
+   ],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 2,
+   "assignments_tried": 2,
+   "variants": 2,
+   "wellformed": 2
+  },
+  {
+   "name": "1_MA",
+   "file": "MASP_with_PATH/1_MA/MA.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 1,
+   "reasons": [
+    "changed variables.NumPools: 변수의 범위. 파일에서 유한한 값을 얻지 못했다. 바깥에서 준 범위 1에서 3를 썼다"
+   ],
+   "notes": [
+    "pool._pool: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "pools/poolsMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]"
+   ],
+   "decisions": null,
+   "bounds": {
+    "NumPools": [
+     1,
+     3
+    ]
+   },
+   "variables": 1,
+   "assignments_declared": 3,
+   "assignments_tried": 3,
+   "variants": 3,
+   "wellformed": 3
+  },
+  {
+   "name": "1_MA_wDiffChilAttVal",
+   "file": "MASP_with_PATH/1_MA_wDiffChilAttVal/MA_wDiffChilAttVal.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 2,
+   "reasons": [
+    "lost variables.Types: 목록 값의 SES 변수. 값 ['nb', 'dt'] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "changed variables.NumPools: 변수의 범위. 파일에서 유한한 값을 얻지 못했다(의미 조건에 위의 한계가 없다). 기본값 2 하나로 좁혔다",
+    "lost 의미 조건 2: 의미 조건. \"all([element in ['nb','dt'] for element in Types])\": 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 3: 의미 조건. 'len(Types)==NumPools': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost pool.mb: mb 속성. 모델 베이스를 식 'fun(PATH,Types)' 로 고른다. 함수는 실행하지 않는다",
+    "lost 함수 fun: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다"
+   ],
+   "notes": [
+    "pool._pool: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "pools/poolsMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]"
+   ],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 1,
+   "assignments_tried": 1,
+   "variants": 1,
+   "wellformed": 1
+  },
+  {
+   "name": "2_MA_D",
+   "file": "MASP_with_PATH/2_MA_D/MA_D.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 2,
+   "reasons": [
+    "lost variables.Types: 목록 값의 SES 변수. 값 ['nb', 'dt'] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "changed variables.NumPools: 변수의 범위. 파일에서 유한한 값을 얻지 못했다(의미 조건에 위의 한계가 없다). 기본값 2 하나로 좁혔다",
+    "lost 의미 조건 2: 의미 조건. \"all([element in ['nb','dt'] for element in Types])\": 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 3: 의미 조건. 'len(Types)==NumPools': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost pool/notebooksPoolDEC: aspect 규칙. \"fun(PATH,Types)=='nb'\": 복제본의 경로(PATH)를 읽는 함수 'fun(PATH, Types)'. 이 플랫폼의 규칙은 복제본의 번호를 보지 못한다(P14). 규칙 없이 두어 고르는 선택 지점이 되었다",
+    "lost pool/desktopsPoolDEC: aspect 규칙. \"fun(PATH,Types)=='dt'\": 복제본의 경로(PATH)를 읽는 함수 'fun(PATH, Types)'. 이 플랫폼의 규칙은 복제본의 번호를 보지 못한다(P14). 규칙 없이 두어 고르는 선택 지점이 되었다",
+    "lost 함수 fun: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다"
+   ],
+   "notes": [
+    "pool._pool: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "pools/poolsMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]"
+   ],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 1,
+   "assignments_tried": 1,
+   "variants": 4,
+   "wellformed": 4
+  },
+  {
+   "name": "2_MA_S",
+   "file": "MASP_with_PATH/2_MA_S/MA_S.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 2,
+   "reasons": [
+    "lost variables.Types: 목록 값의 SES 변수. 값 ['nb', 'dt'] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "changed variables.NumPools: 변수의 범위. 파일에서 유한한 값을 얻지 못했다(의미 조건에 위의 한계가 없다). 기본값 2 하나로 좁혔다",
+    "lost 의미 조건 2: 의미 조건. \"all([element in ['nb','dt'] for element in Types])\": 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 3: 의미 조건. 'len(Types)==NumPools': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost pool/poolSPEC: specialization 규칙. notebooks 의 조건 \"fun(PATH,Types)=='nb'\": 복제본의 경로(PATH)를 읽는 함수 'fun(PATH, Types)'. 이 플랫폼의 규칙은 복제본의 번호를 보지 못한다(P14). 선택 규칙을 두지 않아 모든 대안을 고를 수 있다",
+    "lost 함수 fun: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다"
+   ],
+   "notes": [
+    "pool._pool: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "pools/poolsMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]"
+   ],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 1,
+   "assignments_tried": 1,
+   "variants": 4,
+   "wellformed": 4
+  },
+  {
+   "name": "3_MA_S_MA",
+   "file": "MASP_with_PATH/3_MA_S_MA/MA_S_MA.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 3,
+   "reasons": [
+    "lost variables.Types: 목록 값의 SES 변수. 값 ['nb', 'dt'] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "lost variables.NumRepInPool: 목록 값의 SES 변수. 값 [2, 3] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "changed variables.NumPools: 변수의 범위. 파일에서 유한한 값을 얻지 못했다(의미 조건에 위의 한계가 없다). 기본값 2 하나로 좁혔다",
+    "lost 의미 조건 2: 의미 조건. \"all([element in ['nb','dt'] for element in Types])\": 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 3: 의미 조건. 'len(Types)==NumPools': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 4: 의미 조건. 'all([(element==int(element) and element>0) for element in NumRepInPool])': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 5: 의미 조건. 'len(NumRepInPool)==NumPools': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost notebooks/notebooksMASP: 복제 수. 복제 수를 식 'fun2(PATH, NumRepInPool)' 로 준다. 옮기지 못해 1 이상의 열린 범위로 두었다. 이 문서의 변이는 셀 수 없다 [P14]",
+    "lost desktops/desktopsMASP: 복제 수. 복제 수를 식 'fun2(PATH, NumRepInPool)' 로 준다. 옮기지 못해 1 이상의 열린 범위로 두었다. 이 문서의 변이는 셀 수 없다 [P14]",
+    "lost pool/poolSPEC: specialization 규칙. notebooks 의 조건 \"fun1(PATH,Types)=='nb'\": 복제본의 경로(PATH)를 읽는 함수 'fun1(PATH, Types)'. 이 플랫폼의 규칙은 복제본의 번호를 보지 못한다(P14). 선택 규칙을 두지 않아 모든 대안을 고를 수 있다",
+    "lost 함수 fun1: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다",
+    "lost 함수 fun2: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다"
+   ],
+   "notes": [
+    "pool._pool: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "notebook._notebook: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "notebooks/notebooksMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]",
+    "desktop._desktop: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "desktops/desktopsMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]",
+    "pools/poolsMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]"
+   ],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 1,
+   "count_error": "AlgebraError: multi-aspect notebooksMASP 의 개수에 상한이 필요하다"
+  },
+  {
+   "name": "4_MA_S_MA_MA",
+   "file": "MASP_with_PATH/4_MA_S_MA_MA/MA_S_MA_MA.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 4,
+   "reasons": [
+    "lost variables.Types: 목록 값의 SES 변수. 값 ['nb', 'dt'] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "lost variables.NumRepInPool: 목록 값의 SES 변수. 값 [2, 3] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "lost variables.NumCores: 목록 값의 SES 변수. 값 [[1, 2], [1, 2, 1]] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "changed variables.NumPools: 변수의 범위. 파일에서 유한한 값을 얻지 못했다(의미 조건에 위의 한계가 없다). 기본값 2 하나로 좁혔다",
+    "lost 의미 조건 2: 의미 조건. \"all([element in ['nb','dt'] for element in Types])\": 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 3: 의미 조건. 'len(Types)==NumPools': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 4: 의미 조건. 'all([(element==int(element) and element>0) for element in NumRepInPool])': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 5: 의미 조건. 'len(NumRepInPool)==NumPools': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 6: 의미 조건. 'len(NumCores)==NumPools': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 7: 의미 조건. 'all([all([(iE==int(iE) and iE>0) for iE in element]) for element in NumCores])': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 8: 의미 조건. 'all([len(NumCores[el])==NumRepInPool[el] for el in range(len(NumCores))])': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost notebook/coresMASP: 복제 수. 복제 수를 식 'fun3(PATH,NumCores)' 로 준다. 옮기지 못해 1 이상의 열린 범위로 두었다. 이 문서의 변이는 셀 수 없다 [P14]",
+    "lost notebooks/notebooksMASP: 복제 수. 복제 수를 식 'fun2(PATH, NumRepInPool)' 로 준다. 옮기지 못해 1 이상의 열린 범위로 두었다. 이 문서의 변이는 셀 수 없다 [P14]",
+    "lost desktop/coresMASP: 복제 수. 복제 수를 식 'fun3(PATH,NumCores)' 로 준다. 옮기지 못해 1 이상의 열린 범위로 두었다. 이 문서의 변이는 셀 수 없다 [P14]",
+    "lost desktops/desktopsMASP: 복제 수. 복제 수를 식 'fun2(PATH, NumRepInPool)' 로 준다. 옮기지 못해 1 이상의 열린 범위로 두었다. 이 문서의 변이는 셀 수 없다 [P14]",
+    "lost pool/poolSPEC: specialization 규칙. notebooks 의 조건 \"fun1(PATH,Types)=='nb'\": 복제본의 경로(PATH)를 읽는 함수 'fun1(PATH, Types)'. 이 플랫폼의 규칙은 복제본의 번호를 보지 못한다(P14). 선택 규칙을 두지 않아 모든 대안을 고를 수 있다",
+    "lost 함수 fun1: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다",
+    "lost 함수 fun2: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다",
+    "lost 함수 fun3: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다"
+   ],
+   "notes": [
+    "pool._pool: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "notebook._notebook: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "core._core: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "notebook/coresMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]",
+    "notebooks/notebooksMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]",
+    "desktop._desktop: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "desktop/coresMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]",
+    "desktops/desktopsMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]",
+    "pools/poolsMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]"
+   ],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 1,
+   "count_error": "AlgebraError: multi-aspect notebooksMASP 의 개수에 상한이 필요하다"
+  },
+  {
+   "name": "5_Priority_wih_PATH",
+   "file": "MASP_with_PATH/5_Priority_wih_PATH/5_Priority_wih_PATH.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 2,
+   "reasons": [
+    "changed variables.NumA: 변수의 범위. 파일에서 유한한 값을 얻지 못했다. 바깥에서 준 범위 1에서 3를 썼다",
+    "lost a/aDEC: 우선순위. 우선순위를 식 'fun(PATH)' 로 준다. 옮기지 못했다 [P14]",
+    "lost 함수 fun: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다",
+    "lost a: 우선순위. 겨루는 분해 가운데 식으로 준 우선순위가 있어 이기는 것을 정하지 못했다 [P14]"
+   ],
+   "notes": [
+    "a._a: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "root/rootMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]"
+   ],
+   "decisions": null,
+   "bounds": {
+    "NumA": [
+     1,
+     3
+    ]
+   },
+   "variables": 2,
+   "assignments_declared": 6,
+   "assignments_tried": 6,
+   "variants": 17,
+   "wellformed": 17
+  },
+  {
+   "name": "6_Couplings_with_PATH",
+   "file": "MASP_with_PATH/6_Couplings_with_PATH/6_Couplings_with_PATH.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 3,
+   "reasons": [
+    "lost variables.Types: 목록 값의 SES 변수. 값 ['nb', 'dt'] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "lost variables.NumRepInPool: 목록 값의 SES 변수. 값 [2, 3] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "changed variables.NumPools: 변수의 범위. 파일에서 유한한 값을 얻지 못했다(의미 조건에 위의 한계가 없다). 기본값 2 하나로 좁혔다",
+    "lost 의미 조건 2: 의미 조건. \"all([element in ['nb','dt'] for element in Types])\": 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 3: 의미 조건. 'len(Types)==NumPools': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 4: 의미 조건. 'all([(element==int(element) and element>0) for element in NumRepInPool])': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 5: 의미 조건. 'len(NumRepInPool)==NumPools': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost notebooks/notebooksMASP: 복제 수. 복제 수를 식 'fun2(PATH, NumRepInPool)' 로 준다. 옮기지 못해 1 이상의 열린 범위로 두었다. 이 문서의 변이는 셀 수 없다 [P14]",
+    "lost notebooks/notebooksMASP: 결합 함수. 결합을 함수 'cplfun(PATH,Types,NumRepInPool,PARENT,CHILDREN)' 로 준다. 변수에 따라 달라지는 결합은 이 플랫폼에 없다. 손으로 다시 적어야 한다 [P15]",
+    "lost desktops/desktopsMASP: 복제 수. 복제 수를 식 'fun2(PATH, NumRepInPool)' 로 준다. 옮기지 못해 1 이상의 열린 범위로 두었다. 이 문서의 변이는 셀 수 없다 [P14]",
+    "lost desktops/desktopsMASP: 결합 함수. 결합을 함수 'cplfun(PATH,Types,NumRepInPool,PARENT,CHILDREN)' 로 준다. 변수에 따라 달라지는 결합은 이 플랫폼에 없다. 손으로 다시 적어야 한다 [P15]",
+    "lost pool/poolSPEC: specialization 규칙. notebooks 의 조건 \"fun1(PATH,Types)=='nb'\": 복제본의 경로(PATH)를 읽는 함수 'fun1(PATH, Types)'. 이 플랫폼의 규칙은 복제본의 번호를 보지 못한다(P14). 선택 규칙을 두지 않아 모든 대안을 고를 수 있다",
+    "lost 함수 fun1: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다",
+    "lost 함수 fun2: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다",
+    "lost 함수 cplfun: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다"
+   ],
+   "notes": [
+    "pool._pool: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "notebook._notebook: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "notebooks/notebooksMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]",
+    "desktop._desktop: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "desktops/desktopsMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]",
+    "pools/poolsMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]"
+   ],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 1,
+   "count_error": "AlgebraError: multi-aspect notebooksMASP 의 개수에 상한이 필요하다"
+  },
+  {
+   "name": "7_Chemical_Plant",
+   "file": "MASP_with_PATH/7_Chemical_Plant/ChemicalPlant.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 5,
+   "reasons": [
+    "lost variables.PartialPlantTypes: 목록 값의 SES 변수. 값 ['ps', 'cp', 'cp', 'wt'] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "lost variables.NumChemicalProductions: 목록 값의 SES 변수. 값 [2, 1] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "lost variables.ChemicalProductionTypes: 목록 값의 SES 변수. 값 [['ac', 'ba'], ['ac']] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "lost variables.NumCtrlSysChemicalProductions: 목록 값의 SES 변수. 값 [[5, 4], [3]] 는 낱값이 아니다. 이 플랫폼의 변수는 낱값이다. 이 변수를 쓰는 규칙과 함수도 옮기지 못한다 [P16]",
+    "changed variables.NumPartialPlants: 변수의 범위. 파일에서 유한한 값을 얻지 못했다(의미 조건에 위의 한계가 없다). 기본값 4 하나로 좁혔다",
+    "lost 의미 조건 2: 의미 조건. \"all([element in ['ps','cp','wt'] for element in PartialPlantTypes])\": 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 3: 의미 조건. 'NumPartialPlants==len(PartialPlantTypes)': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 4: 의미 조건. 'all([(element==int(element) and element>0) for element in NumChemicalProductions])': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 5: 의미 조건. \"PartialPlantTypes.count('cp')==len(NumChemicalProductions)\": 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 6: 의미 조건. 'len(NumChemicalProductions)==len(ChemicalProductionTypes)': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 7: 의미 조건. \"all([all([iE in ['ac', 'ba'] for iE in element]) for element in ChemicalProductionTypes])\": 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 8: 의미 조건. 'all([len(ChemicalProductionTypes[el])==NumChemicalProductions[el] for el in range(len(ChemicalProductionTypes))])': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 9: 의미 조건. 'len(NumChemicalProductions)==len(NumCtrlSysChemicalProductions)': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 10: 의미 조건. 'all([all([(iE==int(iE) and iE>0) for iE in element]) for element in NumCtrlSysChemicalProductions])': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost 의미 조건 11: 의미 조건. 'all([len(NumCtrlSysChemicalProductions[el])==NumChemicalProductions[el] for el in range(len(ChemicalProductionTypes))])': 목록 값의 변수를 묶는다. 그 변수를 옮기지 못했다",
+    "lost partialPlant.type: 속성. 값을 식 'ppfun(PATH,PartialPlantTypes)' 로 준다. 함수와 목록 값의 변수는 옮기지 못한다",
+    "lost ctrlSyss/ctrlSyssMASP: 복제 수. 복제 수를 식 'cpCtrlFun(PATH, PartialPlantTypes, NumCtrlSysChemicalProductions)' 로 준다. 옮기지 못해 1 이상의 열린 범위로 두었다. 이 문서의 변이는 셀 수 없다 [P14]",
+    "lost chemicalProduction/chemicalProductionSPEC: specialization 규칙. acid 의 조건 \"cpTypesFun(PATH, PartialPlantTypes, ChemicalProductionTypes)=='ac'\": 복제본의 경로(PATH)를 읽는 함수 'cpTypesFun(PATH, PartialPlantTypes, ChemicalProductionTypes)'. 이 플랫폼의 규칙은 복제본의 번호를 보지 못한다(P14). 선택 규칙을 두지 않아 모든 대안을 고를 수 있다",
+    "lost chemicalProductions/chemicalProductionsMASP: 복제 수. 복제 수를 식 'cpNumFun(PATH,PartialPlantTypes,NumChemicalProductions)' 로 준다. 옮기지 못해 1 이상의 열린 범위로 두었다. 이 문서의 변이는 셀 수 없다 [P14]",
+    "lost partialPlant/partialPlantSPEC: specialization 규칙. powerStation 의 조건 \"ppTypesFun(PATH,PartialPlantTypes)=='ps'\": 복제본의 경로(PATH)를 읽는 함수 'ppTypesFun(PATH, PartialPlantTypes)'. 이 플랫폼의 규칙은 복제본의 번호를 보지 못한다(P14). 선택 규칙을 두지 않아 모든 대안을 고를 수 있다",
+    "lost 함수 ppTypesFun: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다",
+    "lost 함수 cpNumFun: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다",
+    "lost 함수 cpTypesFun: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다",
+    "lost 함수 cpCtrlFun: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다"
+   ],
+   "notes": [
+    "partialPlant._partialPlant: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "chemicalProduction._chemicalProduction: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "ctrlSys._ctrlSys: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "ctrlSyss/ctrlSyssMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]",
+    "chemicalProductions/chemicalProductionsMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]",
+    "plant/plantMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]",
+    "partialPlant: SES 함수. 정의되지 않은 함수 ppfun 를 부른다"
+   ],
+   "decisions": null,
+   "variables": 1,
+   "assignments_declared": 1,
+   "count_error": "AlgebraError: multi-aspect chemicalProductionsMASP 의 개수에 상한이 필요하다"
+  },
+  {
+   "name": "Watershed",
+   "file": "Watershed/Watershed.jsonsestree",
+   "verdict": "일부",
+   "variables_in_file": 4,
+   "reasons": [
+    "lost Areas/AreasMASP: 결합 함수. 결합을 함수 'cplfcn2(CHILDREN,PARENT,NUMREP)' 로 준다. 변수에 따라 달라지는 결합은 이 플랫폼에 없다. 손으로 다시 적어야 한다 [P15]",
+    "lost Mountain1/Mountain1DEC: 결합 함수. 결합을 함수 'cplfcn1(CHILDREN,PARENT,NumRepArea)' 로 준다. 변수에 따라 달라지는 결합은 이 플랫폼에 없다. 손으로 다시 적어야 한다 [P15]",
+    "lost 함수 cplfcn1: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다",
+    "lost 함수 cplfcn2: SES 함수. 문서에 든 파이썬 함수는 실행하지 않는다. 이름으로 등록한 함수로 손으로 옮겨야 한다"
+   ],
+   "notes": [
+    "Area._Area: 밑줄 속성. 복제본의 번호다. 이 플랫폼에서는 복제본의 자리가 같은 것을 준다. 속성으로 옮기지 않았다",
+    "Areas/AreasMASP: 복제본의 이름. 그 도구는 이름_1 부터, 이 플랫폼은 이름_0 부터 센다. 차례로 맞추면 같은 복제본이다 [P11]"
+   ],
+   "decisions": null,
+   "variables": 4,
+   "assignments_declared": 16,
+   "assignments_tried": 16,
+   "variants": 16,
+   "wellformed": 16
+  }
+ ]
+}

@@ -33,13 +33,14 @@ def scale_figure() -> None:
         xs = [r["size"] for r in rows]
         ax.plot(xs, [r["family"]["seconds"] for r in rows], color=BLUE, marker="o", markersize=4,
                 label="definition table (this work)")
-        en = [(r["size"], r["enumeration"]["seconds"]) for r in rows if isinstance(r["enumeration"], dict)]
+        en = [(r["size"], r["enumeration"]["seconds"]) for r in rows
+              if isinstance(r["enumeration"], dict) and "seconds" in r["enumeration"]]
         ax.plot([x for x, _ in en], [t for _, t in en], color=ORANGE, marker="s", markersize=4,
                 label="unfold and enumerate")
-        cut = [r["size"] for r in rows if r["enumeration"] is None]
+        cut = [r["size"] for r in rows if isinstance(r["enumeration"], dict) and "stopped" in r["enumeration"]]
         if cut:
             ax.axhline(data["limit_s"], color=MUTED, linewidth=0.8, linestyle=":")
-            ax.annotate(f"enumeration stopped at {data['limit_s']:.0f} s (size {cut[0]})", (xs[0], data["limit_s"]),
+            ax.annotate(f"enumeration stopped (time or memory limit) at size {cut[0]}", (xs[0], data["limit_s"]),
                         xytext=(0, 3), textcoords="offset points", color=MUTED, fontsize=7)
         ax.set_xscale("log")
         ax.set_yscale("log")

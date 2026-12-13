@@ -1,0 +1,171 @@
+\documentclass[preprint,12pt,authoryear]{elsarticle}
+% Draft for Simulation Modelling Practice and Theory. Every number in the text is a macro from numbers.tex,
+% which scripts/numbers.py builds from the result files in results/.
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\input{numbers}
+
+\newtheorem{definition}{Definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,frame=single,framerule=0.3pt}
+
+\journal{Simulation Modelling Practice and Theory}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Inheritance in the System Entity Structure: a declarative semantics with selectable readings, exhaustive verification and family-level analysis of simulation model families}
+
+\author[a]{Author One\corref{cor}}
+\author[a]{Author Two}
+\cortext[cor]{Corresponding author. Author names and affiliations are placeholders in this draft.}
+\affiliation[a]{organization={Affiliation to be completed}}
+
+\begin{abstract}
+The System Entity Structure (SES) describes a family of simulation models as a tree of entities, decompositions and specializations, and pruning selects one member of the family for execution with the Discrete Event System Specification (DEVS). When a specialization is selected, the chosen alternative is merged into its parent entity, which is a form of inheritance. The literature and the available tools leave open what happens to the decompositions of the parent when the alternative brings its own: one tool keeps the decomposition with the highest priority number and fails on ties. We give a declarative semantics on a table of definitions in which inherited decompositions remain candidates by default and a derived definition hides them only when it says so with a \texttt{redefines} clause. Rules filter candidates; what remains is a choice that a separate decision set can fix. We prove that the two classical object-oriented readings, inherit and override, are the two ends of this notation, that the semantics is represented exactly by an unfolded SES tree with four kinds of marker nodes whose kind tells the state of the component, and that variant counting, dead-option detection and well-formedness checking can be computed on the definition table without enumerating variants. The semantics is implemented in an open tool that also assembles a chosen variant and runs it with a DEVS engine. An independent literal implementation agrees with the tool on all \EoneDocs{} small documents of twelve exhaustively generated families (\EoneVariants{} variants). The family-level analysis handles a pool of \EthreePoolMax{} replicas (a variant count with \EthreePoolMaxDigits{} digits) in \EthreePoolMaxSeconds{}\,s, while enumeration stops at size \EthreePoolEnumCut{}. A queueing case written with inheritance needs \EfourDeclOO{} declarations instead of \EfourDeclFlat{} and is executed in all \EfourVariants{} variants under three service times.
+\end{abstract}
+
+\begin{highlights}
+\item Inherited decompositions stay candidates; \texttt{redefines} hides them on request.
+\item Inherit and override are the two ends of one notation, proved on a definition table.
+\item Marker kinds in the unfolded tree tell whether a component is gone, hidden, pushed or undecided.
+\item Variants are counted and dead options found without enumeration, at 1,000 replicas.
+\item Exhaustive cross-check against an independent literal implementation, and DEVS runs.
+\end{highlights}
+
+\begin{keyword}
+System Entity Structure \sep DEVS \sep variability modelling \sep inheritance \sep pruning \sep model families
+\end{keyword}
+
+\end{frontmatter}
+
+\section{Introduction}\label{sec:intro}
+
+Simulation studies rarely concern one model. An engineer compares buffer policies, numbers of servers, sensor configurations or controller structures, and each comparison is a member of a family of models that share most of their structure. The System Entity Structure (SES) is the representation that the DEVS community uses for such families \citep{zeigler2013guide}. An SES is a tree whose entity nodes are system components, whose aspect nodes decompose an entity into parts, whose multi-aspect nodes replicate a part, and whose specialization nodes offer alternative kinds of an entity. Pruning resolves the choices and yields a pruned entity structure from which a simulation model is generated from a model base \citep{folkerts2019eses,folkerts2020reactive}. The Discrete Event System Specification (DEVS) then gives the execution semantics of the generated model \citep{zeigler2000theory}.
+
+Specialization in SES is inheritance. When the alternative \texttt{PriorityBuffer} of the entity \texttt{Buffer} is selected, the SES axiom of inheritance says that the alternative takes over the variables and the substructure of its parent. In object-oriented terms the alternative is a subclass. Object-oriented languages, however, offer two readings when a subclass declares something that the parent also has: the subclass may add to what it inherits, or it may override it. Modelica distinguishes declarations from modifications and lets a class redeclare a replaceable component \citep{modelica38}; SysML v2 has an explicit redefinition relation \citep{sysml2}. For SES the question appears in the most structural place: the parent entity has a decomposition, and the selected alternative brings its own. Are both decompositions available afterwards, or does the alternative's replace the parent's? The literature on SES pruning describes the merge of the alternative into the parent \citep{zeigler2013guide,deatcu2019trees}, but we did not find a declarative definition of which decompositions survive. The Python tool SESToPy \citep{sestopy} resolves the case procedurally by a priority number attached to every node: after merging, the decomposition with the highest priority wins, rules are not consulted, and a tie fails. Reading its source we found further order dependences (Section~\ref{sec:related}).
+
+This paper makes four contributions.
+
+\begin{enumerate}
+\item A declarative semantics of SES with inheritance on a table of definitions (Section~\ref{sec:semantics}). An alternative is a derived definition that \texttt{extends} its parent. Inherited decompositions are candidates by default; a derived definition hides some or all of them with a \texttt{redefines} clause. Decomposition rules filter the candidates. What remains is a genuine choice, recorded as such and fixed, if desired, by a separate decision set. Priorities are removed. Well-formedness conditions reject documents in which the two readings could be confused, for example a decomposition name reused without \texttt{redefines}.
+\item Theorems about this semantics (Section~\ref{sec:theory}). The inherit reading and the override reading are the two ends of the notation (Theorem~\ref{thm:readings}). The semantics is represented exactly by an unfolded SES tree with a propositional constraint, using four kinds of marker nodes; the kind of marker selected for a member tells whether its component is gone, its decomposition hidden, pushed aside by another member's decomposition, or undecidable (Theorem~\ref{thm:markers}). Counting variants, finding options that occur in no well-formed variant and checking well-formedness can be done on the definition table without enumerating variants (Theorem~\ref{thm:folded}); deciding whether any variant exists is NP-hard.
+\item A tool (Section~\ref{sec:tool}) that implements the semantics, reports diagnostics in an editor model, applies decision sets, assembles one variant without enumeration and executes it on a DEVS engine (pyevsim). Its tests include an exhaustive check against an independent implementation written literally from the definitions.
+\item An evaluation shaped by the questions a simulation practitioner asks (Section~\ref{sec:experiments}): is the tool correct (E1), how does it relate to the existing tool (E2), does it scale to realistic family sizes (E3), does inheritance pay off in a modelling case that is then simulated (E4), and what does the choice between the two readings change (E5).
+\end{enumerate}
+
+We are explicit about what is not new. The semantic machinery for families of structures, propositional encodings of valid configurations and analyses on them, is established in feature modelling \citep{czarnecki2005staged,thum2014classification}. Our counting is an instance of algebraic evaluation on a grammar-like structure. What we add is a precise answer, for SES, to the question of inheritance of decompositions, the two-reading notation, the marker theorem that makes the unfolded representation self-explaining, and an evaluation that ties the semantics to execution.
+
+\section{Background and running example}\label{sec:background}
+
+\subsection{SES, pruning and DEVS}
+
+We follow the presentation of \citet{zeigler2013guide} and \citet{deatcu2019trees}. An SES is a labelled tree with alternating entity and descriptor nodes. An aspect node decomposes its parent entity into the entity children it carries, together with couplings among their ports. A multi-aspect node decomposes an entity into a number of copies of one child. A specialization node lists alternative kinds of its parent entity. Several aspects under one entity are alternative decompositions. The uniformity axiom requires nodes with the same entity name to have isomorphic subtrees, so in effect the tree is a table of definitions; the strict hierarchy axiom forbids a name to occur twice on a path. Pruning chooses one alternative under every specialization, one aspect where there are several, and a number for every multi-aspect, guided by SES variables and by rules attached to nodes. Selecting an alternative merges it into the parent entity (the inheritance axiom). The result, the pruned entity structure, is flattened and matched against a model base to produce an executable model, typically a coupled DEVS model \citep{zeigler2000theory,folkerts2019eses}.
+
+The Wismar group extended SES with SES variables, SES functions, rules and priorities (``eSES'') and built Python tools for editing (SESToPy), model building and execution with several simulators \citep{folkerts2019eses,folkerts2021fmi}, as well as reactive pruning in a loop with the simulator \citep{folkerts2020reactive}. A recent extension specifies and selects variants in a process-industry setting \citep{folkerts2023extension}. \citet{zeigler2023metases} relates SES abstraction to the hierarchy of system specifications.
+
+\subsection{Running example}
+
+Figure~\ref{lst:example} shows the running example in the document format of our tool, a definition table written in YAML. It is a small version of the queueing case of Section~\ref{sec:e4}. The entity \texttt{ServerPool} decomposes into \texttt{num\_servers} replicas of \texttt{Server} (a multi-aspect). It has three kinds. \texttt{Replicated} adds nothing. \texttt{Aggregated} replaces the replication by a single model and says so with \texttt{redefines: "*"}. \texttt{Dual} adds its own decomposition into a primary and a backup server and does not hide the inherited one.
+
+\begin{figure}[t]
+\begin{lstlisting}
+ServerPool:
+  ports: {in: ..., out: ..., done: ...}
+  multi_aspects:
+    serversMAsp: {part: Server, cardinality: {var: num_servers}, naming: "server_{i}", ...}
+  specializations:
+    poolKind: {alternatives: [Replicated, Aggregated, Dual]}
+Replicated: {extends: ServerPool}
+Aggregated: {extends: ServerPool, redefines: "*", attributes: {service_time: ...}}
+Dual:
+  extends: ServerPool
+  aspects:
+    dualDec: {parts: [{def: Server, alias: primary}, {def: Server, alias: backup}], ...}
+\end{lstlisting}
+\caption{Part of the running example. \texttt{Aggregated} hides the inherited replication; \texttt{Dual} keeps it as a candidate next to its own decomposition.}\label{lst:example}
+\end{figure}
+
+What should selecting \texttt{Dual} mean? Under the override reading the pool now consists of the primary and the backup server. Under the inherit reading the pool can still be replicated, and \texttt{dualDec} is a second way of decomposing it. Both are reasonable; they are different families. With \texttt{num\_servers} ranging over 1 to 4, the first reading gives one structure for \texttt{Dual} and the second gives five. Priority numbers would make the decision implicit and global. Our notation makes it explicit and local: \texttt{Dual} as written keeps both, and adding \texttt{redefines: [serversMAsp]} would give the override reading.
+
+\section{Semantics}\label{sec:semantics}
+
+The full semantics, with proofs, is the normative document of the tool \citep{normative}. Here we give the definitions that the inheritance question needs. Variables are fixed to a value assignment $\sigma$ throughout this section.
+
+\subsection{Documents}
+
+\begin{definition}[Document]\label{def:document}
+A document has a finite set of definition names with a root, a finite set of variables with finite domains, a finite set of constraints, and for every definition $d$: whether it is a void alternative; an optional base $\mathrm{ext}(d)$ (the \texttt{extends} clause; a definition with a base is called derived); an optional hiding clause $\mathrm{Red}(d)$, which is either all decomposition names (written \texttt{*}) or a finite set of names, and which only derived definitions may have; a sequence of specializations, each with a nonempty set of alternatives and an optional selection rule; and a sequence of decompositions. A decomposition has a name and an optional rule, a condition on the variables, and is either an aspect with named parts, or a multi-aspect with one part definition, a set of admissible counts depending on $\sigma$ and a naming function for the replicas. We say that $z$ covers name $n$, $\mathrm{cov}(z,n)$, if $\mathrm{Red}(z)$ is \texttt{*} or contains $n$.
+\end{definition}
+
+Besides acyclicity and the usual naming conditions, the loader enforces the following conditions, introduced for inheritance.
+\begin{itemize}
+\item (W6') A derived definition $d$ is an alternative of exactly one specialization, and that specialization belongs to $\mathrm{ext}(d)$. A definition without a base is no alternative. Hence the chain of bases and the chain of selected alternatives coincide.
+\item (5-R) A derived definition is neither the root nor the definition of a part. To place it, one places its base and selects it.
+\item (W-R) The names in a finite $\mathrm{Red}(d)$ are decomposition names of definitions on the base chain of $d$.
+\item (W8) Two definitions that can be merged into the same component have different specialization names, no specialization name equals the other's decomposition name, and a decomposition name may be shared only along a base chain with a definition between them that covers it.
+\end{itemize}
+(W8) is what makes the default safe: reusing a decomposition name without \texttt{redefines} is rejected rather than silently read as an override.
+
+\subsection{Merged members, hiding and candidates}
+
+\begin{definition}[Merged selection]\label{def:merge}
+A merged selection $\mu$ of definition $d$ consists of $d$ and, for each specialization $s$ of $d$, one admissible alternative $a_s$ and a merged selection $\mu_s$ of $a_s$. Its members $\mathrm{mem}(\mu)$ are $d$ and the members of all $\mu_s$. It is removed if some member is a void alternative. A member $z$ is below member $y$ if $z$ is a member of some $\mu_s$ within the merged selection of $y$.
+\end{definition}
+
+\begin{definition}[Hiding, candidates, decidable and ambiguous]\label{def:cand}
+Let $\mu$ be not removed. A decomposition $x$ of member $y$ is hidden in $\mu$ if some member $z$ below $y$ covers $\mathrm{name}(x)$. The candidates $\mathrm{Cand}(\mu)$ are the pairs $(y,x)$ with $y\in\mathrm{mem}(\mu)$ and $x$ a decomposition of $y$ that is not hidden. $\mathrm{Dec}_\sigma(\mu)$ is the set of candidates whose rule is absent or true under $\sigma$. $\mu$ is ambiguous, $\mathrm{Amb}_\sigma(\mu)$, if $\mathrm{Cand}(\mu)$ is nonempty and $\mathrm{Dec}_\sigma(\mu)$ is empty.
+\end{definition}
+
+So rules filter candidates; they do not compete. Two decidable candidates are a choice, not an error. By definition, $\mathrm{Dec}$ and $\mathrm{Amb}$ never hold together.
+
+\begin{definition}[Component selection, variant]\label{def:variant}
+A component selection of $d$ is a merged selection $\mu$ of $d$ together with a state: \emph{gone} if $\mu$ is removed; \emph{atom} if not removed and $\mathrm{Cand}(\mu)$ is empty; otherwise \emph{split}$(y,x,\dots)$ for some $(y,x)\in\mathrm{Dec}_\sigma(\mu)$, carrying a component selection for every part of $x$ (for a multi-aspect, a count $n$ among the admissible counts and $n$ replica selections), or \emph{stuck} if $\mathrm{Amb}_\sigma(\mu)$. A variant is a pair $(\sigma,\kappa)$ of an assignment and a component selection of the root satisfying all constraints. It is well formed if the root is not gone and no component is stuck. $\mathrm{Var}(D)$ and $\mathrm{WVar}(D)$ denote the variants and the well-formed variants.
+\end{definition}
+
+In the running example with \texttt{Dual} selected, the merged selection is $\{\texttt{ServerPool},\texttt{Dual}\}$, the candidates are $(\texttt{ServerPool},\texttt{serversMAsp})$ and $(\texttt{Dual},\texttt{dualDec})$, and the component has one split state per candidate (and per count for the multi-aspect). With \texttt{Aggregated}, the inherited replication is hidden, there is no candidate and the component is an atom, bound to a single model.
+
+\subsection{Decisions}
+
+A decision set narrows a family without editing the document \citep{normative}. It fixes variable values and, at a definition or at a place (a path of part names), keeps some alternatives, counts or decomposition names. A decision about decompositions may also keep the token ``no decomposition''. A decision at a definition is a statement about that member wherever it has candidates: it must give one of the kept decompositions, or, if none of its decompositions is kept, give none. A decision at a place is a statement about the component there: its decomposition, if any, is one of the kept ones, and unless ``no decomposition'' is kept, the component must not be stuck. With this reading, keeping more names at a place never removes variants. The earlier per-member reading of place decisions lacked that property; we changed it together with the inheritance semantics.
+
+\section{Theory}\label{sec:theory}
+
+We state the results that matter for the evaluation. Proofs are in the normative document \citep{normative}; we sketch the ideas.
+
+\begin{theorem}[Two readings]\label{thm:readings}
+Let $\mu$ be a non-removed merged selection.
+(a) $\mathrm{Cand}(\mu)$ does not depend on $\sigma$, and whether $(y,x)$ is hidden depends only on the union of the hiding clauses of the members below $y$.
+(b) If no definition has a hiding clause, $\mathrm{Cand}(\mu)$ consists of all decompositions of all members (the inherit reading).
+(c) If every derived definition has $\mathrm{Red}=\texttt{*}$, then $(y,x)\in\mathrm{Cand}(\mu)$ if and only if no member is below $y$, so only the most specific members contribute candidates (the override reading).
+\end{theorem}
+
+Part (c) uses (W6'): every member below $y$ is derived and covers everything. The notation thus spans the two readings, and every document in between mixes them per definition. A consequence that we check in experiment E5 is that hiding only removes candidates, so the inherit reading of a document never has fewer decidable candidates in any merged selection than the same document with added hiding clauses.
+
+\begin{theorem}[Representation with markers]\label{thm:markers}
+For every document there is an SES tree $T(D)$ with a propositional constraint $\Psi(D)$, constructed from the definition table, and a bijection $\nu$ between $\mathrm{Var}(D)$ and the selections of $T(D)$ that satisfy $\Psi(D)$. Under every member node $u$ that has decompositions, $T(D)$ has, besides the decomposition nodes, up to four marker aspect nodes, and in $\nu(\sigma,\kappa)$ exactly one child of $u$ is selected:
+a decomposition node $u/x$ iff the state of the component is split$(y,x,\dots)$;
+\texttt{-} iff the component is gone;
+\texttt{\^{}} iff it is not gone and all decompositions of $y$ are hidden;
+\texttt{\~{}} iff another member's decomposition was chosen and $y$ has a candidate;
+\texttt{?} iff the component is stuck and $y$ has a candidate.
+A variant is well formed iff its image selects no \texttt{?} and the root is not gone.
+\end{theorem}
+
+The tree is the classical unfolded SES; the marker nodes encode, as structure, why a member contributes nothing. In an earlier version a single marker covered both ``pushed aside'' and ``undecidable'', so a tool reading the unfolded tree could not tell from one member whether its component was well formed. With four kinds, skeleton views, decision checking and diagnostics read the state directly. The proof constructs $\Psi(D)$ from nine clause families (gone, hidden, chosen, pushed, undecided, exclusivity and ambiguity clauses), shows by induction on definition height that every satisfying selection decodes to a unique component selection, and that the encoding of every component selection satisfies $\Psi(D)$.
+
+\begin{theorem}[Family-level analysis without enumeration]\label{thm:folded}
+(a) The number of variants and of well-formed variants, the set of options (alternatives, decompositions, counts, variable values) that occur in some variant and in some well-formed variant, and the variable values for which a component is stuck, can be computed by evaluating one expression per definition in a commutative semiring, summing merged selections grouped by the key (removed, members with decompositions, hidden owners) instead of enumerating them.
+(b) Without selection constraints that mention choices, the number of semiring operations for one assignment is polynomial in the size of the document, the number of distinct keys per definition and the number of admissible counts; a fixed count $n$ costs $O(\log n)$ multiplications.
+(c) Deciding whether $\mathrm{Var}(D)$ is nonempty is NP-hard, by reduction from 3-SAT with constraints that are conjunctions of selection atoms.
+(d) The same computation, with zero weights for excluded choices, counts and analyses the variants that follow a decision set.
+\end{theorem}
+
+Theorem~\ref{thm:folded} is an instance of algebraic evaluation over a grammar; the new part is that inheritance only enlarges the grouping key by the set of hidden owners, so hiding does not destroy the polynomial bound. Part (c) shows that some exponential behaviour is unavoidable, and it appears in our tool as the number of distinct keys, which grows with the number of independently selectable specializations under one definition.

@@ -31,6 +31,7 @@ sys.path.insert(0, ROOT)
 
 OUT = os.path.join(ROOT, "paper", "simpat", "results")
 LIMIT = 60.0
+MEMORY = 3 * 2 ** 30
 POOL_N = [1, 2, 3, 4, 5, 6, 10, 30, 100, 300, 1000, 3000, 10000]
 CHAIN_D = [1, 2, 3, 4, 5, 6, 8, 10, 20, 40, 80, 160, 320]
 
@@ -85,31 +86,46 @@ def family_level(d: dict) -> dict:
 
 
 def _enumerate(d: dict, q) -> None:
+    import resource
+    resource.setrlimit(resource.RLIMIT_AS, (MEMORY, MEMORY))   # 다른 작업을 죽이지 않게 메모리를 묶는다
     from ses_core import load_ses_dict
-    from ses_core.algebra import sem
+    from ses_core.algebra import count_variants, sem
     from ses_core.extension import Layered, violations
     from ses_core.unfold import unfold_annotated
     tracemalloc.start()
     started = time.perf_counter()
     S, ann = unfold_annotated(load_ses_dict(d))
+    q.put({"structural": str(count_variants(S.tree)), "tree_nodes": len(S.tree.nodes)})
     core = Layered(S, ann.void)
-    vs = sem(S)
+    try:
+        vs = sem(S)
+    except MemoryError:
+        q.put({"memory": True})
+        return
     good = sum(not violations(core, V) for V in vs)
     q.put({"seconds": time.perf_counter() - started, "peak_mb": tracemalloc.get_traced_memory()[1] / 2 ** 20,
            "variants": str(len(vs)), "wellformed": str(good)})
 
 
 def enumeration(d: dict):
-    """따로 띄운 프로세스에서 열거한다. LIMIT 초를 넘기면 끊고 None."""
+    """따로 띄운 프로세스에서 열거한다. LIMIT 초나 MEMORY 바이트를 넘기면 끊고, 펼친 나무의 크기와 끊긴 까닭만 낸다."""
     q = multiprocessing.Queue()
     p = multiprocessing.Process(target=_enumerate, args=(d, q))
     p.start()
     p.join(LIMIT)
+    stopped = None
     if p.is_alive():
         p.terminate()
         p.join()
-        return None
-    return q.get() if not q.empty() else None
+        stopped = "time"
+    got = {}
+    while not q.empty():
+        got.update(q.get())
+    if got.pop("memory", False) or (stopped is None and "seconds" not in got):
+        stopped = "memory"
+    if stopped:
+        got["stopped"] = stopped
+    return got
 
 
 def run(shape: str, sizes: list, make) -> list:
@@ -119,7 +135,7 @@ def run(shape: str, sizes: list, make) -> list:
         row = {"shape": shape, "size": n, "family": family_level(d)}
         if enum_alive:
             row["enumeration"] = enumeration(d)
-            if row["enumeration"] is None:
+            if "stopped" in row["enumeration"]:
                 enum_alive = False
             else:
                 assert row["enumeration"]["variants"] == row["family"]["variants"], row
@@ -128,8 +144,9 @@ def run(shape: str, sizes: list, make) -> list:
             row["enumeration"] = "skipped"
         f = row["family"]
         e = row["enumeration"]
-        print(shape, n, f["digits"], round(f["seconds"], 3), round(f["peak_mb"], 1),
-              e if isinstance(e, str) or e is None else round(e["seconds"], 3), flush=True)
+        print(shape, n, f["digits"], round(f["seconds"], 4), round(f["peak_mb"], 1),
+              e if isinstance(e, str) else (e.get("stopped") or round(e["seconds"], 3), e.get("structural")),
+              flush=True)
         rows.append(row)
     return rows
 
