@@ -7,6 +7,7 @@
    "policy": "fifo",
    "num_servers": 1,
    "pool": "Replicated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 99,
    "throughput": 0.495,
@@ -15,26 +16,88 @@
    "leaves": [
     "ServerPool/server_0"
    ],
-   "wall_s": 0.007421218999752455
+   "wall_s": 0.011258326999723067
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 1,
+   "pool": "Replicated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 66,
+   "throughput": 0.33,
+   "mean_sojourn": 68.0,
+   "max_sojourn": 133.0,
+   "leaves": [
+    "ServerPool/server_0"
+   ],
+   "wall_s": 0.008133549999911338
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 1,
+   "pool": "Replicated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 49,
+   "throughput": 0.245,
+   "mean_sojourn": 76.0,
+   "max_sojourn": 148.0,
+   "leaves": [
+    "ServerPool/server_0"
+   ],
+   "wall_s": 0.008515579999766487
   },
   {
    "policy": "fifo",
    "num_servers": 1,
    "pool": "Aggregated",
+   "service_time": 2.0,
    "generated": 200,
-   "completed": 199,
-   "throughput": 0.995,
-   "mean_sojourn": 1.0,
-   "max_sojourn": 1.0,
+   "completed": 99,
+   "throughput": 0.495,
+   "mean_sojourn": 51.0,
+   "max_sojourn": 100.0,
    "leaves": [
     "ServerPool"
    ],
-   "wall_s": 0.01202893799973026
+   "wall_s": 0.012135181999838096
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 1,
+   "pool": "Aggregated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 66,
+   "throughput": 0.33,
+   "mean_sojourn": 68.0,
+   "max_sojourn": 133.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.009518937999928312
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 1,
+   "pool": "Aggregated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 49,
+   "throughput": 0.245,
+   "mean_sojourn": 76.0,
+   "max_sojourn": 148.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.00837546899992958
   },
   {
    "policy": "fifo",
    "num_servers": 1,
    "pool": "Dual/serversMAsp",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 99,
    "throughput": 0.495,
@@ -43,12 +106,43 @@
    "leaves": [
     "ServerPool/server_0"
    ],
-   "wall_s": 0.00768871600030252
+   "wall_s": 0.011816086000180803
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 1,
+   "pool": "Dual/serversMAsp",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 66,
+   "throughput": 0.33,
+   "mean_sojourn": 68.0,
+   "max_sojourn": 133.0,
+   "leaves": [
+    "ServerPool/server_0"
+   ],
+   "wall_s": 0.009434844999759662
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 1,
+   "pool": "Dual/serversMAsp",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 49,
+   "throughput": 0.245,
+   "mean_sojourn": 76.0,
+   "max_sojourn": 148.0,
+   "leaves": [
+    "ServerPool/server_0"
+   ],
+   "wall_s": 0.008969331000116654
   },
   {
    "policy": "fifo",
    "num_servers": 1,
    "pool": "Dual/dualDec",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -58,12 +152,45 @@
     "ServerPool/backup",
     "ServerPool/primary"
    ],
-   "wall_s": 0.012837326999942889
+   "wall_s": 0.019795318999968003
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 1,
+   "pool": "Dual/dualDec",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 132,
+   "throughput": 0.66,
+   "mean_sojourn": 35.5,
+   "max_sojourn": 68.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.015559334000045055
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 1,
+   "pool": "Dual/dualDec",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 98,
+   "throughput": 0.49,
+   "mean_sojourn": 52.0,
+   "max_sojourn": 100.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.01253087199984293
   },
   {
    "policy": "fifo",
    "num_servers": 2,
    "pool": "Replicated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -73,12 +200,45 @@
     "ServerPool/server_0",
     "ServerPool/server_1"
    ],
-   "wall_s": 0.014668564000203332
+   "wall_s": 0.02034265000020241
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 2,
+   "pool": "Replicated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 132,
+   "throughput": 0.66,
+   "mean_sojourn": 35.5,
+   "max_sojourn": 68.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1"
+   ],
+   "wall_s": 0.015313032999983989
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 2,
+   "pool": "Replicated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 98,
+   "throughput": 0.49,
+   "mean_sojourn": 52.0,
+   "max_sojourn": 100.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1"
+   ],
+   "wall_s": 0.012896068000372907
   },
   {
    "policy": "fifo",
    "num_servers": 2,
    "pool": "Aggregated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 199,
    "throughput": 0.995,
@@ -87,12 +247,43 @@
    "leaves": [
     "ServerPool"
    ],
-   "wall_s": 0.013550502999805758
+   "wall_s": 0.01907303799998772
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 2,
+   "pool": "Aggregated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 99,
+   "throughput": 0.495,
+   "mean_sojourn": 51.0,
+   "max_sojourn": 100.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.011293929000203207
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 2,
+   "pool": "Aggregated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 99,
+   "throughput": 0.495,
+   "mean_sojourn": 51.0,
+   "max_sojourn": 100.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.01190793699970527
   },
   {
    "policy": "fifo",
    "num_servers": 2,
    "pool": "Dual/serversMAsp",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -102,12 +293,45 @@
     "ServerPool/server_0",
     "ServerPool/server_1"
    ],
-   "wall_s": 0.013060204999874259
+   "wall_s": 0.022488592000172503
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 2,
+   "pool": "Dual/serversMAsp",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 132,
+   "throughput": 0.66,
+   "mean_sojourn": 35.5,
+   "max_sojourn": 68.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1"
+   ],
+   "wall_s": 0.015268862000084482
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 2,
+   "pool": "Dual/serversMAsp",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 98,
+   "throughput": 0.49,
+   "mean_sojourn": 52.0,
+   "max_sojourn": 100.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1"
+   ],
+   "wall_s": 0.01396970899986627
   },
   {
    "policy": "fifo",
    "num_servers": 2,
    "pool": "Dual/dualDec",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -117,12 +341,45 @@
     "ServerPool/backup",
     "ServerPool/primary"
    ],
-   "wall_s": 0.013405826000052912
+   "wall_s": 0.021460939000007784
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 2,
+   "pool": "Dual/dualDec",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 132,
+   "throughput": 0.66,
+   "mean_sojourn": 35.5,
+   "max_sojourn": 68.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.015092183999968256
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 2,
+   "pool": "Dual/dualDec",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 98,
+   "throughput": 0.49,
+   "mean_sojourn": 52.0,
+   "max_sojourn": 100.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.014024896000137232
   },
   {
    "policy": "fifo",
    "num_servers": 3,
    "pool": "Replicated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -133,12 +390,47 @@
     "ServerPool/server_1",
     "ServerPool/server_2"
    ],
-   "wall_s": 0.014119499000116775
+   "wall_s": 0.021197742000367725
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 3,
+   "pool": "Replicated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 197,
+   "throughput": 0.985,
+   "mean_sojourn": 3.0,
+   "max_sojourn": 3.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2"
+   ],
+   "wall_s": 0.022043370999654144
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 3,
+   "pool": "Replicated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 147,
+   "throughput": 0.735,
+   "mean_sojourn": 28.0,
+   "max_sojourn": 52.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2"
+   ],
+   "wall_s": 0.015210396000384208
   },
   {
    "policy": "fifo",
    "num_servers": 3,
    "pool": "Aggregated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 199,
    "throughput": 0.995,
@@ -147,12 +439,43 @@
    "leaves": [
     "ServerPool"
    ],
-   "wall_s": 0.01253073999987464
+   "wall_s": 0.022107334999873274
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 3,
+   "pool": "Aggregated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.020979038999939803
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 3,
+   "pool": "Aggregated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 99,
+   "throughput": 0.495,
+   "mean_sojourn": 51.0,
+   "max_sojourn": 100.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.013951835999705509
   },
   {
    "policy": "fifo",
    "num_servers": 3,
    "pool": "Dual/serversMAsp",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -163,12 +486,47 @@
     "ServerPool/server_1",
     "ServerPool/server_2"
    ],
-   "wall_s": 0.013540998999815201
+   "wall_s": 0.022445501999754924
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 3,
+   "pool": "Dual/serversMAsp",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 197,
+   "throughput": 0.985,
+   "mean_sojourn": 3.0,
+   "max_sojourn": 3.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2"
+   ],
+   "wall_s": 0.021548770000208606
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 3,
+   "pool": "Dual/serversMAsp",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 147,
+   "throughput": 0.735,
+   "mean_sojourn": 28.0,
+   "max_sojourn": 52.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2"
+   ],
+   "wall_s": 0.017430451999643992
   },
   {
    "policy": "fifo",
    "num_servers": 3,
    "pool": "Dual/dualDec",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -178,12 +536,45 @@
     "ServerPool/backup",
     "ServerPool/primary"
    ],
-   "wall_s": 0.015529659000094398
+   "wall_s": 0.020149807000052533
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 3,
+   "pool": "Dual/dualDec",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 132,
+   "throughput": 0.66,
+   "mean_sojourn": 35.5,
+   "max_sojourn": 68.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.011270355999840831
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 3,
+   "pool": "Dual/dualDec",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 98,
+   "throughput": 0.49,
+   "mean_sojourn": 52.0,
+   "max_sojourn": 100.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.00988182399987636
   },
   {
    "policy": "fifo",
    "num_servers": 4,
    "pool": "Replicated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -195,12 +586,49 @@
     "ServerPool/server_2",
     "ServerPool/server_3"
    ],
-   "wall_s": 0.015232618000027287
+   "wall_s": 0.01496832800012271
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 4,
+   "pool": "Replicated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 197,
+   "throughput": 0.985,
+   "mean_sojourn": 3.0,
+   "max_sojourn": 3.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2",
+    "ServerPool/server_3"
+   ],
+   "wall_s": 0.014786204999836627
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 4,
+   "pool": "Replicated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 196,
+   "throughput": 0.98,
+   "mean_sojourn": 4.0,
+   "max_sojourn": 4.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2",
+    "ServerPool/server_3"
+   ],
+   "wall_s": 0.0147887470002388
   },
   {
    "policy": "fifo",
    "num_servers": 4,
    "pool": "Aggregated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 199,
    "throughput": 0.995,
@@ -209,12 +637,43 @@
    "leaves": [
     "ServerPool"
    ],
-   "wall_s": 0.01276069000005009
+   "wall_s": 0.013197503000355937
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 4,
+   "pool": "Aggregated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.01282644100001562
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 4,
+   "pool": "Aggregated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.015632565000032628
   },
   {
    "policy": "fifo",
    "num_servers": 4,
    "pool": "Dual/serversMAsp",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -226,12 +685,49 @@
     "ServerPool/server_2",
     "ServerPool/server_3"
    ],
-   "wall_s": 0.014110169000105088
+   "wall_s": 0.014351926000017556
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 4,
+   "pool": "Dual/serversMAsp",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 197,
+   "throughput": 0.985,
+   "mean_sojourn": 3.0,
+   "max_sojourn": 3.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2",
+    "ServerPool/server_3"
+   ],
+   "wall_s": 0.014338761000090017
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 4,
+   "pool": "Dual/serversMAsp",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 196,
+   "throughput": 0.98,
+   "mean_sojourn": 4.0,
+   "max_sojourn": 4.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2",
+    "ServerPool/server_3"
+   ],
+   "wall_s": 0.01457326900026601
   },
   {
    "policy": "fifo",
    "num_servers": 4,
    "pool": "Dual/dualDec",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -241,12 +737,45 @@
     "ServerPool/backup",
     "ServerPool/primary"
    ],
-   "wall_s": 0.012994453999908728
+   "wall_s": 0.012997890999940864
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 4,
+   "pool": "Dual/dualDec",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 132,
+   "throughput": 0.66,
+   "mean_sojourn": 35.5,
+   "max_sojourn": 68.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.009974739999961457
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 4,
+   "pool": "Dual/dualDec",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 98,
+   "throughput": 0.49,
+   "mean_sojourn": 52.0,
+   "max_sojourn": 100.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.008393442999931722
   },
   {
    "policy": "priority",
    "num_servers": 2,
    "pool": "Replicated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -256,12 +785,45 @@
     "ServerPool/server_0",
     "ServerPool/server_1"
    ],
-   "wall_s": 0.014472462000412634
+   "wall_s": 0.013467789000060293
+  },
+  {
+   "policy": "priority",
+   "num_servers": 2,
+   "pool": "Replicated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 132,
+   "throughput": 0.66,
+   "mean_sojourn": 8.825757575757576,
+   "max_sojourn": 150.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1"
+   ],
+   "wall_s": 0.010626086999764084
+  },
+  {
+   "policy": "priority",
+   "num_servers": 2,
+   "pool": "Replicated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 98,
+   "throughput": 0.49,
+   "mean_sojourn": 15.204081632653061,
+   "max_sojourn": 79.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1"
+   ],
+   "wall_s": 0.008830084999772225
   },
   {
    "policy": "priority",
    "num_servers": 2,
    "pool": "Aggregated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 199,
    "throughput": 0.995,
@@ -270,12 +832,43 @@
    "leaves": [
     "ServerPool"
    ],
-   "wall_s": 0.012631421000151022
+   "wall_s": 0.012818610000067565
+  },
+  {
+   "policy": "priority",
+   "num_servers": 2,
+   "pool": "Aggregated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 99,
+   "throughput": 0.495,
+   "mean_sojourn": 12.545454545454545,
+   "max_sojourn": 66.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.008526676000201405
+  },
+  {
+   "policy": "priority",
+   "num_servers": 2,
+   "pool": "Aggregated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 99,
+   "throughput": 0.495,
+   "mean_sojourn": 12.545454545454545,
+   "max_sojourn": 66.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.008704826000212051
   },
   {
    "policy": "priority",
    "num_servers": 2,
    "pool": "Dual/serversMAsp",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -285,12 +878,45 @@
     "ServerPool/server_0",
     "ServerPool/server_1"
    ],
-   "wall_s": 0.01353369099979318
+   "wall_s": 0.014833049000117171
+  },
+  {
+   "policy": "priority",
+   "num_servers": 2,
+   "pool": "Dual/serversMAsp",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 132,
+   "throughput": 0.66,
+   "mean_sojourn": 8.825757575757576,
+   "max_sojourn": 150.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1"
+   ],
+   "wall_s": 0.010671837000245432
+  },
+  {
+   "policy": "priority",
+   "num_servers": 2,
+   "pool": "Dual/serversMAsp",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 98,
+   "throughput": 0.49,
+   "mean_sojourn": 15.204081632653061,
+   "max_sojourn": 79.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1"
+   ],
+   "wall_s": 0.009328583999831608
   },
   {
    "policy": "priority",
    "num_servers": 2,
    "pool": "Dual/dualDec",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -300,12 +926,45 @@
     "ServerPool/backup",
     "ServerPool/primary"
    ],
-   "wall_s": 0.013278037999953085
+   "wall_s": 0.014178810999965208
+  },
+  {
+   "policy": "priority",
+   "num_servers": 2,
+   "pool": "Dual/dualDec",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 132,
+   "throughput": 0.66,
+   "mean_sojourn": 8.825757575757576,
+   "max_sojourn": 150.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.011898032000317471
+  },
+  {
+   "policy": "priority",
+   "num_servers": 2,
+   "pool": "Dual/dualDec",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 98,
+   "throughput": 0.49,
+   "mean_sojourn": 15.204081632653061,
+   "max_sojourn": 79.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.009690294999927573
   },
   {
    "policy": "priority",
    "num_servers": 3,
    "pool": "Replicated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -316,12 +975,47 @@
     "ServerPool/server_1",
     "ServerPool/server_2"
    ],
-   "wall_s": 0.013968259000193939
+   "wall_s": 0.015558160000182397
+  },
+  {
+   "policy": "priority",
+   "num_servers": 3,
+   "pool": "Replicated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 197,
+   "throughput": 0.985,
+   "mean_sojourn": 3.0,
+   "max_sojourn": 3.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2"
+   ],
+   "wall_s": 0.015505116999975144
+  },
+  {
+   "policy": "priority",
+   "num_servers": 3,
+   "pool": "Replicated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 147,
+   "throughput": 0.735,
+   "mean_sojourn": 13.863945578231293,
+   "max_sojourn": 134.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2"
+   ],
+   "wall_s": 0.01196230799996556
   },
   {
    "policy": "priority",
    "num_servers": 3,
    "pool": "Aggregated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 199,
    "throughput": 0.995,
@@ -330,12 +1024,43 @@
    "leaves": [
     "ServerPool"
    ],
-   "wall_s": 0.012298085999645991
+   "wall_s": 0.012482944999646861
+  },
+  {
+   "policy": "priority",
+   "num_servers": 3,
+   "pool": "Aggregated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.015028313999664533
+  },
+  {
+   "policy": "priority",
+   "num_servers": 3,
+   "pool": "Aggregated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 99,
+   "throughput": 0.495,
+   "mean_sojourn": 12.545454545454545,
+   "max_sojourn": 66.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.008335729999998875
   },
   {
    "policy": "priority",
    "num_servers": 3,
    "pool": "Dual/serversMAsp",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -346,12 +1071,47 @@
     "ServerPool/server_1",
     "ServerPool/server_2"
    ],
-   "wall_s": 0.0135628450002514
+   "wall_s": 0.01408384800015483
+  },
+  {
+   "policy": "priority",
+   "num_servers": 3,
+   "pool": "Dual/serversMAsp",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 197,
+   "throughput": 0.985,
+   "mean_sojourn": 3.0,
+   "max_sojourn": 3.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2"
+   ],
+   "wall_s": 0.013796493999961967
+  },
+  {
+   "policy": "priority",
+   "num_servers": 3,
+   "pool": "Dual/serversMAsp",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 147,
+   "throughput": 0.735,
+   "mean_sojourn": 13.863945578231293,
+   "max_sojourn": 134.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2"
+   ],
+   "wall_s": 0.01375788699988334
   },
   {
    "policy": "priority",
    "num_servers": 3,
    "pool": "Dual/dualDec",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -361,12 +1121,45 @@
     "ServerPool/backup",
     "ServerPool/primary"
    ],
-   "wall_s": 0.015038786999866716
+   "wall_s": 0.01875663100008751
+  },
+  {
+   "policy": "priority",
+   "num_servers": 3,
+   "pool": "Dual/dualDec",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 132,
+   "throughput": 0.66,
+   "mean_sojourn": 8.825757575757576,
+   "max_sojourn": 150.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.014377512999999453
+  },
+  {
+   "policy": "priority",
+   "num_servers": 3,
+   "pool": "Dual/dualDec",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 98,
+   "throughput": 0.49,
+   "mean_sojourn": 15.204081632653061,
+   "max_sojourn": 79.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.01206485300008353
   },
   {
    "policy": "priority",
    "num_servers": 4,
    "pool": "Replicated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -378,12 +1171,49 @@
     "ServerPool/server_2",
     "ServerPool/server_3"
    ],
-   "wall_s": 0.014681792000374116
+   "wall_s": 0.01906365500008178
+  },
+  {
+   "policy": "priority",
+   "num_servers": 4,
+   "pool": "Replicated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 197,
+   "throughput": 0.985,
+   "mean_sojourn": 3.0,
+   "max_sojourn": 3.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2",
+    "ServerPool/server_3"
+   ],
+   "wall_s": 0.014463534999777039
+  },
+  {
+   "policy": "priority",
+   "num_servers": 4,
+   "pool": "Replicated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 196,
+   "throughput": 0.98,
+   "mean_sojourn": 4.0,
+   "max_sojourn": 4.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2",
+    "ServerPool/server_3"
+   ],
+   "wall_s": 0.016185418000077334
   },
   {
    "policy": "priority",
    "num_servers": 4,
    "pool": "Aggregated",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 199,
    "throughput": 0.995,
@@ -392,12 +1222,43 @@
    "leaves": [
     "ServerPool"
    ],
-   "wall_s": 0.013733594000314042
+   "wall_s": 0.013054711999757274
+  },
+  {
+   "policy": "priority",
+   "num_servers": 4,
+   "pool": "Aggregated",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.012761714000134816
+  },
+  {
+   "policy": "priority",
+   "num_servers": 4,
+   "pool": "Aggregated",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.012557990000004793
   },
   {
    "policy": "priority",
    "num_servers": 4,
    "pool": "Dual/serversMAsp",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -409,12 +1270,49 @@
     "ServerPool/server_2",
     "ServerPool/server_3"
    ],
-   "wall_s": 0.014404523000393965
+   "wall_s": 0.014828884000053222
+  },
+  {
+   "policy": "priority",
+   "num_servers": 4,
+   "pool": "Dual/serversMAsp",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 197,
+   "throughput": 0.985,
+   "mean_sojourn": 3.0,
+   "max_sojourn": 3.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2",
+    "ServerPool/server_3"
+   ],
+   "wall_s": 0.01438092400030655
+  },
+  {
+   "policy": "priority",
+   "num_servers": 4,
+   "pool": "Dual/serversMAsp",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 196,
+   "throughput": 0.98,
+   "mean_sojourn": 4.0,
+   "max_sojourn": 4.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2",
+    "ServerPool/server_3"
+   ],
+   "wall_s": 0.014282414000263088
   },
   {
    "policy": "priority",
    "num_servers": 4,
    "pool": "Dual/dualDec",
+   "service_time": 2.0,
    "generated": 200,
    "completed": 198,
    "throughput": 0.99,
@@ -424,7 +1322,39 @@
     "ServerPool/backup",
     "ServerPool/primary"
    ],
-   "wall_s": 0.015138702000058402
+   "wall_s": 0.013257617000363098
+  },
+  {
+   "policy": "priority",
+   "num_servers": 4,
+   "pool": "Dual/dualDec",
+   "service_time": 3.0,
+   "generated": 200,
+   "completed": 132,
+   "throughput": 0.66,
+   "mean_sojourn": 8.825757575757576,
+   "max_sojourn": 150.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.010427696000078868
+  },
+  {
+   "policy": "priority",
+   "num_servers": 4,
+   "pool": "Dual/dualDec",
+   "service_time": 4.0,
+   "generated": 200,
+   "completed": 98,
+   "throughput": 0.49,
+   "mean_sojourn": 15.204081632653061,
+   "max_sojourn": 79.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.0094426549999298
   }
  ]
 }

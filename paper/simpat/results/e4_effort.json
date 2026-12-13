@@ -1,0 +1,31 @@
+{
+ "OO": {
+  "definitions": 11,
+  "ports": 11,
+  "attributes": 6,
+  "decompositions": 3,
+  "parts": 7,
+  "couplings": 13,
+  "specializations": 2,
+  "total": 42,
+  "yaml_lines": 107,
+  "duplicated_lines": 28
+ },
+ "no_inheritance": {
+  "definitions": 11,
+  "ports": 26,
+  "attributes": 8,
+  "decompositions": 5,
+  "parts": 9,
+  "couplings": 19,
+  "specializations": 2,
+  "total": 69,
+  "yaml_lines": 150,
+  "duplicated_lines": 87
+ },
+ "per_variant": {
+  "variants": 28,
+  "tree_nodes": 486,
+  "entity_nodes": 304
+ }
+}

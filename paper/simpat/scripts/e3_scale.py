@@ -1,0 +1,147 @@
+"""실험 E3: 족 수준 판정의 규모. 열거하지 않는 계산(theory.md 4절)과 펼쳐 열거하는 계산을 견준다.
+
+두 모양의 생성 문서를 쓴다.
+- 복제(pool): 뿌리가 Leaf 를 1에서 N개 복제한다. Leaf 는 대안 셋을 가지고, 그 가운데 K1 은 자기 분해를 더해
+  물려받은 분해와 함께 후보가 된다(읽기 CF). K2 는 redefines: '*' 로 바탕의 분해를 가린다(읽기 A).
+  분해 a 에는 변수 규칙을 달아 정하지 못하는 자리가 생기게 한다.
+- 깊이(chain): 정의 D개가 사슬로 이어지고, 정의마다 대안 둘(하나는 분해를 더하고 하나는 가린다)을 가진다.
+
+판정은 편집기의 진단(diagnose.analyze)이 정의 표 위의 길로 내는 것이다. max_nodes=0 으로 그 길을 고정한다.
+작은 문서에서 진단은 원래 펼친 나무를 먼저 만들므로, 고정하지 않으면 작은 크기에서 오히려 느리게 잰다.
+시간은 세 번 재어 중앙값을 적는다. 변이 수, 핵 적격 변이 수,
+분해를 정하지 못하는 곳(K1), 죽은 선택지(DEAD). 열거하는 쪽은 펼친 나무의 변이를 모두 늘어놓고 핵 적격을
+본다. 열거는 한 점에 LIMIT 초를 넘기면 그 뒤의 크기를 돌리지 않는다.
+
+쓰는 법: python paper/simpat/scripts/e3_scale.py   (결과: results/e3_scale.json)
+"""
+
+from __future__ import annotations
+
+import gc
+import json
+import multiprocessing
+import os
+import platform
+import sys
+import time
+import tracemalloc
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.path.insert(0, ROOT)
+
+OUT = os.path.join(ROOT, "paper", "simpat", "results")
+LIMIT = 60.0
+POOL_N = [1, 2, 3, 4, 5, 6, 10, 30, 100, 300, 1000, 3000, 10000]
+CHAIN_D = [1, 2, 3, 4, 5, 6, 8, 10, 20, 40, 80, 160, 320]
+
+
+def pool(n: int) -> dict:
+    return {"ses": "1.0", "name": "R",
+            "variables": {"v": {"type": "int", "range": [1, 2]}},
+            "entities": {
+                "R": {"root": True, "multi_aspects": {"m": {"part": "Leaf", "cardinality": {"min": 1, "max": n},
+                                                             "naming": "leaf_{i}"}}},
+                "Leaf": {"aspects": {"a": {"parts": ["P"], "rule": {"var": "v", "eq": 1}}},
+                         "specializations": {"k": {"alternatives": ["K0", "K1", "K2"]}}},
+                "K0": {"extends": "Leaf"},
+                "K1": {"extends": "Leaf", "aspects": {"b": {"parts": ["P", "Q"]}}},
+                "K2": {"extends": "Leaf", "redefines": "*"},
+                "P": {}, "Q": {}}}
+
+
+def chain(depth: int) -> dict:
+    ents = {}
+    for i in range(depth):
+        nxt = [f"E{i + 1}"] if i + 1 < depth else ["P"]
+        ents[f"E{i}"] = {"aspects": {f"a{i}": {"parts": nxt}},
+                         "specializations": {f"s{i}": {"alternatives": [f"E{i}x", f"E{i}y"]}}}
+        ents[f"E{i}x"] = {"extends": f"E{i}", "aspects": {f"b{i}": {"parts": nxt + ["Q"]}}}
+        ents[f"E{i}y"] = {"extends": f"E{i}", "redefines": "*"}
+    ents["E0"]["root"] = True
+    ents["P"], ents["Q"] = {}, {}
+    return {"ses": "1.0", "name": "E0", "entities": ents}
+
+
+def family_level(d: dict) -> dict:
+    from ses_core import edit as E
+    from ses_core.diagnose import analyze
+    times = []
+    for _ in range(3):
+        gc.collect()
+        started = time.perf_counter()
+        a = analyze(E.from_dict(d), max_nodes=0)
+        times.append(time.perf_counter() - started)
+    seconds = sorted(times)[1]
+    gc.collect()
+    tracemalloc.start()
+    analyze(E.from_dict(d), max_nodes=0)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert a.of("LIMIT") and a.core is not None
+    core = a.core
+    return {"seconds": seconds, "peak_mb": peak / 2 ** 20, "variants": str(core.variants),
+            "digits": len(str(core.variants)), "wellformed": str(core.wellformed),
+            "k1": len(a.of("K1")), "dead": len(a.of("DEAD"))}
+
+
+def _enumerate(d: dict, q) -> None:
+    from ses_core import load_ses_dict
+    from ses_core.algebra import sem
+    from ses_core.extension import Layered, violations
+    from ses_core.unfold import unfold_annotated
+    tracemalloc.start()
+    started = time.perf_counter()
+    S, ann = unfold_annotated(load_ses_dict(d))
+    core = Layered(S, ann.void)
+    vs = sem(S)
+    good = sum(not violations(core, V) for V in vs)
+    q.put({"seconds": time.perf_counter() - started, "peak_mb": tracemalloc.get_traced_memory()[1] / 2 ** 20,
+           "variants": str(len(vs)), "wellformed": str(good)})
+
+
+def enumeration(d: dict):
+    """따로 띄운 프로세스에서 열거한다. LIMIT 초를 넘기면 끊고 None."""
+    q = multiprocessing.Queue()
+    p = multiprocessing.Process(target=_enumerate, args=(d, q))
+    p.start()
+    p.join(LIMIT)
+    if p.is_alive():
+        p.terminate()
+        p.join()
+        return None
+    return q.get() if not q.empty() else None
+
+
+def run(shape: str, sizes: list, make) -> list:
+    rows, enum_alive = [], True
+    for n in sizes:
+        d = make(n)
+        row = {"shape": shape, "size": n, "family": family_level(d)}
+        if enum_alive:
+            row["enumeration"] = enumeration(d)
+            if row["enumeration"] is None:
+                enum_alive = False
+            else:
+                assert row["enumeration"]["variants"] == row["family"]["variants"], row
+                assert row["enumeration"]["wellformed"] == row["family"]["wellformed"], row
+        else:
+            row["enumeration"] = "skipped"
+        f = row["family"]
+        e = row["enumeration"]
+        print(shape, n, f["digits"], round(f["seconds"], 3), round(f["peak_mb"], 1),
+              e if isinstance(e, str) or e is None else round(e["seconds"], 3), flush=True)
+        rows.append(row)
+    return rows
+
+
+def main() -> int:
+    rows = run("pool", POOL_N, pool) + run("chain", CHAIN_D, chain)
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, "e3_scale.json"), "w") as f:
+        json.dump({"limit_s": LIMIT, "python": platform.python_version(), "machine": platform.machine(),
+                   "cpus": os.cpu_count(), "rows": rows}, f, indent=1)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

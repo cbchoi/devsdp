@@ -29,6 +29,9 @@ HORIZON = 200.0
 NO_DECOMPOSITION = "~"
 
 
+SERVICE = (2.0, 3.0, 4.0)
+
+
 def configurations():
     """(이름, 결정 집합). 문서의 변이 28개를 하나씩 고른다."""
     for policy in ("fifo", "priority"):
@@ -78,13 +81,21 @@ def main() -> int:
     rows = []
     for config, ds in configurations():
         assert F.count(doc, None, ds) == (1, 1), config            # 결정 집합이 변이 하나를 고른다
-        rows.append(dict(config, **run_one(doc, ds, binding)))
-    assert len(rows) == total, (len(rows), total)
+        for st in SERVICE:
+            # 서버의 처리 시간을 결정 집합의 set 으로 바꾼다. 한 모델로 줄인 풀(Aggregated)에는 서버 수로 나눈
+            # 시간을 시간 단위의 정수배로 올림해 준다. 그 어림이 낳는 차이도 결과에 남는다
+            agg = float(max(1, -(-int(st) // config["num_servers"])))
+            tuned = DecisionSet.from_dict(dict(ds.to_dict(), set=[
+                {"at": "Server", "attribute": "service_time", "value": st},
+                {"at": "Aggregated", "attribute": "service_time", "value": agg}]))
+            rows.append(dict(config, service_time=st, **run_one(doc, tuned, binding)))
+    assert len(rows) == total * len(SERVICE), (len(rows), total)
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "e4_runs.json"), "w") as f:
         json.dump({"variants": total, "wellformed": wellformed, "horizon": HORIZON, "runs": rows}, f, indent=1)
     for r in rows:
-        print(r["policy"], r["num_servers"], r["pool"], r["completed"], round(r["mean_sojourn"] or -1, 2), r["leaves"])
+        print(r["policy"], r["num_servers"], r["pool"], r["service_time"], r["completed"],
+              round(r["mean_sojourn"] or -1, 2), len(r["leaves"]))
     return 0
 
 
