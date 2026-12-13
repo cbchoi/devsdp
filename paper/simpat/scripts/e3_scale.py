@@ -26,6 +26,8 @@ import sys
 import time
 import tracemalloc
 
+sys.set_int_max_str_digits(0)   # 복제본 수천 개의 변이 수는 수천 자리다
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 
@@ -80,8 +82,11 @@ def family_level(d: dict) -> dict:
     tracemalloc.stop()
     assert a.of("LIMIT") and a.core is not None
     core = a.core
-    return {"seconds": seconds, "peak_mb": peak / 2 ** 20, "variants": str(core.variants),
-            "digits": len(str(core.variants)), "wellformed": str(core.wellformed),
+    text = str(core.variants)
+    short = text if len(text) <= 60 else f"{text[:6]}...({len(text)} digits)"   # 큰 수는 앞자리와 자리 수만 남긴다
+    return {"seconds": seconds, "peak_mb": peak / 2 ** 20, "variants": short,
+            "digits": len(text), "wellformed": str(core.wellformed) if len(text) <= 60 else None,
+            "wellformed_equals_variants": core.wellformed == core.variants,
             "k1": len(a.of("K1")), "dead": len(a.of("DEAD"))}
 
 

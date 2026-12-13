@@ -1,7 +1,7 @@
 """결과 파일에서 논문의 수를 LaTeX 매크로로 만든다(numbers.tex). 논문의 수는 모두 이 매크로로 쓴다.
 
-쓰는 법: python paper/simpat/scripts/numbers.py          numbers.tex 를 다시 쓴다
-        python paper/simpat/scripts/numbers.py --check  지금의 numbers.tex 가 결과 파일과 같은지만 본다
+쓰는 법: python paper/simpat/scripts/make_numbers.py          numbers.tex 를 다시 쓴다
+        python paper/simpat/scripts/make_numbers.py --check  지금의 numbers.tex 가 결과 파일과 같은지만 본다
 tests/test_paper_numbers.py 가 --check 와 같은 일을 한다.
 """
 
@@ -112,17 +112,19 @@ def macros() -> dict:
         out["EfiveCaseCFOpen"] = str(s["E4 processing_oo|CF|open_points"])
     e2 = load("e2_import.json")
     if e2:
-        rows = e2["examples"] if isinstance(e2, dict) and "examples" in e2 else e2
+        rows = e2["rows"]
         verdicts = [r.get("verdict", "") for r in rows]
         out["EtwoExamples"] = str(len(rows))
         out["EtwoFull"] = str(sum(v.startswith("옮김") or v == "full" for v in verdicts))
         out["EtwoPartial"] = str(sum(v.startswith("일부") or v == "partial" for v in verdicts))
         out["EtwoFailed"] = str(sum(v.startswith("못") or v == "failed" for v in verdicts))
+        out["EtwoUncountable"] = str(sum(not isinstance(r.get("variants"), int) for r in rows))
+        out["EtwoPairs"] = str(sum(r.get("assignments_tried", 0) for r in rows))
     return out
 
 
 def render(m: dict) -> str:
-    lines = ["% 이 파일은 scripts/numbers.py 가 결과 파일에서 만든다. 손으로 고치지 않는다."]
+    lines = ["% 이 파일은 scripts/make_numbers.py 가 결과 파일에서 만든다. 손으로 고치지 않는다."]
     lines += [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in sorted(m.items())]
     return "\n".join(lines) + "\n"
 
