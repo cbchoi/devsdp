@@ -204,7 +204,6 @@ class Aspect:
     parts: tuple[PartRef, ...]
     couplings: tuple[Coupling, ...] = ()
     rule: Optional[Expr] = None
-    priority: Optional[int] = None
     doc: Optional[str] = None
 
 
@@ -254,7 +253,6 @@ class MultiAspect:
     naming: str = "{part}_{i}"
     pattern: Optional[CouplingPattern] = None
     rule: Optional[Expr] = None
-    priority: Optional[int] = None
     doc: Optional[str] = None
 
 
@@ -279,6 +277,8 @@ class EntityDef:
     name: DefName
     root: bool = False
     extends: Optional[DefName] = None
+    # 바탕의 분해 가운데 이 정의가 가리는 것 (theory.md 정의 1). None, "*"(전부), 또는 이름들
+    redefines: Union[None, str, tuple[Name, ...]] = None
     stereotype: Optional[Stereotype] = None
     ports: Mapping[Name, Port] = field(default_factory=dict)
     attributes: Mapping[Name, Attribute] = field(default_factory=dict)

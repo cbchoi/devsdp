@@ -109,10 +109,7 @@ def check(doc: m.SesDocument, functions=None) -> tuple:
                 names = tuple(mu.names())
                 for msg in interface(names)[1]:
                     found.setdefault(("M", d, msg), Finding("M", d, msg, where, names, ""))
-                owners = sem.owners(mu)
-                if not owners:
-                    continue
-                for y, x in sem.outcomes(owners, sigma)[0]:
+                for y, x in sem.outcomes(mu, sigma)[0]:
                     if isinstance(x, m.Aspect):
                         cases = [(None, [(p.part_name, p.def_name) for p in x.parts])]
                     else:

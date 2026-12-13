@@ -141,24 +141,21 @@ def test_a_definition_cannot_be_merged_twice_into_one_component():
                         "A": {"extends": "R", "aspects": {"aa": {"parts": ["P"]}}}, "P": {}})
     with pytest.raises(LoadError, match=r"R: specialization s 와 t 가 같은 정의 \['A'\] 에 닿는다"):
         load_ses_dict(direct_twice)
-    # 대안은 바탕을 extends 해야 하므로, 한 정의가 두 곳의 대안이 되려면 extends 의 사슬이 둘을 모두 지나야 한다
+    # 판 0.6의 W6'(대안은 그 부모의 specialization 한 곳에만)과 5-R(파생 정의는 부분이 아니다) 아래에서는 판 0.5의
+    # 다른 예들이 모두 먼저 거부된다. 한 정의가 두 곳에 닿는 길은 위의 직접 적은 경우뿐이다
     nested_twice = doc({"R": {"root": True, "specializations": {"s": {"alternatives": ["A", "B"]}, "t": {"alternatives": ["C"]}}},
                         "A": {"extends": "R"}, "B": {"extends": "C", "specializations": {"u": {"alternatives": ["D"]}}},
                         "C": {"extends": "R", "specializations": {"w": {"alternatives": ["D", "E"]}}},
                         "D": {"extends": "B"}, "E": {"extends": "C"}})
-    with pytest.raises(LoadError, match=r"R: specialization s 와 t 가 같은 정의 \['D'\] 에 닿는다"):
-        load_ses_dict(nested_twice)
-    # 한 specialization 의 대안들이 같은 정의에 닿는 것은 괜찮다. 대안은 하나만 골라진다
-    same_spec = doc({"R": {"root": True, "specializations": {"s": {"alternatives": ["B", "C"]}}},
-                     "B": {"extends": "C", "specializations": {"u": {"alternatives": ["D"]}}},
-                     "C": {"extends": "R", "specializations": {"w": {"alternatives": ["D"]}}},
-                     "D": {"extends": "B"}})
-    load_ses_dict(same_spec)
-    # 서로 다른 구성요소가 같은 정의를 대안으로 쓰는 것도 괜찮다
     two_parts = doc({"R": {"root": True, "aspects": {"d": {"parts": ["X", "Y"]}}},
                      "X": {"extends": "Y", "specializations": {"s": {"alternatives": ["A"]}}},
                      "Y": {"specializations": {"t": {"alternatives": ["A"]}}}, "A": {"extends": "X"}})
-    load_ses_dict(two_parts)
+    for bad, rule in ((nested_twice, "W6'"), (two_parts, "5-R")):
+        with pytest.raises(LoadError, match=rule):
+            load_ses_dict(bad)
+    # 서로 다른 구성요소가 같은 정의를 쓰는 것은 괜찮다
+    load_ses_dict(doc({"R": {"root": True, "aspects": {"d": {"parts": ["X", "Y"]}}},
+                       "X": {"specializations": {"s": {"alternatives": ["A"]}}}, "Y": {}, "A": {"extends": "X"}}))
 
 
 @pytest.mark.parametrize("bad", ["$s", "m[2]", "a/b", "1st", "has space", ""])
@@ -296,9 +293,32 @@ def test_a_cycle_is_found_through_a_shared_definition_and_deep_sharing_is_fast()
     ("쓸 수 없다", {"R": {"root": True, "aspects": {"a": {"parts": [{"def": "P", "alias": "-"}]}}}, "P": {}}, None),
     ("값이 하나도 없다", {"R": {"root": True}}, {"v": {"type": "int", "range": [3, 1]}}),
     ("값이 하나도 없다", {"R": {"root": True}}, {"v": {"type": "enum", "values": []}}),
-    ("우선순위는 정수", {"R": {"root": True, "aspects": {"a": {"parts": ["P"], "priority": 1.5}}}, "P": {}}, None),
-    ("우선순위는 정수", {"R": {"root": True, "aspects": {"a": {"parts": ["P"], "priority": True}}}, "P": {}}, None),
-    ("우선순위는 정수", {"R": {"root": True, "multi_aspects": {"m": {"part": "P", "cardinality": 1, "priority": "1"}}}, "P": {}}, None),
+    # 판 0.6. 우선순위는 뜻에서 빠졌다. 적재기는 그 열쇠를 가져오기 경로와 함께 거부한다
+    ("priority", {"R": {"root": True, "aspects": {"a": {"parts": ["P"], "priority": 1}}}, "P": {}}, None),
+    ("priority", {"R": {"root": True, "multi_aspects": {"m": {"part": "P", "cardinality": 1, "priority": 0}}}, "P": {}}, None),
+    # 판 0.6의 상속 조건. W6': extends 를 가진 정의는 그 부모의 specialization 하나의 대안이다
+    ("W6'", {"R": {"root": True}, "A": {"extends": "R"}}, None),
+    ("W6'", {"R": {"root": True, "specializations": {"s": {"alternatives": ["A"]}}}, "Q": {}, "A": {"extends": "Q"}}, None),
+    ("W6'", {"R": {"root": True, "specializations": {"s": {"alternatives": ["A"]}}}, "A": {}}, None),
+    ("W6'", {"R": {"root": True, "specializations": {"s": {"alternatives": ["A"]}, "t": {"alternatives": ["A"]}}},
+             "A": {"extends": "R"}}, None),
+    # 5-R: 파생 정의는 부분이나 뿌리가 될 수 없다
+    ("5-R", {"R": {"root": True, "aspects": {"a": {"parts": ["A"]}}, "specializations": {"s": {"alternatives": ["A"]}}},
+             "A": {"extends": "R"}}, None),
+    # redefines: 파생 정의에만, 사슬 위의 분해 이름만
+    ("redefines", {"R": {"root": True, "redefines": "*"}}, None),
+    ("redefines", {"R": {"root": True, "aspects": {"a": {"parts": ["P"]}}, "specializations": {"s": {"alternatives": ["A"]}}},
+                   "A": {"extends": "R", "redefines": ["b"]}, "P": {}}, None),
+    ("redefines", {"R": {"root": True, "specializations": {"s": {"alternatives": ["A"]}}},
+                   "A": {"extends": "R", "redefines": ["a", "a"]}}, None),
+    # W8: 함께 골라질 수 있는 구성원들의 분해와 specialization 이름이 겹치지 않는다. 덮으려면 redefines 를 적는다
+    ("W8", {"R": {"root": True, "aspects": {"a": {"parts": ["P"]}}, "specializations": {"s": {"alternatives": ["A"]}}},
+            "A": {"extends": "R", "aspects": {"a": {"parts": ["P"]}}}, "P": {}}, None),
+    ("W8", {"R": {"root": True, "specializations": {"s": {"alternatives": ["A"]}, "t": {"alternatives": ["B"]}}},
+            "A": {"extends": "R", "aspects": {"x": {"parts": ["P"]}}},
+            "B": {"extends": "R", "aspects": {"x": {"parts": ["P"]}}}, "P": {}}, None),
+    ("W8", {"R": {"root": True, "specializations": {"s": {"alternatives": ["A"]}}},
+            "A": {"extends": "R", "aspects": {"s": {"parts": ["P"]}}}, "P": {}}, None),
 ])
 def test_the_conditions_of_a_document_are_enforced(why, entities, variables):
     """theory.md 의 정의 1과 W1에서 W5가 문서에 요구하는 것을 적재기가 본다. 독립된 검토가 찾은 빈 곳들이다.
@@ -317,11 +337,19 @@ def test_definitions_that_the_root_does_not_reach_are_not_judged_for_cycles():
                                 "B": {"aspects": {"b": {"parts": ["A"]}}}}})
 
 
-def test_valid_replica_names_and_priorities_are_accepted():
+def test_valid_replica_names_and_redefinitions_are_accepted():
     load_ses_dict({"ses": "1.0", "name": "R",
                    "entities": {"R": {"root": True, "multi_aspects": {
-                       "m": {"part": "P", "cardinality": 2, "naming": "unit{i}_of_{n}", "priority": -3},
-                       "k": {"part": "P", "cardinality": 1, "priority": 0}}}, "P": {}}})
+                       "m": {"part": "P", "cardinality": 2, "naming": "unit{i}_of_{n}"},
+                       "k": {"part": "P", "cardinality": 1}}}, "P": {}}})
+    # 같은 이름으로 덮는 것은 redefines 와 함께면 받는다. 두 단계 위의 분해도 가릴 수 있다
+    doc = load_ses_dict({"ses": "1.0", "name": "R",
+                         "entities": {"R": {"root": True, "aspects": {"a": {"parts": ["P"]}},
+                                            "specializations": {"s": {"alternatives": ["A"]}}},
+                                      "A": {"extends": "R", "redefines": ["a"], "aspects": {"a": {"parts": ["P"]}},
+                                            "specializations": {"t": {"alternatives": ["B"]}}},
+                                      "B": {"extends": "A", "redefines": "*"}, "P": {}}})
+    assert doc.entities["A"].redefines == ("a",) and doc.entities["B"].redefines == "*"
 
 
 def test_a_document_of_the_wrong_shape_is_refused_with_a_load_error():

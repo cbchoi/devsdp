@@ -1,0 +1,119 @@
+# 실험 E4의 사례: 처리 시스템을 상속을 쓰는 객체지향 SES로 적은 것 (theory.md 판 0.6)
+# docs/ses-platform/examples/processing_system.ses.yaml 에 서버 풀의 세 가지 구현을 더했다.
+# - Replicated 는 바탕 ServerPool 의 multi-aspect(서버 복제)를 그대로 물려받는다.
+# - Aggregated 는 redefines: '*' 로 바탕의 분해를 가리고 풀 전체를 모델 하나로 둔다(읽기 A).
+# - Dual 은 자기 분해(주 서버와 예비 서버)를 더한다. 표시가 없으므로 물려받은 복제와 함께 후보가 되고(읽기 CF),
+#   둘 가운데 무엇을 쓸지는 결정 집합이 고른다.
+
+ses: "1.0"
+name: ProcessingOO
+description: 버퍼의 정책과 서버 풀의 구현을 상속으로 고르는 처리 시스템
+
+variables:
+  num_servers: {type: int, range: [1, 4], doc: 복제하는 서버의 개수}
+  policy: {type: enum, values: [fifo, priority], doc: 버퍼의 서비스 정책}
+
+port_types:
+  Job: {fields: {id: int, priority: int, created_at: float}}
+  Ack: {fields: {job_id: int}}
+
+entities:
+
+  ProcessingOO:
+    root: true
+    aspects:
+      pipelineDec:
+        parts: [Generator, Buffer, ServerPool, Collector]
+        couplings:
+          - {from: Generator.out, to: Buffer.in}
+          - {from: Buffer.out, to: ServerPool.in}
+          - {from: ServerPool.out, to: Collector.in}
+          - {from: ServerPool.done, to: Buffer.ack}
+
+  Generator:
+    ports:
+      out: {type: Job, direction: out}
+    attributes:
+      interarrival: {type: float, default: 1.0}
+      seed: {type: int, default: 0}
+
+  Buffer:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      ack: {type: Ack, direction: in}
+      out: {type: Job, direction: out}
+    attributes:
+      capacity: {type: int, default: 100}
+    specializations:
+      policySpec:
+        alternatives: [FifoBuffer, PriorityBuffer]
+        select: {when: {var: policy, eq: fifo}, then: FifoBuffer, else: PriorityBuffer}
+
+  FifoBuffer:
+    extends: Buffer
+
+  PriorityBuffer:
+    extends: Buffer
+    attributes:
+      levels: {type: int, default: 3}
+
+  ServerPool:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out, required: true}
+      done: {type: Ack, direction: out}
+    multi_aspects:
+      serversMAsp:
+        part: Server
+        cardinality: {var: num_servers}
+        naming: "server_{i}"
+        couplings:
+          pattern: fan_out_fan_in
+          fan_out: [{from: in, to: "{part}.in"}]
+          fan_in:
+            - {from: "{part}.out", to: out}
+            - {from: "{part}.done", to: done}
+    specializations:
+      poolKind:
+        alternatives: [Replicated, Aggregated, Dual]
+
+  Replicated:
+    extends: ServerPool
+
+  Aggregated:
+    extends: ServerPool
+    redefines: "*"
+    attributes:
+      service_time: {type: float, default: 1.0}
+
+  Dual:
+    extends: ServerPool
+    aspects:
+      dualDec:
+        parts:
+          - {def: Server, alias: primary}
+          - {def: Server, alias: backup}
+        couplings:
+          - {from: in, to: primary.in}
+          - {from: in, to: backup.in}
+          - {from: primary.out, to: out}
+          - {from: backup.out, to: out}
+          - {from: primary.done, to: done}
+          - {from: backup.done, to: done}
+
+  Server:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out}
+      done: {type: Ack, direction: out}
+    attributes:
+      service_time: {type: float, default: 2.0}
+
+  Collector:
+    ports:
+      in: {type: Job, direction: in, required: true}
+
+constraints:
+  - name: priority_needs_pool
+    when: {var: policy, eq: priority}
+    require: {var: num_servers, ge: 2}

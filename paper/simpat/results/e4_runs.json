@@ -1,0 +1,430 @@
+{
+ "variants": 28,
+ "wellformed": 28,
+ "horizon": 200.0,
+ "runs": [
+  {
+   "policy": "fifo",
+   "num_servers": 1,
+   "pool": "Replicated",
+   "generated": 200,
+   "completed": 99,
+   "throughput": 0.495,
+   "mean_sojourn": 51.0,
+   "max_sojourn": 100.0,
+   "leaves": [
+    "ServerPool/server_0"
+   ],
+   "wall_s": 0.007421218999752455
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 1,
+   "pool": "Aggregated",
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.01202893799973026
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 1,
+   "pool": "Dual/serversMAsp",
+   "generated": 200,
+   "completed": 99,
+   "throughput": 0.495,
+   "mean_sojourn": 51.0,
+   "max_sojourn": 100.0,
+   "leaves": [
+    "ServerPool/server_0"
+   ],
+   "wall_s": 0.00768871600030252
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 1,
+   "pool": "Dual/dualDec",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.012837326999942889
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 2,
+   "pool": "Replicated",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1"
+   ],
+   "wall_s": 0.014668564000203332
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 2,
+   "pool": "Aggregated",
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.013550502999805758
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 2,
+   "pool": "Dual/serversMAsp",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1"
+   ],
+   "wall_s": 0.013060204999874259
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 2,
+   "pool": "Dual/dualDec",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.013405826000052912
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 3,
+   "pool": "Replicated",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2"
+   ],
+   "wall_s": 0.014119499000116775
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 3,
+   "pool": "Aggregated",
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.01253073999987464
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 3,
+   "pool": "Dual/serversMAsp",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2"
+   ],
+   "wall_s": 0.013540998999815201
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 3,
+   "pool": "Dual/dualDec",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.015529659000094398
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 4,
+   "pool": "Replicated",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2",
+    "ServerPool/server_3"
+   ],
+   "wall_s": 0.015232618000027287
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 4,
+   "pool": "Aggregated",
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.01276069000005009
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 4,
+   "pool": "Dual/serversMAsp",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2",
+    "ServerPool/server_3"
+   ],
+   "wall_s": 0.014110169000105088
+  },
+  {
+   "policy": "fifo",
+   "num_servers": 4,
+   "pool": "Dual/dualDec",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.012994453999908728
+  },
+  {
+   "policy": "priority",
+   "num_servers": 2,
+   "pool": "Replicated",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1"
+   ],
+   "wall_s": 0.014472462000412634
+  },
+  {
+   "policy": "priority",
+   "num_servers": 2,
+   "pool": "Aggregated",
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.012631421000151022
+  },
+  {
+   "policy": "priority",
+   "num_servers": 2,
+   "pool": "Dual/serversMAsp",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1"
+   ],
+   "wall_s": 0.01353369099979318
+  },
+  {
+   "policy": "priority",
+   "num_servers": 2,
+   "pool": "Dual/dualDec",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.013278037999953085
+  },
+  {
+   "policy": "priority",
+   "num_servers": 3,
+   "pool": "Replicated",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2"
+   ],
+   "wall_s": 0.013968259000193939
+  },
+  {
+   "policy": "priority",
+   "num_servers": 3,
+   "pool": "Aggregated",
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.012298085999645991
+  },
+  {
+   "policy": "priority",
+   "num_servers": 3,
+   "pool": "Dual/serversMAsp",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2"
+   ],
+   "wall_s": 0.0135628450002514
+  },
+  {
+   "policy": "priority",
+   "num_servers": 3,
+   "pool": "Dual/dualDec",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.015038786999866716
+  },
+  {
+   "policy": "priority",
+   "num_servers": 4,
+   "pool": "Replicated",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2",
+    "ServerPool/server_3"
+   ],
+   "wall_s": 0.014681792000374116
+  },
+  {
+   "policy": "priority",
+   "num_servers": 4,
+   "pool": "Aggregated",
+   "generated": 200,
+   "completed": 199,
+   "throughput": 0.995,
+   "mean_sojourn": 1.0,
+   "max_sojourn": 1.0,
+   "leaves": [
+    "ServerPool"
+   ],
+   "wall_s": 0.013733594000314042
+  },
+  {
+   "policy": "priority",
+   "num_servers": 4,
+   "pool": "Dual/serversMAsp",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/server_0",
+    "ServerPool/server_1",
+    "ServerPool/server_2",
+    "ServerPool/server_3"
+   ],
+   "wall_s": 0.014404523000393965
+  },
+  {
+   "policy": "priority",
+   "num_servers": 4,
+   "pool": "Dual/dualDec",
+   "generated": 200,
+   "completed": 198,
+   "throughput": 0.99,
+   "mean_sojourn": 2.0,
+   "max_sojourn": 2.0,
+   "leaves": [
+    "ServerPool/backup",
+    "ServerPool/primary"
+   ],
+   "wall_s": 0.015138702000058402
+  }
+ ]
+}

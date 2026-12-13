@@ -23,7 +23,7 @@ from .decisions import (ChoicePoint, DecisionSet, _variable_choice, choice_table
 from .edit import IDENTIFIER, EditError, Model, Ref, TYPES, to_dict
 from .extension import Layered, violations
 from .profile import _TYPES, Profile
-from .skeleton import NO_ASPECT, members
+from .skeleton import HIDDEN, PUSHED, members
 
 _STEREOTYPES = ("atomic", "coupled", "abstract", "frame", "void")
 _SCOPE = ("aspects", "multi_aspects", "specializations")
@@ -420,6 +420,8 @@ def check_document(m: Model, profile: Optional[Profile] = None, unused: bool = T
                 if e.id not in based:
                     add("warning", "UNUSED", e.id, "뿌리에서 닿지 않는 엔티티")
 
+    if not any(d.severity == "error" for d in out):
+        _check_inheritance(m, entities, add)
     if profile is not None:
         _check_profile(m, profile, entities, add)
     elif doc.props.get("profile") is not None:
@@ -715,6 +717,34 @@ def analyze(m: Model, profile: Optional[Profile] = None, max_variants: int = 500
         return stop("error", "ANALYZE", f"변이를 분석하다가 실패했다: {type(e).__name__}: {e}")
 
 
+_INHERIT_TAGS = ("(W6')", "(5-R)", "(W8)", "(redefines)")
+
+
+def _check_inheritance(m: Model, entities: list, add) -> None:
+    """판 0.6의 상속 조건(W6', 5-R, W8, redefines. theory.md 1절)을 적재기와 같은 검사로 본다.
+
+    다른 오류가 없을 때만 본다. 적재기의 글을 그대로 옮기고, 글의 첫 이름의 엔티티에 단다."""
+    from . import loader
+    try:
+        loader.load_ses_dict(to_dict(m))
+    except loader.LoadError as e:
+        by_name = {x.props.get("name"): x.id for x in entities}
+        for line in str(e).splitlines():
+            line = line.strip()
+            if not any(t in line for t in _INHERIT_TAGS):
+                continue
+            head = re.match(r"[A-Za-z_][A-Za-z0-9_]*", line)
+            add("error", "INHERIT", by_name.get(head.group(0) if head else None) or m.root, line)
+    except Exception:                                   # 다른 거부는 위의 검사들이 알린다
+        return
+
+
+def _pushed_why(pushed: bool, hidden: bool, kind: str) -> str:
+    """늘 밀리거나 늘 가려지는 분해를 알리는 글."""
+    how = " 또는 ".join(w for w, on in (("다른 구성원의 분해가 골라져", pushed), ("redefines 로 가려져", hidden)) if on)
+    return f"{how} {kind} 변이에 나타나지 않는다"
+
+
 def _core_family(m: Model, doc, functions, result: Analysis, max_assignments: int = 200000) -> Analysis:
     """변이를 열거할 수 없는 문서의 핵을 정의 표 위에서 분석한다 (folded.analyze, theory.md 4절).
 
@@ -751,17 +781,15 @@ def _core_family(m: Model, doc, functions, result: Analysis, max_assignments: in
     if fam.variants == 0:
         add("error", "EMPTY", "제약을 만족하는 변이가 없다")
         return result
-    sem_ = folded.Semantics(doc, functions)
     for event, sigma in fam.examples.items():
         if event == folded.ROOT_GONE:
             add("error", "K0", f"뿌리가 없음 대안을 고르는 변이가 있다. 변수 값의 예: {sigma}", doc.root.name,
                 {"assignment": sigma})
             continue
         _, name, owners = event
-        ties = [f"{y} 의 {x.name}(우선순위 {'없음' if x.priority is None else x.priority})"
-                for y, x in sem_.ties(list(owners), sigma)]
-        add("error", "K1", f"{name} 의 병합체에서 분해를 하나로 정할 수 없다. 맞서는 분해: {', '.join(ties)}. "
-            f"변수 값의 예: {sigma}", name, {"definition": name, "owners": list(owners), "assignment": sigma})
+        add("error", "K1", f"{name} 의 병합체에서 분해를 정하지 못한다. 후보 분해의 규칙이 모두 거짓이다. 후보를 가진 "
+            f"구성원: {', '.join(owners)}. 변수 값의 예: {sigma}", name,
+            {"definition": name, "owners": list(owners), "assignment": sigma})
     if fam.wellformed == 0:
         add("error", "NOWF", f"변이 {fam.variants}개 가운데 핵 적격인 것이 없다")
         return result
@@ -792,18 +820,19 @@ def _core_family(m: Model, doc, functions, result: Analysis, max_assignments: in
             alive = [(v, v in some, v in good) for v in options]
         else:
             alive = [(o, (kind, owner, group, o) in fam.live, (kind, owner, group, o) in fam.live_wf) for o in options]
-        pushed = False
+        pushed = hidden = False
         if not any(in_good for _, _, in_good in alive):
             pushed = kind == "aspect" and ("pushed", owner) in fam.live_wf
-            if not pushed:
+            hidden = kind == "aspect" and ("hidden", owner) in fam.live_wf
+            if not (pushed or hidden):
                 continue
         for option, in_some, in_good in alive:
             if in_good:
                 continue
             where = f"변수 {owner}" if kind == "variable" else f"{owner} 의 {group or '분해'}"
             why = "핵 적격인 변이에 나타나지 않는다" if in_some else "제약 때문에 어떤 변이에도 나타나지 않는다"
-            if pushed:
-                why = "다른 구성원의 분해에 우선순위로 밀려 핵 적격인 변이에 나타나지 않는다"
+            if pushed or hidden:
+                why = _pushed_why(pushed, hidden, "핵 적격인")
             named = "alternative" if kind == "spec" else kind
             element, path = _option_element(m, ChoicePoint(owner, named, group, ()), option)
             element = element or doc_id
@@ -868,14 +897,16 @@ def _family(m: Model, L: Layered, domains: dict, result: Analysis) -> Analysis:
     result.table = core
     present = frozenset().union(*good)
     for p_all, p_core in zip(base, core):
-        pushed = False
+        pushed = hidden = False
         if not p_core.active:
             # 이 지점 자체가 적격 변이에 없다. 위쪽 선택지가 보고된다. 다만 엔티티는 나타나는데 그 분해가 하나도
-            # 나타나지 않는다면, 다른 구성원의 분해에 우선순위로 늘 밀리는 것이다 (18 문서)
+            # 나타나지 않는다면, 다른 구성원의 분해가 늘 골라지거나(~) redefines 로 늘 가려지는(^) 것이다
             # 늘 빠지는 구성요소의 분해도 나타나지 않는다. 그 원인은 위쪽의 대안 선택이므로 거기서 알린다
-            pushed = p_core.kind == "aspect" and any(
-                T.kind(q) == ENT and T.label(q) == p_core.owner and q + (NO_ASPECT,) in present for q in present)
-            if not pushed:
+            def marked(mark):
+                return p_core.kind == "aspect" and any(
+                    T.kind(q) == ENT and T.label(q) == p_core.owner and q + (mark,) in present for q in present)
+            pushed, hidden = marked(PUSHED), marked(HIDDEN)
+            if not (pushed or hidden):
                 continue
         for (option, in_any), (_, in_good) in zip(p_all.options, p_core.options):
             if in_good:
@@ -884,8 +915,8 @@ def _family(m: Model, L: Layered, domains: dict, result: Analysis) -> Analysis:
             where = f"{p_core.owner} 의 {p_core.group or '분해'}" if p_core.kind != "variable" \
                 else f"변수 {p_core.owner}"
             why = "적격인 변이에 나타나지 않는다" if in_any else "제약 때문에 어떤 변이에도 나타나지 않는다"
-            if pushed:
-                why = "다른 구성원의 분해에 우선순위로 밀려 적격인 변이에 나타나지 않는다"
+            if pushed or hidden:
+                why = _pushed_why(pushed, hidden, "적격인")
             diags.append(Diagnostic("warning", "DEAD", f"{where} 에서 선택지 {option} 은 {why}",
                                     element or doc_id, m.address(element or doc_id), path, scope="family",
                                     data={"owner": p_core.owner, "kind": p_core.kind, "group": p_core.group,

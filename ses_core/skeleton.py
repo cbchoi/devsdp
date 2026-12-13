@@ -32,10 +32,13 @@ def component_of(T: Tree, y: tuple) -> tuple:
 VARIABLE_PREFIX = "$"       # 변수는 뿌리의 specialization으로 부호화된다 (unfold.var_node)
 # 펼친 나무에서는 분해를 가진 엔티티가 골라지면 그 가운데 하나를 골라야 한다. 정의 표 위의 의미
 # (folded.py, theory.md)에서는 병합체 하나가 분해를 하나만 내므로, 분해를 내지 않는 구성원이 고를 것이
-# 나무에 있어야 한다. 펼침이 그 표시 둘을 만든다. 분해도 아니고 사람이 고르는 선택지도 아니다.
-NO_ASPECT = "~"             # 살아 있는 병합체에서 분해를 내지 않는 구성원. 다른 구성원의 분해가 골라졌거나, 분해를 정할 수 없다
+# 나무에 있어야 한다. 펼침이 그 표시 넷을 만든다(theory.md 정의 9). 분해도 아니고 사람이 고르는 선택지도 아니다.
+# 표시의 종류는 구성원이 분해를 내지 않은 까닭과 하나씩 대응한다.
 GONE = "-"                  # 없음 대안을 골라 빠진 구성요소의 구성원
-MARKERS = frozenset({NO_ASPECT, GONE})
+HIDDEN = "^"                # 분해가 모두 아래의 구성원의 redefines 에 가려진 구성원
+PUSHED = "~"                # 다른 구성원의 분해가 골라진 구성요소에서, 후보를 가졌으나 분해를 내지 않은 구성원
+UNDECIDED = "?"             # 분해를 정하지 못한 구성요소(후보의 규칙이 모두 거짓)에서, 후보를 가진 구성원
+MARKERS = frozenset({GONE, HIDDEN, PUSHED, UNDECIDED})
 
 
 def real_aspects(T: Tree, y: tuple) -> tuple:
@@ -99,7 +102,7 @@ class Comp:
     aspects: tuple                    # 선택된 분해. 핵 적격이면 하나 이하
     parts: Mapping[str, "Comp"]       # 살아 있는 부분 (이름에서 Comp로)
     absent: tuple                     # 없음이 된 부분의 이름
-    stuck: bool = False               # 구성원이 "분해 없음"을 골랐는데 분해가 하나도 골라지지 않았다 (분해를 정할 수 없다)
+    stuck: bool = False               # 구성원이 "정하지 못함"을 골랐다 (분해를 정할 수 없다)
 
     @property
     def name(self) -> str:
@@ -134,7 +137,7 @@ def skeleton(T: Tree, void: frozenset, V: frozenset) -> Optional[Comp]:
                 else:
                     parts[q[-1]] = c
         # 변이만 보고 정한다. 골라지지 않은 노드는 가지치기에서 없어질 수 있으므로 보지 않는다 (11 문서의 정리 14)
-        stuck = not asps and any(y + (NO_ASPECT,) in V for y in ms)
+        stuck = not asps and any(y + (UNDECIDED,) in V for y in ms)
         return Comp(e, tuple(ms), tuple(T.label(y) for y in ms), asps, parts, tuple(absent), stuck)
 
     return build(T.root)
@@ -185,8 +188,8 @@ def core_psi(T: Tree, void: frozenset):
                 if y != y2:
                     le = le or live_formula(T, void, e)
                     clauses.append(f_imp(le, f_not(f_and(sel(a), sel(a2)))))
-        none = [y + (NO_ASPECT,) for y in ms if y + (NO_ASPECT,) in T.nodes]
-        if none:                                                  # "분해 없음"을 고른 구성원이 있으면 분해가 하나는 골라져 있다
+        none = [y + (UNDECIDED,) for y in ms if y + (UNDECIDED,) in T.nodes]
+        if none:                                                  # 살아 있는 구성요소는 분해를 정하지 못한 것이 아니다
             le = le or live_formula(T, void, e)
-            clauses.append(f_imp(f_and(le, f_or(*(sel(n) for n in none))), f_or(*(sel(a) for _, a in asps))))
+            clauses.append(f_imp(le, f_not(f_or(*(sel(n) for n in none)))))
     return f_and(*clauses)

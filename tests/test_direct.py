@@ -11,6 +11,7 @@
 """
 
 import collections
+import json
 import os
 import random
 import sys
@@ -24,7 +25,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from docgen import rand_binding, rand_system_document  # noqa: E402
 from test_executor import UNIT, library_of, named  # noqa: E402
 from test_params import FUNCTIONS as VALUE_FUNCTIONS, with_values  # noqa: E402
-from test_parity import decorated, prioritized  # noqa: E402
+from test_parity import decorated, redefined  # noqa: E402
 
 from ses_core import direct, load_ses, load_ses_dict  # noqa: E402
 from ses_core import executor as X  # noqa: E402
@@ -34,7 +35,7 @@ from ses_core.decisions import (Choice, DecisionSet, Override, apply, choice_tab
 from ses_core.direct import Contradiction, Undecided  # noqa: E402
 from ses_core.executor import Binding  # noqa: E402
 from ses_core.extension import Layered, interpret, violations  # noqa: E402
-from ses_core.skeleton import GONE, NO_ASPECT, assignment, core_violations, skeleton  # noqa: E402
+from ses_core.skeleton import GONE, HIDDEN, PUSHED, assignment, core_violations, skeleton  # noqa: E402
 from ses_core.unfold import unfold_layered, variable_domains  # noqa: E402
 
 EXAMPLES = os.path.join(os.path.dirname(__file__), "..", "docs", "ses-platform", "examples")
@@ -64,14 +65,14 @@ def document(kind: str, seed: int) -> tuple:
     if kind == "rules":
         _, doc, functions = decorated(seed)
         return doc, functions
-    if kind == "priorities":
-        _, doc, functions = prioritized(seed)
+    if kind == "redefines":
+        _, doc, functions = redefined(seed)
         return doc, functions
     _, doc = with_values(seed)
     return doc, VALUE_FUNCTIONS
 
 
-KINDS = ("plain", "rules", "priorities", "values")
+KINDS = ("plain", "rules", "redefines", "values")
 
 
 # ---------------------------------------------------------------------------
@@ -101,7 +102,7 @@ def test_a_variant_named_by_its_witness_is_built_directly(kind, seed):
         assert b.unused == ()                                    # 증거는 빠진 곳을 가리키지 않는다
         STATS["witness_built"] += 1
         STATS["witness_with_gone"] += any(n[-1] == GONE for n in V)
-        STATS["witness_with_pushed"] += any(n[-1] == NO_ASPECT for n in V)
+        STATS["witness_with_pushed"] += any(n[-1] == PUSHED for n in V)
         assert sem(apply(L.ses, ds)) == [V]
 
 
@@ -419,20 +420,29 @@ def test_overrides_at_a_removed_component_are_reported_unused():
     assert b.unused == () and interpret(b.layered, b.variant)["attr"]["children"]["Opt"]["params"] == {"w": 5}
 
 
-def test_an_unmergeable_component_is_named():
-    """분해를 가진 정의가 둘 합쳐졌는데 우선순위로 가를 수 없으면, 결정이 모자란 것이 아니라 합칠 수 없는 것이다."""
+def test_an_undecidable_component_is_named():
+    """판 0.6. 물려받은 분해와 대안의 분해는 둘 다 후보다. 고르지 않았으면 결정이 모자란 것이고, 규칙이 모두
+    거짓이면 정할 수 없는 것이다. redefines 가 바탕의 분해를 가리면 하나로 정해진다.
+    (판 0.5에서는 우선순위로 가를 수 없으면 합칠 수 없다고 했다.)"""
     d = {"ses": "1.0", "name": "a",
          "entities": {"a": {"root": True, "aspects": {"aDEC": {"parts": ["b"]}},
                             "specializations": {"aSPEC": {"alternatives": ["d", "e"]}}},
                       "d": {"extends": "a"}, "e": {"extends": "a", "aspects": {"eDEC": {"parts": ["f"]}}},
                       "b": {}, "f": {}}}
-    doc = load_ses_dict(d)
     pick = DecisionSet(choose=(Choice(at="a", specialization="aSPEC", alternative=("e",)),))
-    with pytest.raises(Contradiction, match="a: 분해를 하나로 정할 수 없다. 분해를 가진 정의 \\['a', 'e'\\]"):
-        direct.build(doc, pick)
-    d["entities"]["e"]["aspects"]["eDEC"]["priority"] = 1                       # 우선순위를 주면 합쳐진다
+    with pytest.raises(Undecided, match="분해") as e:
+        direct.build(load_ses_dict(d), pick)
+    assert e.value.options == ["aDEC", "eDEC"]
+    ruled = json.loads(json.dumps(d))
+    ruled["variables"] = {"v": {"type": "int", "range": [1, 1]}}
+    for owner, name in (("a", "aDEC"), ("e", "eDEC")):
+        ruled["entities"][owner]["aspects"][name]["rule"] = {"var": "v", "eq": 2}
+    with pytest.raises(Contradiction, match="a: 분해를 정할 수 없다. 후보 분해 \\['a/aDEC', 'e/eDEC'\\] 의 규칙이 모두 거짓이다"):
+        direct.build(load_ses_dict(ruled), pick)
+    d["entities"]["e"]["redefines"] = "*"                                         # 바탕의 분해를 가린다
     b = direct.build(load_ses_dict(d), pick)
     assert skeleton(b.layered.ses.tree, b.layered.void, b.variant).parts.keys() == {"f"}
+    assert ("a", HIDDEN) in b.variant
 
 
 def test_an_unbounded_cardinality_is_built_once_the_count_is_decided():
@@ -545,7 +555,9 @@ def test_a_field_of_a_thousand_nodes_is_built_planned_and_checked(n):
 def test_direct_samples_are_not_vacuous():
     if STATS["witness_built"] + STATS["witness_unmergeable"] < 1000 or STATS["plans"] < 300:
         pytest.skip("앞의 시험과 함께 실행할 때만 센다")
-    assert STATS["witness_built"] >= 800 and STATS["witness_unmergeable"] >= 60, STATS
+    # 판 0.6: 합칠 수 없는 변이는 후보의 규칙이 모두 거짓일 때만 생긴다(판 0.5 표본 60 이상, 지금 6). 그 경우는
+    # test_an_undecidable_component_is_named 가 따로 붙든다
+    assert STATS["witness_built"] >= 800 and STATS["witness_unmergeable"] >= 3, STATS
     assert STATS["witness_with_gone"] >= 25 and STATS["witness_with_pushed"] >= 30, STATS
     assert STATS["random_with_gone"] >= 15, STATS
     assert STATS["plans_executable"] >= 100, STATS

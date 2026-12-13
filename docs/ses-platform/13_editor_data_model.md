@@ -71,8 +71,8 @@
 |---|---|---|---|---|
 | document | name | 없음 | variables(variable), entities(entity) | ses, version, description, profile, port_types, constraints, experimental_frames, metadata |
 | variable | name | 없음 | 없음 | spec |
-| entity | name | extends(entity) | links(link), aspects(aspect), multi_aspects(multi_aspect), specializations(specialization) | root, kind, fields, ports, attributes, stereotype, doc, metadata |
-| aspect | name | 없음 | parts(part) | couplings, rule, priority, doc |
+| entity | name | extends(entity) | links(link), aspects(aspect), multi_aspects(multi_aspect), specializations(specialization) | root, kind, fields, ports, attributes, stereotype, doc, metadata, redefines |
+| aspect | name | 없음 | parts(part) | couplings, rule, priority, doc. priority는 판 0.6의 적재기가 거부한다. 편집기는 열고 저장할 수 있게 남긴다 |
 | part | 없음 | def(entity) | 없음 | alias |
 | multi_aspect | name | part(entity) | 없음 | cardinality, naming, couplings, rule, priority, doc |
 | specialization | name | default(entity) | alternatives(alternative) | select, doc |
@@ -225,7 +225,7 @@ to_dict는 열쇠를 고정된 순서로 쓴다. 저장한 파일이 편집 이�
 | 자리 | 순서 |
 |---|---|
 | 문서 | ses, name, version, description, profile, variables, port_types, entities, constraints, experimental_frames, metadata |
-| 엔티티 | root, kind, extends, fields, links, ports, attributes, stereotype, doc, aspects, multi_aspects, specializations, metadata |
+| 엔티티 | root, kind, extends, redefines, fields, links, ports, attributes, stereotype, doc, aspects, multi_aspects, specializations, metadata |
 | aspect | parts, couplings, rule, priority, doc |
 | multi-aspect | part, cardinality, naming, couplings, rule, priority, doc |
 | specialization | alternatives, select, default, doc |

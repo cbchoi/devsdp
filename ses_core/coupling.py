@@ -20,7 +20,7 @@ from typing import Mapping, Optional
 from .algebra import (ASP, ENT, SPEC, SES, AlgebraError, Tree, f_and, f_imp, f_not, f_or,
                       holds, prune, sel, sem)
 from .extension import Extension, View
-from .skeleton import MARKERS, NO_ASPECT, component_of, components, is_component, members, owner, real_aspects  # noqa: F401
+from .skeleton import MARKERS, component_of, components, is_component, members, owner, real_aspects  # noqa: F401
 
 IN, OUT = "in", "out"
 SELF = None          # 결합 끝점의 "자기 자신" (결합 모델의 외부 포트)

@@ -15,9 +15,9 @@ check_document(d) 는 파이썬 사전으로 준 문서 하나에서 다음을 �
   (4) 따름정리 5.1.  skeleton(T, void, V) 가 살아 있는 자리마다 kappa 와 같다(구성원 노드, 표지, 고른 분해의
       노드, 살아 있는 부분, 빠진 부분, 정할 수 없음의 표시). core_violations 는 뿌리가 빠졌을 때 정확히 K0 을,
       정할 수 없는 자리마다 정확히 K1 을 낸다.
-  (5) 정리 1 (c) 와 정리 2 (b) 에서 (e).  뿌리에서 닿는 정의의 병합체마다, 변수 값마다, 정의 3 을 그대로
-      계산한 Dec 와 Amb (folded.Semantics.outcomes) 가 정리 2 의 글에서 읽은 닫힌 꼴과 같다. 주인이 있는
-      살아 있는 병합체는 Dec 가 비지 않았거나 Amb 다. (d) 와 (e).
+  (5) 정리 1 (c) 와 정리 2.  뿌리에서 닿는 정의의 병합체마다, 변수 값마다, folded.Semantics.outcomes 가 낸
+      Dec 와 Amb 가 정리 2 의 글(구성원 경로로 읽은 가림)에서 따로 계산한 것과 같다. 후보가 있는 살아 있는
+      병합체는 Dec 가 비지 않았거나 Amb 이고, 둘은 함께 성립하지 않는다.
   (6) 정의 9 와 10.  unfold.py 가 만든 나무와 변이가, 글에서 옮겨 적은 T(D) 와 (T(D), Psi(D)) 의 변이
       (bounded_literal.py) 와 같다.
 
@@ -42,11 +42,14 @@ from ses_core import LoadError, classic, load_ses_dict  # noqa: E402
 from ses_core import folded as F  # noqa: E402
 from ses_core import model as m  # noqa: E402
 from ses_core.algebra import ASP, ENT, AlgebraError, sem  # noqa: E402
-from ses_core.skeleton import NO_ASPECT as MARK_NONE  # noqa: E402
+from ses_core.skeleton import UNDECIDED as MARK_UNDECIDED  # noqa: E402
 from ses_core.skeleton import component_path, core_violations, skeleton  # noqa: E402
 from ses_core.unfold import unfold_annotated  # noqa: E402
 
 import bounded_literal  # noqa: E402
+
+
+REJECTIONS = ("W6'", "5-R", "W8", "redefines")
 
 
 def stripped(d: dict) -> dict:
@@ -100,7 +103,7 @@ def has_selected(doc) -> bool:
 
 def wf_by_theorem5(doc, T, V: frozenset) -> bool:
     """뿌리의 병합체에 없음 대안이 없고, 어느 구성 노드에서도 보조정리 4 (b) 의 넷째 경우가 아니다.
-    넷째 경우: 빠지지 않았고, 분해를 가진 구성원이 하나 이상 골라졌고, 그것들이 모두 '~' 를 고른다."""
+    넷째 경우: 빠지지 않았고, 분해를 가진 구성원 가운데 '?' 를 고른 것이 있다."""
     ents = doc.entities
 
     def member_nodes(e):
@@ -129,7 +132,7 @@ def wf_by_theorem5(doc, T, V: frozenset) -> bool:
         if len(e) == 1 and removed:
             return False
         owners = [y for y in ms if has_dec(y)]
-        if not removed and owners and all(y + (MARK_NONE,) in V for y in owners):
+        if not removed and any(y + (MARK_UNDECIDED,) in V for y in owners):
             return False
     return True
 
@@ -191,36 +194,27 @@ def compare_skeleton(T, sk, kappa: F.Comp, pos: tuple, problems: list, stuck_at:
 
 
 # ---------------------------------------------------------------------------
-# 정리 2 (b), (c): 글에서 읽은 닫힌 꼴
+# 정리 2: 구성원 경로로 읽은 가림
 # ---------------------------------------------------------------------------
 
-def closed_forms(doc, owners: list, sigma: dict, functions=None) -> tuple:
-    """(Dec 를 (주인, 분해의 이름)의 집합으로, Amb)."""
-    above = F.above
+def closed_forms(doc, mu: F.Member, sigma: dict, functions=None) -> tuple:
+    """(Dec 를 (구성원, 분해의 이름)의 집합으로, Amb). 구성원을 자리에 놓은 경로로 위아래를 읽는다."""
+    places = []
 
-    def same(p, q) -> bool:
-        return not above(p, q) and not above(q, p)
+    def put(nu: F.Member, at: tuple) -> None:
+        places.append((nu.name, at))
+        for sp, sub in nu.picks:
+            put(sub, at + (sp, sub.name))
 
-    A, R, demands = {}, {}, {}
-    for y in owners:
-        fams = F.decompositions(doc.entities[y])
-        forced = [x for x in fams if x.rule is not None and F.value(x.rule, sigma, functions)]
-        top = [x for x in forced if not any(above(w.priority, x.priority) for w in forced if w is not x)]
-        if not forced:
-            A[y], R[y], demands[y] = fams, fams, [[x] for x in fams]
-        else:
-            A[y], R[y], demands[y] = top, (top if len(top) == 1 else []), [top]
-    dec = {(y, x.name) for y in owners for x in R[y]
-           if all(any(above(x.priority, w.priority) for w in A[z]) for z in owners if z != y)}
-    amb = False
-    for c in {x.priority for y in owners for x in F.decompositions(doc.entities[y])}:
-        fine = {y: [g for g in demands[y] if not any(above(x.priority, c) for x in g)] for y in owners}
-        if not all(fine.values()):
-            continue                                         # 어떤 주인은 c 보다 앞선 것을 낼 수밖에 없다
-        twice = any(sum(same(x.priority, c) for x in g) >= 2 for y in owners for g in fine[y])
-        holders = [y for y in owners if any(same(x.priority, c) for g in fine[y] for x in g)]
-        amb = amb or twice or len(holders) >= 2
-    return dec, amb
+    put(mu, ())
+    cand = []
+    for y, py in places:
+        for x in F.decompositions(doc.entities[y]):
+            red = [doc.entities[z].redefines for z, pz in places if len(pz) > len(py) and pz[:len(py)] == py]
+            if not any(r == "*" or (r is not None and x.name in r) for r in red):
+                cand.append((y, x))
+    dec = {(y, x.name) for y, x in cand if x.rule is None or F.value(x.rule, sigma, functions)}
+    return dec, bool(cand) and not dec, bool(cand)
 
 
 def check_clusters(doc, s, functions, stats, fail) -> None:
@@ -235,33 +229,25 @@ def check_clusters(doc, s, functions, stats, fail) -> None:
         stack += [p.def_name for a in e.aspects.values() for p in a.parts]
         stack += [ma.part.def_name for ma in e.multi_aspects.values()]
     for sigma in s.assignments():
-        done = set()
         for name in reach:
             for mu in s.members(name, sigma):
-                owners = s.owners(mu)
-                if s.removed(mu) or not owners or frozenset(owners) in done:
+                if s.removed(mu) or not s.owners(mu):
                     continue
-                done.add(frozenset(owners))
-                dec, amb = s.outcomes(owners, sigma)
+                dec, amb = s.outcomes(mu, sigma)
                 got = {(y, x.name) for y, x in dec}
-                want, want_amb = closed_forms(doc, owners, sigma, functions)
+                want, want_amb, some = closed_forms(doc, mu, sigma, functions)
                 stats["clusters"] += 1
-                stats["clusters_dec_and_amb"] += bool(dec) and amb
-                stats["clusters_amb_only"] += (not dec) and amb
-                where = f"sigma {sigma} 주인 {owners}"
-                if not dec and not amb:
-                    fail("T1c", f"{where}: Dec 도 Amb 도 아니다")
+                stats["clusters_hidden"] += len(s.hidden(mu)) > 0
+                stats["clusters_amb"] += amb
+                where = f"sigma {sigma} 병합체 {mu.names()}"
+                if some and not dec and not amb:
+                    fail("T1c", f"{where}: 후보가 있는데 Dec 도 Amb 도 아니다")
+                if dec and amb:
+                    fail("T2-exclusive", f"{where}: Dec 와 Amb 가 함께 성립한다")
                 if got != want:
-                    fail("T2b", f"{where}: Dec {sorted(got)} 닫힌 꼴 {sorted(want)}")
+                    fail("T2", f"{where}: Dec {sorted(got)} 글의 계산 {sorted(want)}")
                 if amb != want_amb:
-                    fail("T2c", f"{where}: Amb {amb} 닫힌 꼴 {want_amb}")
-                fams = [x for y in owners for x in F.decompositions(doc.entities[y])]
-                if len(owners) == 1 and not any(x.rule is not None and F.value(x.rule, sigma, functions) for x in fams):
-                    if amb or len(dec) != len(fams):
-                        fail("T2d", f"{where}: Dec {sorted(got)} Amb {amb}")
-                pris = [x.priority for x in fams]
-                if all(p is not None for p in pris) and len(set(pris)) == len(pris) and amb:
-                    fail("T2e", f"{where}: 우선순위 {pris} 가 서로 다른 수인데 Amb 다")
+                    fail("T2-amb", f"{where}: Amb {amb} 글의 계산 {want_amb}")
 
 
 # ---------------------------------------------------------------------------
@@ -278,6 +264,13 @@ def check_document(d: dict, functions=None) -> tuple:
     try:
         doc = load_ses_dict(d)
     except LoadError as e:
+        # 판 0.6의 조건(W6', 5-R, W8, redefines 의 가리킴)이 거부하는 문서는 묶음에 일부러 남겨 두었다. 그 밖의 거부는 실패다
+        tags = [t for t in REJECTIONS if f"({t})" in str(e)]
+        if tags:
+            stats["rejected_by_rule"] += 1
+            for t in tags:
+                stats[f"rejected_{t}"] += 1
+            return stats, []
         stats["rejected_by_loader"] += 1
         return stats, [("load", str(e).splitlines()[-1].strip())]
     stats["documents"] += 1
@@ -298,10 +291,7 @@ def check_document(d: dict, functions=None) -> tuple:
     paths = has_path_selected(doc)
     stats["docs_with_path_selected"] += paths
     stats["assignments"] += sum(1 for _ in s.assignments())
-    stats["docs_with_dec_and_amb"] += any(
-        amb and dec for sigma in s.assignments() for name in doc.entities
-        for mu in s.members(name, sigma) if not s.removed(mu) and s.owners(mu)
-        for dec, amb in [s.outcomes(s.owners(mu), sigma)])
+    stats["docs_with_redefines"] += any(e.redefines is not None for e in doc.entities.values())
 
     # (1) 정리 5 --------------------------------------------------------------
     try:

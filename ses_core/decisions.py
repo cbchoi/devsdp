@@ -34,7 +34,8 @@ from typing import Any, Mapping, Optional
 
 from .algebra import (ENT, SPEC, SES, AlgebraError, Tree, determinate, interior,
                       occurrences, prune, reduce, restrict)
-from .skeleton import GONE, NO_ASPECT, component_path, is_component, members, real_aspects  # noqa: F401
+from .skeleton import (GONE, HIDDEN, MARKERS, PUSHED, UNDECIDED, component_path, is_component, members,  # noqa: F401
+                       real_aspects)
 
 FALSE = ("or",)
 VAR_PREFIX = "$"
@@ -448,17 +449,27 @@ def excluded(T: Tree, c: Choice) -> set:
                     else:
                         out.add(a)
     else:
+        # 자리를 가리킨 것은 그 자리의 구성요소에 대한 말이고, 정의나 노드를 가리킨 것은 그 구성원에 대한 말이다
+        # (theory.md 정의 15). "빠짐"과 "가려짐"은 결정이 고르는 것이 아니다. 늘 남긴다
         want = set(c.aspect)
+        place = c.path is not None
+        token = PUSHED                                 # 결정 파일의 "분해를 내지 않는다"
         for y in ys:
-            mine = [a for a in T.aspects(y) if a[-1] != GONE]   # 빠졌다는 표시는 결정이 고르는 것이 아니다. 늘 남긴다
-            keeps = any(family(a[-1]) in want for a in mine)
-            for a in mine:
-                touched = True
+            real = [a for a in T.aspects(y) if a[-1] not in MARKERS]
+            abstain = [a for a in T.aspects(y) if a[-1] in (PUSHED, UNDECIDED)]
+            if not real:
+                continue
+            touched = True
+            keeps = any(family(a[-1]) in want for a in real)
+            for a in real:
                 if family(a[-1]) in want:
                     found.add(family(a[-1]))
-                elif a[-1] == NO_ASPECT and not keeps:
-                    pass                               # 이 구성원에는 남길 분해가 없다. 우선순위에 밀려날 수 있게 둔다
                 else:
+                    out.add(a)
+            for a in abstain:
+                if token in want:
+                    found.add(token)
+                elif (a[-1] == UNDECIDED) if place else keeps:
                     out.add(a)
     if not touched:
         raise AlgebraError("결정이 가리키는 선택 지점이 대상에 없다")
@@ -728,12 +739,14 @@ def witness(T: Tree, V: frozenset, domains: Optional[Mapping] = None) -> Decisio
                 facts.append((q[:-1], dict(specialization=q[-1], alternative=(chosen,))))
         elif k == ENT:
             asps = T.aspects(q)
-            if not asps or next(a for a in asps if a in V)[-1] == GONE:
-                continue                               # 빠진 구성요소. 대안의 선택이 이미 정한다
-            asps = tuple(a for a in asps if a[-1] != GONE)
+            if not asps or next(a for a in asps if a in V)[-1] in (GONE, HIDDEN):
+                continue                               # 빠졌거나 분해가 모두 가려졌다. 위쪽의 선택이 이미 정한다
+            asps = tuple(a for a in asps if a[-1] not in (GONE, HIDDEN))
             if len(asps) < 2:
                 continue
             fam, n = split_count(next(a[-1] for a in asps if a in V))
+            if fam == UNDECIDED:
+                fam = PUSHED                           # 결정 파일에는 "분해를 내지 않는다"로 적는다
             if any(family(a[-1]) != fam for a in asps):
                 facts.append((q, dict(aspect=(fam,))))
             if n is not None and sum(family(a[-1]) == fam for a in asps) > 1:

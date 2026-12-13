@@ -11,11 +11,11 @@
 기본값(default)은 변이 공간을 바꾸지 않는 선호이므로 여기서는 다루지 않는다.
 
 병합체의 분해 (docs/ses-platform/theory.md 정의 3과 정리 5)
-- 뜻은 정의 표 위에서 정한다(folded.py). 살아 있는 병합체는 규칙과 우선순위(수가 작을수록 앞선다)가 남기는
-  분해 Dec 가운데 하나를 고르고, Dec 가 비면 분해를 정할 수 없다(핵 부적격). 빠진 구성요소는 분해를 고르지
-  않고 그 아래도 없다. 병합체 안의 대안 선택은 빠진 구성요소에서도 한 선택이다.
+- 뜻은 정의 표 위에서 정한다(folded.py). 살아 있는 병합체는 가려지지 않은 분해(후보) 가운데 규칙이 없거나
+  참인 것(Dec) 하나를 고르고, 후보가 있는데 Dec 가 비면 분해를 정할 수 없다(핵 부적격). 빠진 구성요소는 분해를
+  고르지 않고 그 아래도 없다. 병합체 안의 대안 선택은 빠진 구성요소에서도 한 선택이다.
 - 펼친 나무의 선택 대수는 골라진 엔티티마다 분해를 하나 고르게 한다. 그래서 분해를 내지 않는 구성원이 고를
-  표시 둘을 나무에 넣고(skeleton.NO_ASPECT, skeleton.GONE), 위의 뜻을 제약식으로 적는다(rules).
+  표시 넷을 나무에 넣고(skeleton.GONE, HIDDEN, PUSHED, UNDECIDED), 위의 뜻을 제약식으로 적는다(rules).
   이렇게 만든 나무의 변이는 정의 표 위의 변이와 하나씩 대응한다.
 
 식 (docs/ses-platform/18_classic_parity.md)
@@ -47,7 +47,7 @@ from .ext_text import Text
 from .extension import Layered
 from .loader import fits, selected_target
 from .profile import Domain, Item, Profile
-from .skeleton import (GONE, NO_ASPECT, component_of, component_path, components, is_component, live_formula,
+from .skeleton import (GONE, HIDDEN, PUSHED, UNDECIDED, component_of, component_path, components, is_component, live_formula,
                        members, owner, void_formula)
 
 _OPS = {"eq": operator.eq, "ne": operator.ne, "lt": operator.lt, "le": operator.le,
@@ -203,11 +203,6 @@ def _instantiate_pattern(ma: m.MultiAspect, names: list) -> tuple:
         else:
             raise AlgebraError(f"{ma.name}: between 결합은 {{i}}와 {{next}} 또는 {{i}}와 {{j}}를 써야 한다")
     return tuple(dict.fromkeys(out))
-
-
-def above(p, q) -> bool:
-    """우선순위 p가 q보다 앞서는가. 수가 작을수록 앞선다. 없는 것은 가장 뒤이고, 없는 것끼리는 가르지 못한다."""
-    return p is not None and (q is None or p < q)
 
 
 class Unfolding:
@@ -388,10 +383,10 @@ class Unfolding:
             a_path = self.aspect(e, a, path)
             for part in a.parts:
                 self.rec(part.def_name, a_path + (part.part_name,), replicas)
-            self.decomps.setdefault(path, []).append((a.name, (a_path,), a.rule, a.priority))
+            self.decomps.setdefault(path, []).append((a.name, (a_path,), a.rule))
         for ma in e.multi_aspects.values():
             self.decomps.setdefault(path, []).append(
-                (ma.name, tuple(path + (f"{ma.name}[{n}]",) for n in self.cards(ma)), ma.rule, ma.priority))
+                (ma.name, tuple(path + (f"{ma.name}[{n}]",) for n in self.cards(ma)), ma.rule))
             for n in self.cards(ma):
                 a_path, names = self.multi(e, ma, n, path)
                 for i, name in enumerate(names):
@@ -411,16 +406,18 @@ class Unfolding:
                 self.labels[s + (str(v),)] = var_node(name)
         self.gone = frozenset(self.void)
 
-    # 분해의 규칙과 우선순위 ---------------------------------------------
+    # 분해의 규칙과 가림 -------------------------------------------------
 
     def rules(self) -> None:
-        """병합체의 분해를 고르는 규칙을 제약식으로 옮기고 나무를 만든다 (theory.md 정의 3, 정리 5).
+        """병합체의 분해를 고르는 규칙을 제약식으로 옮기고 나무를 만든다 (theory.md 정의 9, 10).
 
-        살아 있는 병합체는 고를 수 있는 분해 Dec 가운데 하나를 고른다. Dec 가 비면 아무도 분해를 내지 않는다.
-        나무에서는 분해를 가진 구성원마다 하나를 골라야 하므로, 분해를 내지 않는 구성원은 "분해 없음"을,
-        빠진 구성요소의 구성원은 "빠짐"을 고른다.
+        살아 있는 병합체는 후보 가운데 규칙이 없거나 참인 분해 하나를 고른다. 구성원 y 의 분해 x 는, 구성원 나무에서
+        y 아래에 골라진 구성원의 redefines 가 x 의 이름을 가리면 후보가 아니다. 나무에서는 분해를 가진 구성원마다
+        하나를 골라야 하므로, 분해를 내지 않는 구성원은 까닭에 따라 표시 하나를 고른다. 빠진 구성요소에서는 "빠짐",
+        분해가 모두 가려졌으면 "가려짐", 다른 구성원이 분해를 냈으면 "밀림", 분해를 정하지 못했으면 "정하지 못함"이다.
         """
         kinds, labels, decomps, gone = self.kinds, self.labels, self.decomps, self.gone
+        ents = self.doc.entities
 
         def together(y: tuple, z: tuple) -> bool:
             """한 병합체의 두 구성원이 함께 선택될 수 있는가. 같은 specialization의 서로 다른 대안 아래이면 아니다.
@@ -433,28 +430,33 @@ class Unfolding:
                 i += 1
             return i == len(y) or i == len(z) or kinds[y[:i]] != SPEC
 
-        def tied(a, b) -> bool:
-            return not above(a[3], b[3]) and not above(b[3], a[3])
+        def covers(z: tuple, name: str) -> bool:
+            red = ents[labels[z]].redefines
+            return red == "*" or (red is not None and name in red)
 
         plain = Tree(kinds, labels)
-        groups: list = []                            # (구성 노드, 분해를 가진 구성원들, 구성원에서 함께 골라질 수 있는 다른 구성원들로, 빠질 수 있는가)
+        groups: list = []                            # (구성 노드, 분해를 가진 구성원들, 함께 골라질 수 있는 다른 구성원들, 가리는 구성원들, 빠질 수 있는가)
         removable: dict = {}                         # 빠질 수 있는 구성요소의, 분해를 가진 구성원에서 그 구성요소로
         for e in components(plain):
             ms = members(plain, e)
             owners = [y for y in ms if y in decomps]
             voids = [z for z in ms if z in gone]
             rivals = {y: [z for z in owners if z != y and together(y, z)] for y in owners}
+            # y 의 분해 이름마다, 구성원 나무에서 y 아래에 있고 그 이름을 가리는 구성원 노드들
+            hiders = {y: {d[0]: [z for z in ms if len(z) > len(y) and z[:len(y)] == y and covers(z, d[0])]
+                          for d in decomps[y]} for y in owners}
             for y in owners:
-                ruled = [d for d in decomps[y] if d[2] is not None]
-                # 분해를 내지 않을 수 있는 구성원: 다른 구성원의 분해가 골라질 수 있거나, 자기 규칙 둘이 함께 참이
-                # 되어 가를 수 없을 수 있다. 넉넉하게 잡는다. 실제로 그렇게 되는지는 아래의 제약식이 정한다
-                if rivals[y] or any(tied(a, b) for i, a in enumerate(ruled) for b in ruled[i + 1:]):
-                    kinds[y + (NO_ASPECT,)] = ASP
                 if any(together(y, z) for z in voids):
                     kinds[y + (GONE,)] = ASP
                     removable[y] = e
+                if any(hiders[y].values()):
+                    kinds[y + (HIDDEN,)] = ASP
+                if rivals[y]:
+                    kinds[y + (PUSHED,)] = ASP
+                if any(d[2] is not None for d in decomps[y]):
+                    kinds[y + (UNDECIDED,)] = ASP
             if owners:
-                groups.append((e, owners, rivals, bool(voids)))
+                groups.append((e, owners, rivals, hiders, bool(voids)))
         tree = self.tree = Tree(kinds, labels)
 
         # 빠진 구성요소의 구성원은 분해 대신 "빠짐"을 고른다. 그래서 그 아래는 아무것도 골라지지 않는다.
@@ -467,64 +469,31 @@ class Unfolding:
         def one_of(nodes):
             return sel(nodes[0]) if len(nodes) == 1 else f_or(*(sel(n) for n in nodes))
 
-        for e, owners, rivals, can_go in groups:
-            # 구성원마다 변수 값의 식으로 적는다. free: 참인 규칙이 없어 분해 하나를 고른다.
-            # top[i]: 규칙이 참이고 더 앞선 참인 규칙이 없다(요구에 든다)
-            free, top = {}, {}
-            for y in owners:
-                mine = decomps[y]
-                forced = {i: self.tr(d[2]) for i, d in enumerate(mine) if d[2] is not None}
-                free[y] = f_not(f_or(*forced.values())) if forced else TRUE
-                top[y] = {i: f_and(forced[i], *(f_not(forced[j]) for j in forced
-                                                if j != i and above(mine[j][3], mine[i][3]))) for i in forced}
-
-            def demanded(y, i):
-                """분해 i 가 y 의 요구에 들 수 있다."""
-                return f_or(free[y], top[y][i]) if i in top[y] else free[y]
-
-            def alone(y, i):
-                """분해 i 가 y 의 요구의 전부일 수 있다."""
-                if i not in top[y]:
-                    return free[y]
-                return f_or(free[y], f_and(top[y][i], *(f_not(top[y][j]) for j in top[y] if j != i)))
-
-            # (y, x) 가 Dec 에 든다: x 가 y 의 요구의 전부이고, 함께 골라진 다른 구성원마다 x 보다 뒤인 분해만 든 요구가 있다
-            wins: dict = {}
-            for y in owners:
-                for i, d in enumerate(decomps[y]):
-                    conds = [sel(y), alone(y, i)]
-                    for z in rivals[y]:
-                        conds.append(f_imp(sel(z), f_or(*(demanded(z, j) for j, w in enumerate(decomps[z])
-                                                         if above(d[3], w[3])))))
-                    wins[y, i] = f_and(*conds)
-                    self.clauses.append(f_imp(one_of(d[1]), wins[y, i]))       # 고른 분해는 Dec 에 든 것이다
+        for e, owners, rivals, hiders, can_go in groups:
+            alive = f_not(void_formula(tree, gone, e)) if can_go else TRUE
+            hidden = {(y, d[0]): f_or(*(sel(z) for z in hiders[y][d[0]])) for y in owners for d in decomps[y]}
             real = {y: f_or(*(one_of(d[1]) for d in decomps[y])) for y in owners}
-            for i, y in enumerate(owners):                                     # 분해는 구성요소에 하나다
+            for y in owners:
+                every = f_and(*(hidden[y, d[0]] for d in decomps[y]))
+                if y + (HIDDEN,) in tree.nodes:      # "가려짐"은 분해가 모두 가려진 살아 있는 구성원이 고르고, 그때만 고른다
+                    self.clauses.append(f_imp(sel(y + (HIDDEN,)), f_and(alive, every)))
+                    self.clauses.append(f_imp(f_and(sel(y), alive, every), sel(y + (HIDDEN,))))
+                for d in decomps[y]:                 # 고른 분해는 가려지지 않았고 규칙이 참이다
+                    rule = [self.tr(d[2])] if d[2] is not None else []
+                    self.clauses.append(f_imp(one_of(d[1]), f_and(f_not(hidden[y, d[0]]), *rule)))
+                if y + (PUSHED,) in tree.nodes:      # "밀림"은 다른 구성원이 분해를 냈을 때만 고른다
+                    self.clauses.append(f_imp(sel(y + (PUSHED,)), f_or(*(real[z] for z in rivals[y]))))
+                if y + (UNDECIDED,) in tree.nodes:   # "정하지 못함"은 아무도 분해를 내지 않았을 때만 고른다
+                    self.clauses.append(f_imp(sel(y + (UNDECIDED,)), f_not(f_or(*(real[z] for z in [y] + rivals[y])))))
+            for i, y in enumerate(owners):           # 분해는 구성요소에 하나다
                 for z in owners[i + 1:]:
                     if z in rivals[y]:
                         self.clauses.append(f_not(f_and(real[y], real[z])))
-
-            # Amb: 가장 앞선 우선순위에 분해가 둘 이상 놓이는 요구의 조합이 있다. 우선순위 c 마다 본다.
-            # 모든 구성원이 c 보다 앞서지 않는 요구를 낼 수 있고, c 인 분해가 한 구성원의 요구에 둘이거나 두 구성원의 요구에 하나씩 있다
-            ambiguous = []
-            for c in dict.fromkeys(d[3] for y in owners for d in decomps[y]):
-                at, two, behind = {}, {}, {}
-                for y in owners:
-                    mine = decomps[y]
-                    at[y] = f_or(*([free[y]] if any(d[3] == c for d in mine) else []),
-                                 *(top[y][i] for i in top[y] if mine[i][3] == c))
-                    two[y] = f_or(*(f_and(top[y][i], top[y][j]) for i in top[y] for j in top[y]
-                                    if i < j and mine[i][3] == c and mine[j][3] == c))
-                    behind[y] = f_or(*([free[y]] if any(not above(d[3], c) for d in mine) else []),
-                                     *(top[y][i] for i in top[y] if not above(mine[i][3], c)))
-                tie = f_or(*(f_and(sel(y), two[y]) for y in owners),
-                           *(f_and(sel(y), sel(z), at[y], at[z]) for i, y in enumerate(owners)
-                             for z in owners[i + 1:] if z in rivals[y]))
-                ambiguous.append(f_and(tie, *(f_imp(sel(y), behind[y]) for y in owners)))
-            # 살아 있는 병합체에서 분해가 하나도 골라지지 않는 것은 분해를 정할 수 없을 때뿐이다
-            alive = f_not(void_formula(tree, gone, e)) if can_go else TRUE
+            # 살아 있는 병합체에서 분해가 하나도 골라지지 않았으면, 골라진 구성원의 분해는 모두 가려졌거나 규칙이 거짓이다
             nobody = f_and(alive, f_or(*(sel(y) for y in owners)), f_not(f_or(*real.values())))
-            self.clauses.append(f_imp(nobody, f_or(*ambiguous)))
+            out = [f_imp(sel(y), f_and(*(f_or(hidden[y, d[0]], *([f_not(self.tr(d[2]))] if d[2] is not None else []))
+                                         for d in decomps[y]))) for y in owners]
+            self.clauses.append(f_imp(nobody, f_and(*out)))
 
     # 선택에 대한 제약 ---------------------------------------------------
 

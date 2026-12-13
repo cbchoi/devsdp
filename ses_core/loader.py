@@ -39,11 +39,11 @@ KEYS = {
     "portType": {"fields", "doc"},
     "port": {"type", "direction", "required", "doc"},
     "attribute": {"type", "default", "unit", "expr", "values", "each", "doc"},
-    "entity": {"root", "extends", "stereotype", "ports", "attributes", "aspects", "multi_aspects", "specializations",
+    "entity": {"root", "extends", "redefines", "stereotype", "ports", "attributes", "aspects", "multi_aspects", "specializations",
                "doc", "metadata", "kind", "fields", "links"},
     "partRef": {"def", "alias"},
-    "aspect": {"parts", "couplings", "rule", "priority", "doc"},
-    "multiAspect": {"part", "cardinality", "naming", "couplings", "rule", "priority", "doc"},
+    "aspect": {"parts", "couplings", "rule", "doc"},
+    "multiAspect": {"part", "cardinality", "naming", "couplings", "rule", "doc"},
     "pattern": {"pattern", "fan_out", "fan_in", "between", "custom", "first", "last"},
     "specialization": {"alternatives", "select", "default", "doc"},
     "selectRule": {"when", "then", "else"},
@@ -252,13 +252,24 @@ def _part_ref(x: Any) -> m.PartRef:
     return m.PartRef(x["def"], x.get("alias"))
 
 
+PRIORITY_GONE = ("priority: 판 0.6부터 분해의 우선순위는 뜻에 없다(theory.md 2.2절). 한 병합체의 분해들은 모두 "
+                 "고를 수 있는 후보이고, 바탕의 분해를 덮으려면 파생 정의에 redefines 를 적는다. 겨루는 분해 가운데 "
+                 "하나를 고르는 것은 결정 집합으로 한다. 문헌 도구의 문서를 가져올 때는 우선순위를 결정 집합으로 옮긴다(22 문서의 A-1)")
+
+
+def _no_priority(d: dict) -> None:
+    if isinstance(d, dict) and "priority" in d:
+        raise LoadError(PRIORITY_GONE)
+
+
 def _aspect(name: str, d: dict) -> m.Aspect:
+    _no_priority(d)
     _known(d, "aspect", f"aspect {name}", ("parts",))
     return m.Aspect(
         name, tuple(_part_ref(p) for p in _list(d["parts"], f"aspect {name}.parts", "부분")),
         tuple(_coupling(c) for c in _list(d.get("couplings") or [], f"aspect {name}.couplings", "결합")),
         parse_expr(d["rule"]) if "rule" in d else None,
-        d.get("priority"), d.get("doc"))
+        d.get("doc"))
 
 
 def _cardinality(x: Any) -> m.Cardinality:
@@ -280,6 +291,7 @@ def _pattern(d: dict) -> m.CouplingPattern:
 
 
 def _multi_aspect(name: str, d: dict) -> m.MultiAspect:
+    _no_priority(d)
     _known(d, "multiAspect", f"multi-aspect {name}", ("part", "cardinality"))
     if not isinstance(d.get("naming", ""), str):
         raise LoadError(f"multi-aspect {name}.naming: 복제본의 이름의 틀을 글로 적는다. 예: \"w{{i}}\". 적힌 것은 {d['naming']!r} 다")
@@ -288,7 +300,7 @@ def _multi_aspect(name: str, d: dict) -> m.MultiAspect:
         d.get("naming", "{part}_{i}"),
         _pattern(d["couplings"]) if "couplings" in d else None,
         parse_expr(d["rule"]) if "rule" in d else None,
-        d.get("priority"), d.get("doc"))
+        d.get("doc"))
 
 
 def _select_rule(d: dict) -> m.SelectRule:
@@ -318,12 +330,24 @@ def _entity(name: str, d: dict) -> m.EntityDef:
                         "가운데 무엇으로 적는지를 본다") from None
 
 
+def _redefines(x: Any):
+    """redefines: '*' 이거나 이름의 목록이다."""
+    if x == "*":
+        return "*"
+    if isinstance(x, str):
+        return (x,)
+    if isinstance(x, list) and x and all(isinstance(v, str) for v in x) and len(set(x)) == len(x):
+        return tuple(x)
+    raise LoadError(f"redefines: '*' 이거나 서로 다른 분해 이름의 목록이다. 적힌 것은 {x!r} 다")
+
+
 def _entity_body(name: str, d: dict) -> m.EntityDef:
     _known(d, "entity", "정의")
     return m.EntityDef(
         name=name,
         root=bool(d.get("root", False)),
         extends=d.get("extends"),
+        redefines=_redefines(d["redefines"]) if "redefines" in d else None,
         stereotype=m.Stereotype(d["stereotype"]) if "stereotype" in d else None,
         ports={k: _port(k, v) for k, v in (d.get("ports") or {}).items()},
         attributes={k: _attribute(k, v) for k, v in (d.get("attributes") or {}).items()},
@@ -457,10 +481,6 @@ def check_integrity(doc: m.SesDocument) -> None:
         for x in dict.fromkeys([name] + list(names) + aliases):
             if not _IDENTIFIER.match(str(x)) and x not in MARKERS & set(names):     # 표시의 이름은 위에서 알렸다
                 errors.append(f"{name}: 이름 {x!r} 는 쓸 수 없다. 글자, 숫자, 밑줄로 쓰고 숫자로 시작하지 않는다")
-        # 분해의 우선순위는 정수다. 정수가 아니면 "같은 자리"가 동치 관계가 아닐 수 있다 (theory.md 정의 1)
-        for x in list(ent.aspects.values()) + list(ent.multi_aspects.values()):
-            if x.priority is not None and (not isinstance(x.priority, int) or isinstance(x.priority, bool)):
-                errors.append(f"{name}/{x.name}.priority: 우선순위는 정수여야 한다: {x.priority!r}")
         # 포트 타입
         for p in ent.ports.values():
             if p.type not in doc.port_types:
@@ -595,6 +615,8 @@ def check_integrity(doc: m.SesDocument) -> None:
                     errors.append(f"{name}: specialization {s} 와 {t} 가 같은 정의 {twice} 에 닿는다. "
                                   "한 구성요소에 같은 정의가 두 번 합쳐질 수 없다")
 
+    _check_inheritance(doc, errors)
+
     for c in doc.constraints:
         for e in (c.when, c.require, c.forbid):
             expr_vars(e, f"constraint {c.name}", constraint=True)
@@ -644,6 +666,132 @@ def check_integrity(doc: m.SesDocument) -> None:
 
     if errors:
         raise LoadError("무결성 오류 " + str(len(errors)) + "건:\n  " + "\n  ".join(errors))
+
+
+def _check_inheritance(doc: m.SesDocument, errors: list) -> None:
+    """W6', 5-R, redefines 의 가리킴, W8 (theory.md 1절).
+
+    W6'. extends 를 적은 정의는 정확히 한 specialization 의 대안이고 그것은 extends 가 가리키는 정의의 것이다.
+    extends 를 적지 않은 정의는 어느 specialization 의 대안도 아니다.
+    5-R. 파생 정의(extends 를 적은 정의)는 부분의 정의나 뿌리가 되지 못한다.
+    redefines 는 파생 정의에만 적고, 적은 이름은 extends 의 사슬 위의 정의의 분해 이름이다.
+    W8. 한 병합체에 함께 들 수 있는 두 구성원은 specialization 의 이름이 다르고, 한쪽의 specialization 의
+    이름이 다른 쪽의 분해 이름과 같지 않다. 분해 이름이 같으면 한쪽이 다른 쪽의 사슬 위에 있고, 아래쪽에서
+    위쪽 바로 아래까지의 정의 가운데 그 이름을 가리는 것(redefines)이 있어야 한다.
+    """
+    ents = doc.entities
+    holders: dict = {}                                    # 대안에서, 그것을 대안으로 가진 (정의, specialization)들로
+    for name, ent in ents.items():
+        for sp in ent.specializations.values():
+            for alt in dict.fromkeys(sp.alternatives):
+                holders.setdefault(alt, []).append((name, sp.name))
+    ok = {}                                               # W6' 을 지킨 정의
+    for name, ent in ents.items():
+        held = holders.get(name, [])
+        if ent.extends is None:
+            if held:
+                errors.append(f"{name}: extends 없이 {held[0][0]}/{held[0][1]} 의 대안이다. 대안은 그 specialization 을 "
+                              "가진 정의를 extends 한다 (W6')")
+            else:
+                ok[name] = True
+        elif not held:
+            errors.append(f"{name}: extends 를 적었으나 어느 specialization 의 대안도 아니다. 파생 정의는 바탕의 "
+                          "specialization 에 대안으로 적는다 (W6')")
+        elif len(held) > 1:
+            errors.append(f"{name}: 둘 이상의 specialization 의 대안이다 "
+                          f"({', '.join(f'{a}/{b}' for a, b in held)}). 대안은 한 곳에만 적는다 (W6')")
+        elif held[0][0] != ent.extends:
+            errors.append(f"{name}: {held[0][0]}/{held[0][1]} 의 대안인데 extends 는 {ent.extends} 를 가리킨다 (W6')")
+        else:
+            ok[name] = True
+    try:
+        root = doc.root.name
+    except ValueError:
+        root = None
+    if root in ents and ents[root].extends is not None:
+        errors.append(f"{root}: 파생 정의는 뿌리가 되지 못한다 (5-R)")
+    for name, ent in ents.items():
+        parts = [(a.name, p.def_name) for a in ent.aspects.values() for p in a.parts] + \
+                [(ma.name, ma.part.def_name) for ma in ent.multi_aspects.values()]
+        for dec, d in parts:
+            if d in ents and ents[d].extends is not None:
+                errors.append(f"{name}/{dec}: 파생 정의 {d} 는 부분이 되지 못한다. 바탕 {ents[d].extends} 을 놓고 "
+                              "결정이나 제약으로 대안을 고른다 (5-R)")
+    if len(ok) != len(ents):
+        return                                            # 사슬이 정해지지 않으면 아래는 보지 않는다
+
+    def chain(name: str) -> list:
+        out, cur = [], ents[name].extends
+        while cur is not None and cur in ents and cur not in out and cur != name:
+            out.append(cur)
+            cur = ents[cur].extends
+        return out
+
+    for name, ent in ents.items():
+        red = ent.redefines
+        if red is None:
+            continue
+        if ent.extends is None:
+            errors.append(f"{name}.redefines: extends 를 적은 정의만 바탕의 분해를 가린다 (redefines)")
+            continue
+        if red == "*":
+            continue
+        above_names = {x for b in chain(name) for x in ents[b].aspects.keys() | ents[b].multi_aspects.keys()}
+        for x in red:
+            if x not in above_names:
+                errors.append(f"{name}.redefines: {x} 는 extends 의 사슬 위의 정의의 분해가 아니다 (redefines)")
+
+    def covers(z: str, x: str) -> bool:
+        red = ents[z].redefines
+        return red == "*" or (red is not None and x in red)
+
+    def decs(d: str) -> set:
+        return set(ents[d].aspects) | set(ents[d].multi_aspects)
+
+    def down(d: str) -> list:
+        """d 아래의 구성원 나무: (정의, d 에서 그 정의까지 거친 (정의, specialization, 대안)들)."""
+        out = [(d, ())]
+        for sp in ents[d].specializations.values():
+            for a in sp.alternatives:
+                out += [(z, ((d, sp.name, a),) + via) for z, via in down(a)]
+        return out
+
+    seen = set()
+    for top, ent in ents.items():
+        if ent.extends is not None:
+            continue
+        tree = down(top)
+        for i, (y, py) in enumerate(tree):
+            for z, pz in tree[i + 1:]:
+                k = 0
+                while k < min(len(py), len(pz)) and py[k] == pz[k]:
+                    k += 1
+                if k < min(len(py), len(pz)) and py[k][:2] == pz[k][:2]:
+                    continue                              # 한 specialization 의 서로 다른 대안 아래다. 함께 들지 않는다
+                key = (y, z)
+                if key in seen:
+                    continue
+                seen.add(key)
+                ey, ez = ents[y], ents[z]
+                both = set(ey.specializations) & set(ez.specializations)
+                cross = (set(ey.specializations) & decs(z)) | (set(ez.specializations) & decs(y))
+                for x in sorted(both | cross):
+                    errors.append(f"{y} 와 {z}: 한 병합체에 함께 들 수 있는 두 정의가 이름 {x} 를 함께 쓴다 (W8)")
+                same = sorted(decs(y) & decs(z))
+                if not same:
+                    continue
+                if len(pz) > len(py) and pz[:len(py)] == py:        # y 가 z 의 사슬 위에 있다
+                    hi, lo, path = y, z, [a for _, _, a in pz[len(py):]]     # y 바로 아래에서 z 까지
+                elif len(py) > len(pz) and py[:len(pz)] == pz:
+                    hi, lo, path = z, y, [a for _, _, a in py[len(pz):]]
+                else:
+                    for x in same:
+                        errors.append(f"{y} 와 {z}: 한 병합체에 함께 들 수 있는 두 정의가 분해 이름 {x} 를 함께 쓴다 (W8)")
+                    continue
+                for x in same:
+                    if not any(covers(w, x) for w in path):
+                        errors.append(f"{lo}: 바탕 {hi} 의 분해 {x} 와 같은 이름의 분해를 가진다. 바탕의 것을 덮으려면 "
+                                      f"redefines 에 {x} 를 적는다 (W8)")
 
 
 RANGE_LIMIT = 100000               # 정수 변수의 범위가 가질 수 있는 값의 수의 한도

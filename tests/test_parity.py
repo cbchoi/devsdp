@@ -2,7 +2,7 @@
 
 1. 선택에 대한 제약 (selected). "A를 고르면 B는 안 된다", "전부 없음은 금지".
 2. 이름으로 등록한 함수 (call). 규칙과 제약에서 변수의 값을 함수로 판정한다.
-3. 우선순위 (priority). 겹친 규칙을 가르고, 대안을 합쳐서 형제가 된 분해 가운데 하나를 고른다.
+3. 물려받은 분해와 redefines. 판 0.5의 우선순위(priority)는 판 0.6에서 빠졌다.
 
 세 길로 확인한다. 손으로 만든 예, 문헌의 서술을 따라 적은 고전 절차(classic.py)와의
 무작위 대조, 그리고 식으로 번역하지 않고 변이에서 직접 평가한 값과의 대조다.
@@ -33,7 +33,7 @@ from ses_core.decisions import (Choice, DecisionSet, apply, choice_table, compon
                                 split_count, witness)
 from ses_core.diagnose import analyze  # noqa: E402
 from ses_core.extension import Layered, interpret, violations  # noqa: E402
-from ses_core.skeleton import GONE, NO_ASPECT, core_psi, core_violations, members, real_aspects, skeleton  # noqa: E402
+from ses_core.skeleton import GONE, HIDDEN, MARKERS, PUSHED, core_psi, core_violations, members, real_aspects, skeleton  # noqa: E402
 from ses_core.algebra import prune  # noqa: E402
 from ses_core.unfold import pruning_patterns, unfold, unfold_annotated  # noqa: E402
 
@@ -297,19 +297,23 @@ def test_new_expression_forms_are_in_the_schema():
 
 
 # ---------------------------------------------------------------------------
-# 3. 우선순위
+# 3. 물려받은 분해와 redefines (판 0.6)
 # ---------------------------------------------------------------------------
+# 판 0.5까지는 우선순위(priority)가 겹친 규칙과 병합으로 형제가 된 분해 가운데 하나를 골랐다.
+# 판 0.6에서 우선순위는 뜻에서 빠졌다. 가려지지 않은 분해가 모두 후보이고 규칙은 거르는 조건이다(CF).
+# 파생 정의가 redefines 로 바탕의 분해를 가리면 그 분해는 후보에서 빠진다(읽기 A).
+# 아래 시험의 기대값은 그 뜻으로 다시 세웠다.
 
-def figure12(a_dec, e_dec) -> dict:
-    """Deatcu et al. (2019)의 그림 12. a는 aDEC로 b와 c를 가지고, 대안 e는 eDEC로 f와 g를 가진다."""
-    def aspect(parts, priority):
-        return dict({"parts": parts}, **({} if priority is None else {"priority": priority}))
+def figure12(e_dec="eDEC", redefines=None) -> dict:
+    """Deatcu et al. (2019)의 그림 12. a는 aDEC로 b와 c를 가지고, 대안 e는 e_dec로 f와 g를 가진다."""
+    e = {"extends": "a", "aspects": {e_dec: {"parts": ["f", "g"]}}}
+    if redefines is not None:
+        e["redefines"] = redefines
     return {"ses": "1.0", "name": "a",
             "entities": {
-                "a": {"root": True, "aspects": {"aDEC": aspect(["b", "c"], a_dec)},
+                "a": {"root": True, "aspects": {"aDEC": {"parts": ["b", "c"]}},
                       "specializations": {"aSPEC": {"alternatives": ["d", "e"]}}},
-                "d": {"extends": "a"},
-                "e": {"extends": "a", "aspects": {"eDEC": aspect(["f", "g"], e_dec)}},
+                "d": {"extends": "a"}, "e": e,
                 "b": {}, "c": {}, "f": {}, "g": {}}}
 
 
@@ -329,33 +333,27 @@ def realized(d: dict, functions=None) -> set:
     return out
 
 
-def test_merged_decompositions_are_decided_by_priority():
-    """문헌의 패턴 12. 대안을 고르면 대안의 분해와 바탕의 분해가 형제가 된다. 우선순위가 높은 쪽이 남는다."""
+def test_inherited_decompositions_are_candidates_and_redefines_hides_them():
+    """문헌의 패턴 12. 대안을 고르면 대안의 분해와 바탕의 분해가 둘 다 후보다(CF). redefines 가 바탕의 것을 가린다(A).
+
+    판 0.5에서는 우선순위가 둘 가운데 하나를 골랐고, 우선순위가 없으면 합칠 수 없어 e를 고른 구조가 없었다.
+    """
     d_kept = (("a", "d"), ("b", "c"))
-    higher_child = figure12(2, 1)                             # 작은 수가 앞선다
-    assert shapes(higher_child) == realized(higher_child) == {d_kept, (("a", "e"), ("f", "g"))}
-    higher_base = figure12(1, 2)
-    assert shapes(higher_base) == realized(higher_base) == {d_kept, (("a", "e"), ("b", "c"))}
-    assert shapes(figure12(None, 1)) == realized(figure12(None, 1)) == {d_kept, (("a", "e"), ("f", "g"))}    # 없는 것은 가장 뒤다
-    assert shapes(figure12(None, 100)) == realized(figure12(None, 100)) == {d_kept, (("a", "e"), ("f", "g"))}  # 어떤 수든 없는 것을 누른다
-    assert shapes(figure12(0, None)) == realized(figure12(0, None)) == {d_kept, (("a", "e"), ("b", "c"))}      # 0도 수다
-    assert shapes(figure12(-1, 0)) == realized(figure12(-1, 0)) == {d_kept, (("a", "e"), ("b", "c"))}
-    for tie in (figure12(None, None), figure12(1, 1)):       # 가를 수 없으면 합칠 수 없다
-        assert shapes(tie) == realized(tie) == {d_kept}
-        S, ann = unfold_annotated(load_ses_dict(tie))
-        assert len(sem(S)) == 2
-        assert sorted(len(core_violations(S.tree, ann.void, V)) for V in sem(S)) == [0, 1]
-        # 분해를 정할 수 없는 병합체는 분해를 하나도 고르지 않는다. 두 구성원이 모두 "분해 없음"을 고르고 그 아래는 없다
-        stuck = next(V for V in sem(S) if ("a", "aSPEC", "e") in V)
-        assert stuck == {("a",), ("a", NO_ASPECT), ("a", "aSPEC"), ("a", "aSPEC", "e"), ("a", "aSPEC", "e", NO_ASPECT)}
-        assert [msg for _, _, msg in core_violations(S.tree, ann.void, stuck)] == ["분해를 하나로 정할 수 없다"]
-    # 밀린 쪽은 "분해 없음"을 고른다. 그 아래의 선택을 따로 세지 않으므로 변이는 구조마다 하나다
-    S, ann = unfold_annotated(load_ses_dict(higher_child))
+    inherit = figure12()
+    assert shapes(inherit) == realized(inherit) == {d_kept, (("a", "e"), ("b", "c")), (("a", "e"), ("f", "g"))}
+    for hide in (figure12(redefines="*"), figure12(redefines=["aDEC"]), figure12("aDEC", "*"), figure12("aDEC", ["aDEC"])):
+        assert shapes(hide) == realized(hide) == {d_kept, (("a", "e"), ("f", "g"))}
+    with pytest.raises(LoadError, match="W8"):                 # 같은 이름을 표시 없이 다시 쓰면 거부한다
+        load_ses_dict(figure12("aDEC"))
+    with pytest.raises(LoadError, match="redefines"):          # 사슬 위에 없는 이름은 가릴 수 없다
+        load_ses_dict(figure12(redefines=["nope"]))
+    # 가려진 바탕은 표시 ^ 를 받고, e를 고른 변이에서 그 표시를 고른다
+    S, ann = unfold_annotated(load_ses_dict(figure12(redefines="*")))
     assert len(sem(S)) == 2 and all(not core_violations(S.tree, ann.void, V) for V in sem(S))
     e_variant = next(V for V in sem(S) if ("a", "aSPEC", "e") in V)
-    assert ("a", NO_ASPECT) in e_variant and ("a", "aDEC") not in e_variant and ("a", "aSPEC", "e", "eDEC") in e_variant
-    # 표시는 넉넉하게 만든다. 함께 골라질 수 있는 구성원이 분해를 가지면 둘 다 받는다. 실제로 고르는지는 제약식이 정한다
-    assert ("a", "aSPEC", "e", NO_ASPECT) in S.tree.nodes and not any(("a", "aSPEC", "e", NO_ASPECT) in V for V in sem(S))
+    assert ("a", HIDDEN) in e_variant and ("a", "aDEC") not in e_variant and ("a", "aSPEC", "e", "eDEC") in e_variant
+    d_variant = next(V for V in sem(S) if ("a", "aSPEC", "d") in V)
+    assert ("a", "aDEC") in d_variant and ("a", HIDDEN) not in d_variant
 
 
 OVERLAP = {"ses": "1.0", "name": "R",
@@ -365,16 +363,6 @@ OVERLAP = {"ses": "1.0", "name": "R",
                    "d1": {"parts": ["A"], "rule": {"var": "v", "eq": "a"}},
                    "d2": {"parts": ["B"], "rule": {"var": "v", "in": ["a", "b"]}}}},
                "A": {}, "B": {}}}
-
-
-def with_priorities(d: dict, **priorities) -> dict:
-    d = json.loads(json.dumps(d))
-    for name, p in priorities.items():
-        for body in d["entities"].values():
-            for kind in ("aspects", "multi_aspects"):
-                if name in (body.get(kind) or {}):
-                    body[kind][name]["priority"] = p
-    return d
 
 
 def by_variable(d: dict, functions=None) -> dict:
@@ -389,18 +377,17 @@ def by_variable(d: dict, functions=None) -> dict:
     return out
 
 
-def test_overlapping_rules_are_decided_by_priority():
-    """한 엔티티의 두 분해 규칙이 함께 참이면 우선순위가 높은 것이 적용된다 (09 문서의 결함 1.2)."""
-    # v가 a이면 두 규칙이 다툰다. 그 변수 값은 사라지지 않고, 분해를 정할 수 없는 부적격 변이 하나로 남는다
-    assert by_variable(OVERLAP) == {"a": {None}, "b": {"d2"}, "c": {"d1", "d2"}}
+def test_overlapping_rules_leave_a_choice():
+    """한 엔티티의 두 분해 규칙이 함께 참이면 둘 다 고를 수 있다. 모두 거짓이면 분해를 정할 수 없다.
+
+    판 0.5에서는 v가 a일 때 두 규칙이 다투어 정할 수 없었고 c에서는 규칙을 보지 않았다(09 문서의 결함 1.2).
+    """
+    assert by_variable(OVERLAP) == {"a": {"d1", "d2"}, "b": {"d2"}, "c": {None}}
     assert n_variants(OVERLAP) == (4, 3)
-    first = with_priorities(OVERLAP, d1=1, d2=2)
-    assert by_variable(first) == {"a": {"d1"}, "b": {"d2"}, "c": {"d1", "d2"}} and n_variants(first) == (4, 4)
-    second = with_priorities(OVERLAP, d1=2, d2=1)
-    assert by_variable(second) == {"a": {"d2"}, "b": {"d2"}, "c": {"d1", "d2"}} and n_variants(second) == (4, 4)
-    assert by_variable(with_priorities(OVERLAP, d1=1)) == by_variable(first)    # 없는 것은 가장 뒤다
-    for tie in (with_priorities(OVERLAP, d1=3, d2=3), with_priorities(OVERLAP, d2=None)):
-        assert by_variable(tie) == by_variable(OVERLAP) and n_variants(tie) == (4, 3)
+    with pytest.raises(LoadError, match="priority"):           # 우선순위는 뜻에서 빠졌다. 가져오기 경로를 알린다
+        d = json.loads(json.dumps(OVERLAP))
+        d["entities"]["R"]["aspects"]["d1"]["priority"] = 1
+        load_ses_dict(d)
 
 
 POOLS = {"ses": "1.0", "name": "R",
@@ -413,27 +400,27 @@ POOLS = {"ses": "1.0", "name": "R",
 
 
 def test_rules_of_multi_aspects_are_applied():
-    """문헌의 패턴 6과 7. multi-aspect 형제도 규칙으로 고른다. 고치기 전에는 multi-aspect의 규칙을 읽지 않았다."""
-    assert by_variable(POOLS) == {"1": {None}, "2": {"many"}, "3": {"one", "few", "many"}}
-    assert n_variants(POOLS) == (1 + 1 + 4, 5)                # v가 1이면 두 규칙이 다툰다. 부적격 변이 하나다
-    assert by_variable(with_priorities(POOLS, few=5)) == {"1": {"few"}, "2": {"many"}, "3": {"one", "few", "many"}}
-    assert n_variants(with_priorities(POOLS, few=5)) == (2 + 1 + 4, 7)
-    assert by_variable(with_priorities(POOLS, many=5))["1"] == {"many"}
+    """문헌의 패턴 6과 7. multi-aspect 형제도 규칙으로 거른다. 규칙이 없는 분해는 늘 후보다."""
+    assert by_variable(POOLS) == {"1": {"one", "few", "many"}, "2": {"one", "many"}, "3": {"one"}}
+    assert n_variants(POOLS) == (1 + 2 + 1 + 1 + 1 + 1, 7)     # v=1: one, few 둘, many / v=2: one, many / v=3: one
 
 
-def chain(*priorities) -> dict:
-    """바탕 X와, 대안 Y와, 대안의 대안 Z가 각자 분해를 가진다. 인자는 세 분해의 우선순위다."""
-    px, py, pz = priorities
-
-    def aspect(part, p):
-        return dict({"parts": [part]}, **({} if p is None else {"priority": p}))
+def chain(ry=None, rz=None) -> dict:
+    """바탕 X와, 대안 Y와, 대안의 대안 Z가 각자 분해를 가진다. 인자는 Y와 Z의 redefines 다."""
+    def ent(extends, aspect, part, red, spec=None):
+        e = {"extends": extends, "aspects": {aspect: {"parts": [part]}}}
+        if red is not None:
+            e["redefines"] = red
+        if spec:
+            e["specializations"] = spec
+        return e
     return {"ses": "1.0", "name": "X",
             "entities": {
-                "X": {"root": True, "aspects": {"ax": aspect("P", px)}, "specializations": {"s": {"alternatives": ["Y", "Y0"]}}},
+                "X": {"root": True, "aspects": {"ax": {"parts": ["P"]}}, "specializations": {"s": {"alternatives": ["Y", "Y0"]}}},
                 "Y0": {"extends": "X"},
-                "Y": {"extends": "X", "aspects": {"ay": aspect("Q", py)}, "specializations": {"t": {"alternatives": ["Z", "Z0"]}}},
+                "Y": ent("X", "ay", "Q", ry, {"t": {"alternatives": ["Z", "Z0"]}}),
                 "Z0": {"extends": "Y"},
-                "Z": {"extends": "Y", "aspects": {"az": aspect("R", pz)}},
+                "Z": ent("Y", "az", "R", rz),
                 "P": {}, "Q": {}, "R": {}}}
 
 
@@ -441,83 +428,83 @@ def test_three_members_with_decompositions():
     def got(d):
         both_ways = shapes(d)
         assert both_ways == realized(d)
-        return {labels[-1]: parts for labels, parts in both_ways}          # 가장 깊이 고른 대안에서 부분으로
+        out: dict = {}
+        for labels, parts in both_ways:                           # 가장 깊이 고른 대안에서 부분들로
+            out.setdefault(next(x for x in ("Z", "Z0", "Y0") if x in labels), set()).update(parts)
+        return out
 
-    assert got(chain(3, 2, 1)) == {"Y0": ("P",), "Z0": ("Q",), "Z": ("R",)}
-    assert got(chain(1, 2, 3)) == {"Y0": ("P",), "Z0": ("P",), "Z": ("P",)}
-    assert got(chain(3, 1, 2)) == {"Y0": ("P",), "Z0": ("Q",), "Z": ("Q",)}
-    assert got(chain(2, 2, 1)) == {"Y0": ("P",), "Z": ("R",)}              # X와 Y는 가를 수 없지만 Z가 둘 다 누른다
-    assert got(chain(1, 1, 3)) == {"Y0": ("P",)}                           # 가장 앞선 둘이 같으면 합칠 수 없다
-    assert got(chain(None, None, None)) == {"Y0": ("P",)}
+    assert got(chain()) == {"Y0": {"P"}, "Z0": {"P", "Q"}, "Z": {"P", "Q", "R"}}
+    assert got(chain(rz="*")) == {"Y0": {"P"}, "Z0": {"P", "Q"}, "Z": {"R"}}
+    assert got(chain(ry="*")) == {"Y0": {"P"}, "Z0": {"Q"}, "Z": {"Q", "R"}}
+    assert got(chain(rz=["ax"])) == {"Y0": {"P"}, "Z0": {"P", "Q"}, "Z": {"Q", "R"}}   # 이름으로 가리면 그것만 빠진다
+    assert got(chain(rz=["ay"])) == {"Y0": {"P"}, "Z0": {"P", "Q"}, "Z": {"P", "R"}}
 
 
 FREE = {"ses": "1.0", "name": "X",
         "entities": {
-            "X": {"root": True, "aspects": {"hi": {"parts": ["P"], "priority": 1}, "lo": {"parts": ["Q"], "priority": 5}},
+            "X": {"root": True, "aspects": {"hi": {"parts": ["P"]}, "lo": {"parts": ["Q"]}},
                   "specializations": {"s": {"alternatives": ["Y", "Y0"]}}},
             "Y0": {"extends": "X"},
-            "Y": {"extends": "X", "aspects": {"mid": {"parts": ["R"], "priority": 3}}},
+            "Y": {"extends": "X", "aspects": {"mid": {"parts": ["R"]}}},
             "P": {}, "Q": {}, "R": {}}}
 
 
 def test_alternatives_of_one_specialization_do_not_compete():
-    """한 specialization 의 두 대안은 함께 골라지지 않는다. 둘 다 분해를 가지고 우선순위가 달라도 다툼이 아니다.
-    밀려났다는 표시를 만들지 않고, 변이는 대안마다 그 대안의 분해다."""
+    """한 specialization 의 두 대안은 함께 골라지지 않는다. 둘 다 분해를 가져도 밀림 표시를 만들지 않는다."""
     d = {"ses": "1.0", "name": "X",
          "entities": {"X": {"root": True, "specializations": {"s": {"alternatives": ["A", "B"]}}},
-                      "A": {"extends": "X", "aspects": {"da": {"parts": ["P"], "priority": 1}}},
-                      "B": {"extends": "X", "aspects": {"db": {"parts": ["Q"], "priority": 2}}},
+                      "A": {"extends": "X", "aspects": {"da": {"parts": ["P"]}}},
+                      "B": {"extends": "X", "aspects": {"db": {"parts": ["Q"]}}},
                       "P": {}, "Q": {}}}
     S, ann = unfold_annotated(load_ses_dict(d))
-    assert not [n for n in S.tree.nodes if n[-1] == NO_ASPECT]
+    assert not [n for n in S.tree.nodes if n[-1] == PUSHED]
     assert shapes(d) == realized(d) == {(("A", "X"), ("P",)), (("B", "X"), ("Q",))}
 
 
 def test_alternatives_of_two_specializations_compete():
-    """한 엔티티의 서로 다른 specialization 에서 고른 두 대안은 함께 골라진다. 둘 다 분해를 가지면 다툰다."""
+    """한 엔티티의 서로 다른 specialization 에서 고른 두 대안은 함께 골라진다. 둘 다 분해를 가지면 둘 다 후보다.
+    판 0.5에서는 우선순위가 A의 것을 골랐고 (A, C)는 한 구조였다."""
     d = {"ses": "1.0", "name": "X",
          "entities": {"X": {"root": True, "specializations": {"s": {"alternatives": ["A", "A0"]},
                                                               "t": {"alternatives": ["C", "C0"]}}},
-                      "A": {"extends": "X", "aspects": {"da": {"parts": ["P"], "priority": 1}}},
-                      "C": {"extends": "X", "aspects": {"dc": {"parts": ["Q"], "priority": 2}}},
+                      "A": {"extends": "X", "aspects": {"da": {"parts": ["P"]}}},
+                      "C": {"extends": "X", "aspects": {"dc": {"parts": ["Q"]}}},
                       "A0": {"extends": "X"}, "C0": {"extends": "X"}, "P": {}, "Q": {}}}
-    expected = {(("A", "C", "X"), ("P",)), (("A", "C0", "X"), ("P",)), (("A0", "C", "X"), ("Q",)), (("A0", "C0", "X"), ())}
+    expected = {(("A", "C", "X"), ("P",)), (("A", "C", "X"), ("Q",)), (("A", "C0", "X"), ("P",)),
+                (("A0", "C", "X"), ("Q",)), (("A0", "C0", "X"), ())}
     assert shapes(d) == realized(d) == expected
     S, ann = unfold_annotated(load_ses_dict(d))
-    marks = [n for n in S.tree.nodes if n[-1] == NO_ASPECT]
-    assert sorted(marks) == [("X", "s", "A", NO_ASPECT), ("X", "t", "C", NO_ASPECT)]      # 함께 골라질 수 있는 둘이 모두 받는다
-    assert {m for V in sem(S) for m in marks if m in V} == {("X", "t", "C", NO_ASPECT)}    # 고르는 것은 밀리는 쪽뿐이다
+    marks = [n for n in S.tree.nodes if n[-1] == PUSHED]
+    assert sorted(marks) == [("X", "s", "A", PUSHED), ("X", "t", "C", PUSHED)]      # 함께 골라질 수 있는 둘이 모두 받는다
+    assert {m for V in sem(S) for m in marks if m in V} == set(marks)                # 어느 쪽이든 밀릴 수 있다
 
 
-def test_a_member_is_pushed_out_only_by_what_it_could_have_chosen():
-    """바탕이 높은 분해와 낮은 분해를 가지고 대안이 그 사이의 분해를 가진다.
-
-    바탕이 높은 것을 고르면 바탕이 이기고, 낮은 것을 고르면 대안이 이긴다. 규칙이 높은 것을 강제하면
-    바탕은 밀려날 수 없다.
-    """
-    assert shapes(FREE) == realized(FREE) == {(("X", "Y0"), ("P",)), (("X", "Y0"), ("Q",)), (("X", "Y"), ("P",)), (("X", "Y"), ("R",))}
+def test_rules_filter_the_candidates_of_every_member():
+    """바탕이 분해 둘을 가지고 대안이 하나를 가진다. 규칙은 각 후보를 거른다. 대안을 고르면 셋이 후보다."""
+    assert shapes(FREE) == realized(FREE) == {(("X", "Y0"), ("P",)), (("X", "Y0"), ("Q",)),
+                                              (("X", "Y"), ("P",)), (("X", "Y"), ("Q",)), (("X", "Y"), ("R",))}
     forced = json.loads(json.dumps(FREE))
     forced["variables"] = {"v": {"type": "int", "range": [1, 2]}}
     forced["entities"]["X"]["aspects"]["hi"]["rule"] = {"var": "v", "eq": 1}
     got = {}
     for sigma, n in classic.enumerate_classic(load_ses_dict(forced)):
         got.setdefault(sigma["v"], set()).add((n["labels"][-1], tuple(n["children"])))
-    assert got == {1: {("Y0", ("P",)), ("Y", ("P",))},                     # 규칙이 hi를 강제한다. 대안의 mid는 밀린다
-                   2: {("Y0", ("P",)), ("Y0", ("Q",)), ("Y", ("P",)), ("Y", ("R",))}}
+    assert got == {1: {("Y0", ("P",)), ("Y0", ("Q",)), ("Y", ("P",)), ("Y", ("Q",)), ("Y", ("R",))},
+                   2: {("Y0", ("Q",)), ("Y", ("Q",)), ("Y", ("R",))}}
     S, ann = unfold_annotated(load_ses_dict(forced))
-    assert len(sem(S)) == 6 and all(not core_violations(S.tree, ann.void, V) for V in sem(S))
+    assert len(sem(S)) == 8 and all(not core_violations(S.tree, ann.void, V) for V in sem(S))
 
 
-def test_decisions_and_diagnostics_know_the_pushed_out_marker():
-    """밀려났다는 표시는 사람이 고르는 선택지가 아니다. 결정은 구성요소의 분해를 고르고, 표시는 따라 정해진다."""
+def test_decisions_and_diagnostics_know_the_markers():
+    """밀림과 가려짐 표시는 사람이 고르는 선택지가 아니다. 결정은 구성요소의 분해를 고르고, 표시는 따라 정해진다."""
     S, ann = unfold_annotated(load_ses_dict(FREE))
-    assert {n for n in S.tree.nodes if n[-1] == NO_ASPECT} == {("X", NO_ASPECT), ("X", "s", "Y", NO_ASPECT)}
+    assert {n for n in S.tree.nodes if n[-1] in MARKERS} == {("X", PUSHED), ("X", "s", "Y", PUSHED)}
     table = choice_table(S, S)
-    assert all(NO_ASPECT not in dict(p.options) for p in table)
+    assert all(not set(dict(p.options)) & MARKERS for p in table)
     assert [(p.owner, p.kind, [o for o, _ in p.options]) for p in table] == [("X", "aspect", ["hi", "lo"]), ("X", "alternative", ["Y", "Y0"])]
-    # 구성요소 경로로 분해를 고르면 그 분해를 가진 구성원이 이기고 나머지는 밀린다
+    # 구성요소 경로로 분해를 고르면 그 분해를 가진 구성원이 고르고 나머지는 밀린다
     mid = apply(S, DecisionSet(choose=(Choice(path=("X",), aspect=("mid",)),)))
-    assert is_pes(mid) and ("X", NO_ASPECT) in mid.tree.nodes and ("X", "s", "Y", "mid") in mid.tree.nodes
+    assert is_pes(mid) and ("X", PUSHED) in mid.tree.nodes and ("X", "s", "Y", "mid") in mid.tree.nodes
     hi = apply(S, DecisionSet(choose=(Choice(path=("X",), aspect=("hi",)),)))
     assert len(sem(hi)) == 2 and all(("X", "hi") in V for V in sem(hi))
     assert apply(S, DecisionSet(choose=(Choice(path=("X",), aspect=("hi", "mid")),))) is not None
@@ -526,15 +513,16 @@ def test_decisions_and_diagnostics_know_the_pushed_out_marker():
         w = witness(S.tree, V)
         R = apply(S, w)
         assert R is not None and sem(R) == [V], w.to_dict()
-    # 늘 밀리는 분해는 죽은 선택지로 진단된다
-    never = with_priorities(FREE, lo=9, hi=8, mid=1)
+    # 늘 가려지는 분해는 죽은 선택지로 진단된다
+    never = json.loads(json.dumps(FREE))
     never["entities"].pop("Y0")
     never["entities"]["X"]["specializations"]["s"]["alternatives"] = ["Y", "Y1"]
-    never["entities"]["Y1"] = {"extends": "X", "aspects": {"other": {"parts": ["R"], "priority": 2}}}
+    never["entities"]["Y"]["redefines"] = "*"
+    never["entities"]["Y1"] = {"extends": "X", "redefines": "*", "aspects": {"other": {"parts": ["R"]}}}
     a = analyze(E.from_dict(never))
     dead = sorted(d.data["option"] for d in a.diagnostics if d.code == "DEAD")
     assert dead == ["hi", "lo"] and not [d for d in a.diagnostics if d.severity == "error"]
-    assert all(NO_ASPECT not in d.message for d in a.diagnostics)
+    assert all(not any(m in d.message.split() for m in MARKERS) for d in a.diagnostics)
 
 
 # ---------------------------------------------------------------------------
@@ -562,17 +550,17 @@ def test_the_removal_marker_goes_only_to_members_that_can_be_removed_with_it():
          "entities": {"R": {"root": True, "aspects": {"d": {"parts": ["X"]}}},
                       "X": {"specializations": {"has": {"alternatives": ["NoX", "Big"]},
                                                 "tone": {"alternatives": ["Warm", "Cold"]}},
-                            "aspects": {"a": {"parts": ["P"], "priority": 3}}},
+                            "aspects": {"a": {"parts": ["P"]}}},
                       "NoX": {"extends": "X", "stereotype": "void"},
-                      "Big": {"extends": "X", "aspects": {"big": {"parts": ["P"], "priority": 1}}},
-                      "Warm": {"extends": "X", "aspects": {"w": {"parts": ["Q"], "priority": 2}}},
+                      "Big": {"extends": "X", "aspects": {"big": {"parts": ["P"]}}},
+                      "Warm": {"extends": "X", "aspects": {"w": {"parts": ["Q"]}}},
                       "Cold": {"extends": "X"}, "P": {}, "Q": {}}}
     S, ann = unfold_annotated(load_ses_dict(d))
     gone = sorted(n for n in S.tree.nodes if n[-1] == GONE)
     assert gone == [("R", "d", "X", GONE), ("R", "d", "X", "tone", "Warm", GONE)]
     assert shapes(d) == realized(d)
-    assert len(sem(S)) == len(classic.enumerate_classic(load_ses_dict(d))) == 4     # 빠진 X 둘(온기 둘), Big 둘
-    decompositions = [a for a in S.tree.kinds if S.tree.kind(a) == ASP and a[-1] not in (GONE, NO_ASPECT)
+    assert len(sem(S)) == len(classic.enumerate_classic(load_ses_dict(d))) == 7     # 빠진 X 둘(온기 둘), Big 다섯(Cold에서 a와 big, Warm에서 셋)
+    decompositions = [a for a in S.tree.kinds if S.tree.kind(a) == ASP and a[-1] not in MARKERS
                       and a[:3] == ("R", "d", "X")]
     for V in sem(S):
         removed = ("R", "d", "X", "has", "NoX") in V
@@ -613,7 +601,7 @@ def test_markers_are_not_options_in_the_table_or_the_diagnostics():
     S = unfold(load_ses_dict(d))
     table = choice_table(S, S)
     assert ("Box", "aspect", "") in {(p.owner, p.kind, p.group) for p in table}
-    assert all(o not in (GONE, NO_ASPECT) for p in table for o, _ in p.options)
+    assert all(o not in MARKERS for p in table for o, _ in p.options)
     always_gone = constrained(d, {"require": {"selected": "Box/has=NoBox"}})
     a = analyze(E.from_dict(always_gone))
     dead = sorted((x.data["owner"], x.data["option"]) for x in a.diagnostics if x.code == "DEAD")
@@ -623,19 +611,20 @@ def test_markers_are_not_options_in_the_table_or_the_diagnostics():
 def test_rules_of_a_removed_component_do_not_remove_variants():
     """분해의 규칙은 살아 있는 구성요소에서만 적용된다.
 
-    v가 1이면 X의 두 규칙이 함께 참이라 X가 있는 구조는 만들 수 없다. 그러나 X가 없음이면 그 규칙은
-    평가할 일이 없으므로 X가 빠진 구조는 남아야 한다. 고치기 전에는 대수 쪽이 v가 1인 변이를 모두 지웠다.
+    v가 3이면 X의 두 규칙이 모두 거짓이라 X가 있는 구조는 만들 수 없다. 그러나 X가 없음이면 그 규칙은
+    평가할 일이 없으므로 X가 빠진 구조는 남아야 한다. 고치기 전에는 대수 쪽이 그런 변이를 모두 지웠다.
+    판 0.6에서 두 규칙이 함께 참인 v=1은 다툼이 아니라 두 후보다(판 0.5의 기대값은 v=1과 v=3이 뒤바뀌어 있었다).
     """
     doc = load_ses_dict(REMOVED)
     by_value = collections.Counter(sigma["v"] for sigma, _ in classic.enumerate_classic(doc))
-    assert by_value == {1: 1, 2: 2, 3: 3}                     # 값마다: X 없음 하나, 그리고 규칙이 허락하는 분해들
+    assert by_value == {1: 3, 2: 2, 3: 1}                     # 값마다: X 없음 하나, 그리고 규칙이 허락하는 분해들
     S, ann = unfold_annotated(doc)
     alive = collections.Counter()
     for V in sem(S):
         v = next(int(x[2]) for x in V if len(x) == 3 and x[1] == "$v")
         alive[(v, skeleton(S.tree, ann.void, V).parts.keys() == {"X"})] += 1
-    # 빠진 X 는 분해를 고르지 않으므로 X 없음이 값마다 하나다. v가 1이고 X가 있으면 분해를 정할 수 없는 부적격 변이 하나다
-    assert alive == {(1, False): 1, (1, True): 1, (2, False): 1, (2, True): 1, (3, False): 1, (3, True): 2}
+    # 빠진 X 는 분해를 고르지 않으므로 X 없음이 값마다 하나다. v가 3이고 X가 있으면 분해를 정할 수 없는 부적격 변이 하나다
+    assert alive == {(1, False): 1, (1, True): 2, (2, False): 1, (2, True): 1, (3, False): 1, (3, True): 1}
     algebraic, procedural, skipped = both(doc, None)
     assert algebraic == procedural and len(procedural) == 6 and skipped == 1
 
@@ -703,7 +692,9 @@ def decorated(seed: int) -> tuple:
         functions: dict = {}
         for body in d["entities"].values():
             aspects = body.get("aspects") or {}
-            if len(aspects) > 1 or (aspects and body.get("multi_aspects")):
+            # 판 0.6: 물려받은 분해도 후보이므로, 대안이나 바탕의 분해에 규칙을 달아야 정하지 못하는 자리가 생긴다
+            if len(aspects) > 1 or (aspects and (body.get("multi_aspects") or body.get("extends")
+                                                 or body.get("specializations"))):
                 for a in aspects.values():
                     if rng.random() < 0.6 and d.get("variables"):
                         a["rule"] = rand_condition(rng, d, functions, False, 1)
@@ -765,9 +756,11 @@ def test_classic_procedure_agrees_on_selection_constraints_and_functions(seed):
     STATS["docs_empty"] += not procedural
 
 
-def prioritized(seed: int) -> tuple:
-    """무작위 문서에 우선순위를 더한다. 대안에 분해를 더 주어 병합으로 형제가 되는 분해가 자주 생기게 하고,
-    aspect와 multi-aspect에 규칙을 준다. (문서, 적재한 문서, 함수들)"""
+def redefined(seed: int) -> tuple:
+    """무작위 문서에 redefines 를 더한다. 대안에 분해를 더 주어 물려받은 분해와 형제가 되는 일이 자주 생기게 하고,
+    aspect와 multi-aspect에 규칙을 준다. (문서, 적재한 문서, 함수들)
+
+    판 0.5의 prioritized 를 바꾼 것이다. 우선순위 대신 redefines('*' 또는 바탕 분해의 이름들)를 준다."""
     rng = random.Random(seed)
     while True:
         d = _system_attempt(rng)
@@ -784,11 +777,16 @@ def prioritized(seed: int) -> tuple:
                         "parts": [part], "couplings": [{"from": "i", "to": f"{part}.i"}, {"from": f"{part}.o", "to": "o"}]}
                 else:
                     body.setdefault("multi_aspects", {})["q0"] = {"part": rng.choice(later), "cardinality": rng.choice([1, 2])}
+                top = ents[body["extends"]]
+                above = list(top.get("aspects") or {}) + list(top.get("multi_aspects") or {})
+                r = rng.random()
+                if above and r < 0.3:
+                    body["redefines"] = "*"
+                elif above and r < 0.5:
+                    body["redefines"] = rng.sample(above, rng.randint(1, len(above)))
         for body in ents.values():
             fams = list((body.get("aspects") or {}).values()) + list((body.get("multi_aspects") or {}).values())
             for a in fams:
-                if rng.random() < 0.7:
-                    a["priority"] = rng.randint(1, 3)
                 if len(fams) > 1 and d.get("variables") and rng.random() < 0.5:
                     a["rule"] = rand_condition(rng, d, functions, False, 1)
         constraints = []
@@ -809,35 +807,38 @@ def prioritized(seed: int) -> tuple:
 
 
 @pytest.mark.parametrize("seed", range(300))
-def test_classic_procedure_agrees_on_priorities(seed):
-    """우선순위와 규칙을 가진 무작위 문서에서, 고전 절차와 대수의 길이 같은 모델들을 낸다.
+def test_classic_procedure_agrees_on_inherited_decompositions(seed):
+    """redefines 와 규칙을 가진 무작위 문서에서, 고전 절차와 대수의 길이 같은 모델들을 낸다.
 
-    특성식도 함께 본다. 밀려났다는 표시가 든 나무에서도, 정의를 그대로 평가한 적격성과 특성식의 값이 같다.
+    특성식도 함께 본다. 밀림과 가려짐 표시가 든 나무에서도, 정의를 그대로 평가한 적격성과 특성식의 값이 같다.
     """
-    d, doc, functions = prioritized(seed)
+    d, doc, functions = redefined(seed)
     algebraic, procedural, skipped = both(doc, functions)
     assert algebraic == procedural
     S, ann = unfold_annotated(doc, functions)
     T = S.tree
-    marked = {n for n in T.nodes if n[-1] == NO_ASPECT}
+    marked = {n for n in T.nodes if n[-1] in (PUSHED, HIDDEN)}
     psi, kpsi = CP.psi(T, ann), core_psi(T, ann.void)
     variants = sem(S)
     for V in variants:
         assert (not CP.violations(T, ann, V)) == holds(psi, V)
         assert (not core_violations(T, ann.void, V)) == holds(kpsi, V)
-        STATS["prio_pushed_variants"] += bool(marked & V)
-        STATS["prio_unmergeable"] += any(code == "K1" for code, _, _ in core_violations(T, ann.void, V))
+        STATS["red_marked_variants"] += bool(marked & V)
+        STATS["red_undecided"] += any(code == "K1" for code, _, _ in core_violations(T, ann.void, V))
     for V in variants[:6]:                                   # 변이를 정확히 재현하는 결정 집합이 있다
         R = apply(S, witness(T, V))
         assert R is not None and sem(R) == [V]
     plain = json.loads(json.dumps(d))
     for body in plain["entities"].values():
-        for a in list((body.get("aspects") or {}).values()) + list((body.get("multi_aspects") or {}).values()):
-            a.pop("priority", None)
-    STATS["prio_models"] += len(procedural)
-    STATS["prio_docs_marked"] += bool(marked)
-    STATS["prio_docs_changed"] += both(load_ses_dict(plain), functions)[1] != procedural
-    STATS["prio_variants"] += len(variants)
+        body.pop("redefines", None)
+    STATS["red_models"] += len(procedural)
+    STATS["red_docs_marked"] += bool(marked)
+    STATS["red_docs_redefines"] += any("redefines" in b for b in d["entities"].values())
+    try:
+        STATS["red_docs_changed"] += both(load_ses_dict(plain), functions)[1] != procedural
+    except LoadError:                                        # 가림을 지우면 W8에 걸리는 문서
+        STATS["red_docs_changed"] += 1
+    STATS["red_variants"] += len(variants)
 
 
 def made_choices(T, void, V) -> set:
@@ -950,5 +951,5 @@ def test_parity_samples_are_not_vacuous():
     assert STATS["models"] >= 1500 and STATS["cut_by_constraints"] >= 1500 and STATS["docs_cut"] >= 100, STATS
     assert STATS["docs_with_functions"] >= 100 and STATS["docs_empty"] <= 150, STATS
     assert STATS["direct_variants"] >= 2000 and STATS["direct_rejected"] >= 500 and STATS["direct_docs_mixed"] >= 60, STATS
-    assert STATS["prio_models"] >= 1500 and STATS["prio_docs_marked"] >= 60 and STATS["prio_docs_changed"] >= 60, STATS
-    assert STATS["prio_pushed_variants"] >= 300 and STATS["prio_unmergeable"] >= 100, STATS
+    assert STATS["red_models"] >= 1500 and STATS["red_docs_marked"] >= 60 and STATS["red_docs_redefines"] >= 50, STATS
+    assert STATS["red_docs_changed"] >= 30 and STATS["red_marked_variants"] >= 300 and STATS["red_undecided"] >= 10, STATS

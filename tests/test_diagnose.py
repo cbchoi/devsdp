@@ -428,9 +428,29 @@ def test_provenance_maps_tree_nodes_to_elements():
 FAMILY: collections.Counter = collections.Counter()
 
 
+def ruled_document(seed: int) -> dict:
+    """무작위 문서의 분해 절반에 변수 규칙을 단다. 판 0.6에서 물려받은 분해는 모두 후보라서, 규칙이 없으면 분해를
+    정하지 못하는 일(K1)과 그 때문에 죽는 선택지가 거의 생기지 않는다. 판 0.5에서는 우선순위 없이 다투는 분해가
+    그 일을 만들었다. 규칙은 같은 변수의 두 값을 갈라 둘 다 거짓인 경우를 만든다."""
+    rng = random.Random(seed)
+    d = copy.deepcopy(rand_document(rng))
+    if seed % 4 == 3:                                        # 네 문서에 하나는 규칙 없이 둔다
+        return d
+    d.setdefault("variables", {})["r"] = {"type": "int", "range": [1, 3]}
+    for body in d["entities"].values():
+        for a in (body.get("aspects") or {}).values():
+            if rng.random() < 0.6:
+                a["rule"] = {"var": "r", "eq": rng.randint(1, 2)}
+    try:
+        load_ses_dict(d)
+    except LoadError:
+        return rand_document(random.Random(seed))
+    return d
+
+
 @pytest.mark.parametrize("seed", range(200))
 def test_family_diagnostics_agree_with_direct_enumeration(seed):
-    d = rand_document(random.Random(seed))
+    d = ruled_document(seed)
     m = E.from_dict(d)
     a = analyze(m)
     L = unfold_layered(load_ses_dict(d))
@@ -505,7 +525,8 @@ def test_family_sample_is_not_vacuous():
     if not FAMILY:
         pytest.skip("앞의 시험과 함께 실행할 때만 센다")
     assert FAMILY["errors"] >= 50 and FAMILY["dead"] >= 60 and FAMILY["clean"] >= 80, FAMILY
-    assert FAMILY["cause_shorter_than_witness"] >= 40 and FAMILY["cause_explains_all"] >= 30, FAMILY
+    # 판 0.6: 오류가 규칙의 값에서 오므로 원인 하나가 모든 변이를 설명하는 일이 줄었다(판 0.5의 표본에서 30 이상, 지금 12)
+    assert FAMILY["cause_shorter_than_witness"] >= 40 and FAMILY["cause_explains_all"] >= 10, FAMILY
 
 
 @pytest.mark.parametrize("seed", range(200))
@@ -514,7 +535,7 @@ def test_core_analysis_beyond_the_limit_agrees_with_enumeration(seed):
     열거해 분석한 것과 견준다. 변이 수, 적격 변이 수, 핵의 위반이 생기는 요소, 죽은 선택지가 같다.
 
     표본의 문서에는 포트와 속성이 없어 확장의 위반이 없다. 그래서 적격이 곧 핵 적격이다."""
-    d = rand_document(random.Random(seed))
+    d = ruled_document(seed)
     m = E.from_dict(d)
     full, core = analyze(m), analyze(m, max_variants=0)
     assert core.variants is None and core.of("LIMIT") and core.core is not None
@@ -528,21 +549,21 @@ def test_core_analysis_beyond_the_limit_agrees_with_enumeration(seed):
 
     assert errors(core) == errors(full)
     assert dead_options(core) == dead_options(full)
-    for x in core.of("K1"):                                  # 맞서는 분해와 변수 값의 예를 적는다
-        assert "맞서는 분해" in x.message and x.data["owners"] and m.find(x.address) == x.element
+    for x in core.of("K1"):                                  # 후보를 가진 구성원과 변수 값의 예를 적는다
+        assert "후보 분해의 규칙이 모두 거짓" in x.message and x.data["owners"] and m.find(x.address) == x.element
     FAMILY["core_errors"] += len(errors(core))
     FAMILY["core_dead"] += len(core.of("DEAD"))
     FAMILY["core_docs"] += 1
 
 
 @pytest.mark.parametrize("seed", range(120))
-def test_core_analysis_beyond_the_limit_agrees_on_priorities_and_constraints(seed):
-    """우선순위, 분해의 규칙, 선택 제약을 가진 문서에서도 두 분석이 같다. 다른 구성원의 분해에 늘 밀리는 분해를
-    죽은 선택지로 알리는 것도 같다. 포트와 결합은 떼어 확장의 위반이 없게 했다."""
+def test_core_analysis_beyond_the_limit_agrees_on_redefines_and_constraints(seed):
+    """redefines, 분해의 규칙, 선택 제약을 가진 문서에서도 두 분석이 같다. 다른 구성원의 분해가 늘 골라지거나
+    늘 가려지는 분해를 죽은 선택지로 알리는 것도 같다. 포트와 결합은 떼어 확장의 위반이 없게 했다."""
     from test_folded import stripped
-    from test_parity import prioritized
-    d = stripped(prioritized(seed)[0])
-    functions = prioritized(seed)[2]
+    from test_parity import redefined
+    d = stripped(redefined(seed)[0])
+    functions = redefined(seed)[2]
     m = E.from_dict(d)
     full, core = analyze(m, functions=functions), analyze(m, max_variants=0, functions=functions)
     if full.variants is None:                                # 문서 범위의 오류가 있으면 두 분석 모두 하지 않는다
@@ -553,9 +574,9 @@ def test_core_analysis_beyond_the_limit_agrees_on_priorities_and_constraints(see
     assert {(x.element, x.message.replace("핵 적격", "적격"), json.dumps(x.data, sort_keys=True, default=str))
             for x in core.of("DEAD")} == \
         {(x.element, x.message, json.dumps(x.data, sort_keys=True, default=str)) for x in full.of("DEAD")}
-    FAMILY["prio_docs"] += 1
-    FAMILY["prio_pushed_dead"] += sum("밀려" in x.message for x in core.of("DEAD"))
-    FAMILY["prio_k1"] += len(core.of("K1"))
+    FAMILY["red_docs"] += 1
+    FAMILY["red_marked_dead"] += sum("골라져" in x.message or "가려져" in x.message for x in core.of("DEAD"))
+    FAMILY["red_k1"] += len(core.of("K1"))
 
 
 def test_core_analysis_reports_a_removable_root_and_scales():
@@ -580,7 +601,7 @@ def test_core_sample_is_not_vacuous():
     if not FAMILY["core_docs"]:
         pytest.skip("앞의 시험과 함께 실행할 때만 센다")
     assert FAMILY["core_docs"] == 200 and FAMILY["core_errors"] >= 40 and FAMILY["core_dead"] >= 60, FAMILY
-    assert FAMILY["prio_docs"] >= 80 and FAMILY["prio_pushed_dead"] >= 10 and FAMILY["prio_k1"] >= 20, FAMILY
+    assert FAMILY["red_docs"] >= 80 and FAMILY["red_marked_dead"] >= 8 and FAMILY["red_k1"] >= 4, FAMILY
 
 
 def test_limits_and_empty_families():
@@ -597,10 +618,13 @@ def test_limits_and_empty_families():
 
 
 def test_no_wellformed_variant_is_reported_once():
-    d = {"ses": "1.0", "name": "R", "entities": {
-        "R": {"root": True, "aspects": {"a": {"parts": ["X"]}},
+    """판 0.6. 물려받은 a 와 R1 의 b 는 둘 다 후보다. 둘의 규칙이 모두 거짓이라 분해를 정할 수 없다.
+    판 0.5에서는 우선순위가 없는 두 분해가 다투어 정할 수 없었다."""
+    never = {"var": "v", "eq": 2}
+    d = {"ses": "1.0", "name": "R", "variables": {"v": {"type": "int", "range": [1, 1]}}, "entities": {
+        "R": {"root": True, "aspects": {"a": {"parts": ["X"], "rule": never}},
               "specializations": {"s": {"alternatives": ["R1"]}}},
-        "R1": {"extends": "R", "aspects": {"b": {"parts": ["X"]}}},
+        "R1": {"extends": "R", "aspects": {"b": {"parts": ["X"], "rule": never}}},
         "X": {}}}
     a = analyze(E.from_dict(d))
     assert (a.variants, a.wellformed) == (1, 0)
@@ -754,25 +778,16 @@ def test_palette_agrees_with_the_checks(name):
     assert checked["T2"] >= 1 and checked["L2"] >= 10 and checked["ok"] >= 10
 
 
-def test_coupling_check_sees_inherited_ports():
+def test_a_derived_definition_placed_as_a_part_is_refused():
+    """판 0.6의 5-R. 파생 정의는 부분이 되지 못한다(23 문서의 결정 5). 판 0.5에서는 받되 extends 의 포트를
+    족의 검사가 주지 않는다고 경고했다(ROADMAP 의 정해야 할 것 5). 이제 편집기의 문서 검사가 적재기와 같은 글로 막는다."""
     m, ed, _ = open_doc(PROCESSING)
     part = next(p.id for p in m.of_type("part") if m.label(p.id) == "Buffer")
     with ed.history.transaction("대안을 직접 부분으로"):       # Buffer 자리에 그 대안을 같은 이름으로 둔다
         ed.relink(part, "def", ent(m, "FifoBuffer"))
         ed.set_alias(part, "Buffer")
-    found = check_document(m, unused=False)                 # 포트는 Buffer에서 물려받은 것이다. 오류가 아니다
-    assert not [d for d in found if d.severity == "error"]
-    # 다만 경고한다. 족의 검사는 부분으로 직접 놓인 정의에 extends 의 포트를 주지 않는다. 문서의 검사와 족의 검사가
-    # 여기서 어긋나 있고, 어느 쪽으로 맞출지는 정해지지 않았다(ROADMAP 의 정해야 할 것 5)
-    assert {(d.severity, d.code, d.data["port"]) for d in found} == {("warning", "COUP", p) for p in ("in", "out", "ack")}
-    assert all("extends 로 가리키는 정의에만 있다" in d.message for d in found)
-    doc = load_ses_dict(E.to_dict(m))
-    L = unfold_layered(doc)
-    assert any(code == "C1" for V in sem(L.ses)[:3] for _, code, _, _ in violations(L, V))      # 족의 검사는 포트가 없다고 한다
-    ports = m.get(ent(m, "Buffer")).props["ports"]
-    ed.set(ent(m, "Buffer"), "ports", {k: v for k, v in ports.items() if k != "ack"})
-    found = [(d.code, d.path, d.data) for d in check_document(m, unused=False) if d.severity == "error"]
-    assert found == [("COUP", ("couplings", 3, "to"), {"part": "Buffer", "port": "ack"})]
+    found = [d for d in check_document(m, unused=False) if d.severity == "error"]
+    assert [d.code for d in found] == ["INHERIT"] and "(5-R)" in found[0].message and "FifoBuffer" in found[0].message
 
 
 def test_a_port_that_only_an_alternative_has_can_be_coupled():

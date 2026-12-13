@@ -18,14 +18,14 @@ from test_algebra import rand_formula, rand_tree  # noqa: E402
 
 from ses_core import load_ses, load_ses_dict  # noqa: E402
 from ses_core import edit as E  # noqa: E402
-from ses_core.algebra import (ASP, ENT, SPEC, SES, AlgebraError, Tree, f_and, f_imp, holds, is_pes, prune,  # noqa: E402
-                               reduce, sel, sem, variants)
+from ses_core.algebra import (ASP, ENT, SPEC, SES, AlgebraError, Tree, f_and, holds, is_pes, prune,  # noqa: E402
+                               reduce, sem, variants)
 from ses_core.decisions import (  # noqa: E402
     Choice, ChoicePoint, DecisionSet, apply, choice_table, choices, component_path, excluded,
     family, load_decisions, patterns, problems, split_count, witness)
 from ses_core.extension import wf_core  # noqa: E402
 from ses_core.profile import load_profile  # noqa: E402
-from ses_core.skeleton import GONE, component_of, members, real_aspects, void_formula  # noqa: E402
+from ses_core.skeleton import GONE, MARKERS, members, real_aspects  # noqa: E402
 from ses_core.unfold import pruning_patterns, unfold, unfold_annotated, unfold_layered, variable_domains  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "docs", "ses-platform")
@@ -310,14 +310,18 @@ def check_witness(S, V, domains=None):
     return w, R
 
 
-def marker_clauses(T, void):
-    """펼침이 빠짐 표시에 다는 식만 모은 것. 빠짐은 사람이 고르는 선택지가 아니라 이 식이 정한다."""
-    out = []
-    for q in T.kinds:
-        if T.kind(q) == ENT and q + (GONE,) in T.nodes:
-            removed = void_formula(T, void, component_of(T, q))
-            out += [f_imp(f_and(sel(q), removed), sel(q + (GONE,))), f_imp(sel(q + (GONE,)), removed)]
-    return f_and(*out)
+def marker_clauses(S):
+    """펼침이 표시 노드(빠짐, 가려짐, 밀림, 정하지 못함)에 다는 식만 모은 것. 표시는 사람이 고르는 선택지가 아니라
+    이 식들이 정한다. 판 0.6에서 가려짐과 정하지 못함이 더해져, 빠짐의 식만으로는 표시가 정해지지 않는다."""
+    def atoms(f):
+        if f[0] == "sel":
+            yield f[1]
+            return
+        for x in f[1:]:
+            if isinstance(x, tuple):
+                yield from atoms(x)
+    parts = S.phi[1:] if S.phi[0] == "and" else (S.phi,)
+    return f_and(*(c for c in parts if any(a and a[-1] in MARKERS for a in atoms(c))))
 
 
 @pytest.mark.parametrize("seed", range(200))
@@ -332,7 +336,7 @@ def test_witness_reproduces_exactly_its_variant(seed):
         assert R is not None and R.tree.nodes == V and is_pes(R)
     # 제약을 어기는 선택은 남지 않는다. 그 선택도 증거가 정확히 재현한다. 다만 빠짐은 결정으로 적지 않고 식이 정하므로,
     # 빠짐의 식은 지키는 선택만 견주고, 재현도 빠짐의 식만 둔 나무에서 본다
-    M = marker_clauses(T, ann.void)
+    M = marker_clauses(S)
     bad = [V for V in variants(T) if V not in set(good) and holds(M, V)]
     for V in rng.sample(bad, min(3, len(bad))):
         w, R = check_witness(S, V)
@@ -595,22 +599,21 @@ CLUSTER = {
 
 
 def test_path_level_decision_reaches_every_member_of_the_cluster():
+    """판 0.6의 기대값. 물려받은 분해 q 와 X1 의 분해가 모두 후보다(CF). 자리를 가리킨 분해의 결정은 그 구성요소에
+    대한 말이다(23 문서의 결정 4). 판 0.5에서는 X1 을 고르면 q 와 X1 의 분해가 다투어 정할 수 없었다."""
     S = unfold(load_ses_dict(CLUSTER))
-    # X1을 고르면 X의 분해 q와 X1의 분해가 다투어 분해를 정할 수 없다. 부적격 변이 하나다. X2를 고르면 둘이다
-    assert len(sem(S)) == 1 + 2
+    assert len(sem(S)) == 3 + 2                              # X1: q, p1, p2.  X2: X2a 와 X2b 에서 q
     # 구성요소 경로로 적은 결정은 그 구성요소의 병합체에 든 대안의 선택 지점에도 닿는다
     inner = Choice(path=("R", "X"), specialization="t", alternative=("X2a",))
     assert problems(S, DecisionSet(choose=(inner,))) == []
-    assert len(sem(apply(S, DecisionSet(choose=(inner,))))) == 1 + 1
-    # 분해에 대한 경로 수준의 결정은 "이 구성요소의 분해는 이것"이라는 뜻이다. 병합체의 모든
-    # 구성원에 적용되므로, 바탕 정의의 분해 q가 배제되면 X는 어떤 변이에도 나타날 수 없다
+    assert len(sem(apply(S, DecisionSet(choose=(inner,))))) == 3 + 1
+    # 분해에 대한 경로 수준의 결정은 "이 구성요소의 분해는 W 가운데 하나"라는 뜻이다. p1 은 X1 을 고른 변이에만 있다
     by_p1 = Choice(path=("R", "X"), aspect=("p1",))
     assert problems(S, DecisionSet(choose=(by_p1,))) == []
-    assert apply(S, DecisionSet(choose=(by_p1,))) is None
-    # 분해를 이름으로 남기는 결정은 그 구성원이 분해를 내지 않는 변이를 배제한다. X1을 고른 변이는 분해를 정할 수
-    # 없으므로 남지 않는다. X2를 고른 둘이 남는다
+    assert len(sem(apply(S, DecisionSet(choose=(by_p1,))))) == 1
+    # W 를 키우면 남는 변이가 늘거나 그대로다. 판 0.5에서는 줄 수 있었다
     both = Choice(path=("R", "X"), aspect=("q", "p1"))
-    assert len(sem(apply(S, DecisionSet(choose=(both,))))) == 2
-    # 정의 수준의 결정은 그 정의의 분해만 본다
+    assert len(sem(apply(S, DecisionSet(choose=(both,))))) == 2 + 2
+    # 정의 수준의 결정은 그 정의가 구성원인 곳에서 그 정의가 분해를 내라고 한다
     only_x1 = Choice(at="X1", aspect=("p1",))
-    assert len(sem(apply(S, DecisionSet(choose=(only_x1,))))) == 2
+    assert len(sem(apply(S, DecisionSet(choose=(only_x1,))))) == 1 + 2

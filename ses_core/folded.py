@@ -4,10 +4,9 @@
 
 - 변수 값 sigma 는 변수마다 값 하나다.
 - 병합체 선택 Member: 정의 하나에서 시작해 specialization 마다 대안을 하나씩 골라 합친 것 (정의 2).
-- 병합체의 분해 (정의 3): 분해를 가진 구성원마다 요구를 하나 낸다. 참인 규칙이 없으면 자기 분해 가운데
-  하나를 고르고, 있으면 규칙이 남긴 것 전부가 요구다. 낸 요구들 가운데 우선순위가 홀로 가장 앞선 분해가
-  그 병합체의 분해다. 그런 것이 없으면 분해를 정할 수 없다. Dec 는 그렇게 정해질 수 있는 분해들이고,
-  Amb 는 정할 수 없게 되는 요구의 조합이 있다는 뜻이다.
+- 병합체의 분해 (정의 3): 구성원들의 분해 가운데 가려지지 않은 것이 후보다. 구성원 z 의 redefines 는 z 위의
+  구성원들의 분해를 이름으로(또는 전부를) 가린다. 후보 가운데 규칙이 없거나 규칙이 참인 것이 Dec 이고 그
+  가운데 하나를 고른다. 후보가 있는데 Dec 가 비면 분해를 정할 수 없다(Amb). 우선순위는 없다.
 - 구성요소 선택 Comp (정의 4): 병합체와, 그 병합체가 빠졌는지(gone), 분해가 없는지(atom), 분해 하나를
   골랐는지(split)와 그 부분들의 구성요소 선택, 또는 분해를 정할 수 없는지(stuck).
 - 변이: 제약을 만족하는 (sigma, 뿌리의 구성요소 선택) (정의 6).
@@ -34,7 +33,7 @@ from .algebra import AlgebraError
 from .loader import selected_target
 
 GONE, ATOM, STUCK, SPLIT = "gone", "atom", "stuck", "split"
-NO_DECOMPOSITION = "~"          # 결정이 남길 선택지로 적는 "분해를 내지 않는다". 펼친 나무의 표시(skeleton.NO_ASPECT)와 같은 글이다
+NO_DECOMPOSITION = "~"          # 결정이 남길 선택지로 적는 "분해를 내지 않는다". 펼친 나무의 표시 "밀림"(skeleton.PUSHED)과 같은 글이다
 
 _OPS = {"eq": operator.eq, "ne": operator.ne, "lt": operator.lt, "le": operator.le,
         "gt": operator.gt, "ge": operator.ge, "in": lambda v, c: v in c}
@@ -80,9 +79,18 @@ class Comp:
 # 식
 # ---------------------------------------------------------------------------
 
-def above(p, q) -> bool:
-    """우선순위 p 가 q 보다 앞서는가. 수가 작을수록 앞선다. 없는 것은 가장 뒤이고 없는 것끼리는 가르지 못한다."""
-    return p is not None and (q is None or p < q)
+def covers(e: m.EntityDef, name: str) -> bool:
+    """정의 e 의 redefines 가 이름 name 의 분해를 가리는가."""
+    return e.redefines == "*" or (e.redefines is not None and name in e.redefines)
+
+
+def hides(red: frozenset, name: str) -> bool:
+    """redefines 들을 모은 것(이름들과 "*")이 이름 name 의 분해를 가리는가."""
+    return "*" in red or name in red
+
+
+def redefined(e: m.EntityDef) -> frozenset:
+    return frozenset() if e.redefines is None else frozenset(["*"] if e.redefines == "*" else e.redefines)
 
 
 def value(e: m.Expr, sigma: dict, functions=None):
@@ -144,6 +152,27 @@ def domain(doc: m.SesDocument, name: str) -> list:
 def decompositions(e: m.EntityDef) -> list:
     """정의에 적힌 분해들. aspect 가 먼저, multi-aspect 가 뒤다."""
     return list(e.aspects.values()) + list(e.multi_aspects.values())
+
+
+def hidden(doc: m.SesDocument, mu: Member) -> set:
+    """가려진 (구성원, 분해의 이름)들. 구성원 나무에서 y 아래의 구성원 z 의 redefines 가 y 의 분해를 가린다."""
+    out: set = set()
+
+    def walk(nu: Member) -> frozenset:
+        red: frozenset = frozenset()
+        for _, sub in nu.picks:
+            red |= walk(sub)
+        out.update((nu.name, x.name) for x in decompositions(doc.entities[nu.name]) if hides(red, x.name))
+        return red | redefined(doc.entities[nu.name])
+
+    walk(mu)
+    return out
+
+
+def candidates(doc: m.SesDocument, mu: Member) -> list:
+    """Cand(mu): 가려지지 않은 (구성원, 분해)들. 구성원의 순서, 한 구성원 안에서는 적힌 순서다."""
+    gone = hidden(doc, mu)
+    return [(y, x) for y in mu.names() for x in decompositions(doc.entities[y]) if (y, x.name) not in gone]
 
 
 def replica_name(ma: m.MultiAspect, i: int, n: int) -> str:
@@ -253,15 +282,13 @@ def placed_bases(doc: m.SesDocument) -> list:
 def can_abstain(doc: m.SesDocument, base: str, y: str) -> bool:
     """바탕이 base 인 구성요소에 든 구성원 y 가 분해를 내지 않을 수 있는 자리인가.
 
-    펼친 나무에서 그 구성원의 노드에 "분해 없음"의 표시가 놓이는 조건이다(theory.md 정의 9). y 와 함께 그
-    병합체에 들 수 있는, 분해를 가진 다른 구성원이 있거나, y 의 규칙을 가진 분해 둘이 같은 자리에 있다.
+    펼친 나무에서 그 구성원의 노드에 "밀림"이나 "정하지 못함"의 표시가 놓일 수 있는 조건이다(theory.md 정의 9).
+    y 와 함께 그 병합체에 들 수 있는, 분해를 가진 다른 구성원이 있거나, y 가 규칙을 가진 분해를 가졌다.
     함께 들 수 있는 구성원은 base 에서 y 까지의 대안의 길 위에 있는 것, y 아래에 있는 것, 그리고 그 길 위의
     구성원에서 길이 지나지 않는 다른 specialization 으로 닿는 것이다. 길마다 나무를 펼치지 않고 정의 위에서 본다.
     """
     ents = doc.entities
-    ruled = [x for x in decompositions(ents[y]) if x.rule is not None]
-    if any(not above(a.priority, b.priority) and not above(b.priority, a.priority)
-           for i, a in enumerate(ruled) for b in ruled[i + 1:]):
+    if any(x.rule is not None for x in decompositions(ents[y])):
         return True
     if any(decompositions(ents[z]) for z in reach(doc, y) if z != y):
         return True
@@ -370,10 +397,12 @@ class Restriction:
 
     - 대안의 결정: 가리킨 구성원이 그 specialization 에서 고른 대안이 남길 것 가운데 있다. 빠진 구성요소에서도 본다.
     - 개수의 결정: 가리킨 구성원이 그 multi-aspect 를 분해로 냈으면 그 개수가 남길 것 가운데 있다.
-    - 분해의 결정: 가리킨 구성원이 빠지지 않은 병합체에 있고 분해를 가졌을 때 본다. 남길 것은 분해의 이름들과
-      "분해를 내지 않는다"(NO_DECOMPOSITION)다. 그 구성원이 분해를 내면 그 이름이 남길 것에 들어야 한다.
-      분해를 내지 않는 것(밀리거나 정할 수 없는 것)은 남길 것에 "분해를 내지 않는다"가 있거나, 남길 이름의
-      분해를 그 구성원이 하나도 가지지 않았을 때만 된다.
+    - 분해의 결정. 남길 것은 분해의 이름들과 "분해를 내지 않는다"(NO_DECOMPOSITION)다.
+      자리를 가리킨 것은 그 자리의 구성요소에 대한 말이다. 빠졌거나 분해가 없으면 따른다. 분해 x 로 나뉘었으면
+      x 의 이름이 남길 것에 들 때, 분해를 정하지 못했으면 "분해를 내지 않는다"가 남길 것에 들 때 따른다.
+      정의 y 를 가리킨 것은 y 가 빠지지 않은 병합체의 구성원이고 y 의 분해가 모두 가려지지는 않은 자리마다 본다.
+      y 가 분해를 내면 그 이름이 남길 것에 들어야 한다. 내지 않으면(밀렸거나 정하지 못했으면) 남길 것에
+      "분해를 내지 않는다"가 있거나, 남길 이름의 분해를 y 가 하나도 가지지 않았어야 한다.
     - 변수의 결정: 변수의 값이 남길 것 가운데 있다. 값은 글로 적은 것으로 견준다.
 
     펼친 나무에서 그 결정이 배제하는 노드를 고르지 않는 변이와 같다(decisions.excluded, theory.md 정리 9).
@@ -468,14 +497,17 @@ class Restriction:
         """자리 pos 의 구성원 y 가 분해 x 를 그 병합체의 분해로 내도 되는가."""
         return all(x in keep for keep in self.give_at.get(y, ())) and all(x in keep for keep in self.give_on.get(pos, ()))
 
-    def must_give(self, pos: tuple, z: str) -> bool:
-        """빠지지 않은 병합체의 구성원 z (분해를 가졌다)가 분해를 내야 하는가.
+    def must_give(self, z: str) -> bool:
+        """빠지지 않은 병합체에서 분해가 모두 가려지지는 않은 구성원 z 가 분해를 내야 하는가.
 
-        z 를 가리킨 분해의 결정 가운데, 남길 것에 "분해를 내지 않는다"가 없고 z 가 남길 이름의 분해를 가진 것이 있을 때다.
+        z 를 가리킨 정의의 결정 가운데, 남길 것에 "분해를 내지 않는다"가 없고 z 가 남길 이름의 분해를 가진 것이 있을 때다.
         """
         names = {x.name for x in decompositions(self.doc.entities[z])}
-        return any(NO_DECOMPOSITION not in keep and names & keep
-                   for keep in list(self.give_at.get(z, ())) + list(self.give_on.get(pos, ())))
+        return any(NO_DECOMPOSITION not in keep and names & keep for keep in self.give_at.get(z, ()))
+
+    def stuck_ok(self, pos: tuple) -> bool:
+        """자리 pos 의 구성요소가 분해를 정하지 못해도 되는가. 그 자리를 가리킨 분해의 결정이 모두 "분해를 내지 않는다"를 남긴다."""
+        return all(NO_DECOMPOSITION in keep for keep in self.give_on.get(pos, ()))
 
     def obeys(self, root: str, sigma: dict, kappa: Comp) -> bool:
         """변이 (sigma, kappa) 가 결정을 따르는가. 정의 15 를 구성요소 선택 위에서 그대로 읽은 것이다."""
@@ -487,8 +519,10 @@ class Restriction:
                     return False
             if c.state == GONE:
                 continue
-            owners = [y for y in c.member.names() if decompositions(self.doc.entities[y])]
-            if any(self.must_give(pos, z) and not (c.state == SPLIT and c.owner == z) for z in owners):
+            if c.state == STUCK and not self.stuck_ok(pos):
+                return False
+            owners = {y for y, _ in candidates(self.doc, c.member)}
+            if any(self.must_give(z) and not (c.state == SPLIT and c.owner == z) for z in owners):
                 return False
             if c.state == SPLIT:
                 if not self.give_ok(pos, c.owner, c.dec):
@@ -543,68 +577,17 @@ class Semantics:
 
     # 정의 3. 병합체의 분해 -----------------------------------------------
 
-    def demands(self, y: str, sigma: dict) -> list:
-        """구성원 y 가 낼 수 있는 요구들. 요구는 분해들의 묶음이다.
+    def hidden(self, mu: Member) -> set:
+        return hidden(self.doc, mu)
 
-        참인 규칙이 없으면 자기 분해 가운데 하나를 고른다(요구가 분해마다 하나씩이다). 참인 규칙이 있으면
-        고를 것이 없다. 규칙이 참인 분해 전부가 요구 하나다.
-        """
-        fams = decompositions(self.doc.entities[y])
-        forced = [x for x in fams if x.rule is not None and value(x.rule, sigma, self.functions)]
-        return [forced] if forced else [[x] for x in fams]
+    def candidates(self, mu: Member) -> list:
+        return candidates(self.doc, mu)
 
-    def outcomes(self, owners: list, sigma: dict) -> tuple:
-        """(Dec, Amb). 구성원들이 낸 요구의 조합마다, 다른 모든 분해보다 우선순위가 앞선 분해가 있으면 그것이
-        그 병합체의 분해다. Dec 는 그렇게 정해질 수 있는 (구성원, 분해)들이고, Amb 는 그런 분해가 없는
-        조합이 하나라도 있는가이다."""
-        dec, ambiguous = [], False
-        for combo in product(*(self.demands(y, sigma) for y in owners)):
-            pool = [(y, x) for y, group in zip(owners, combo) for x in group]
-            first = [(y, x) for y, x in pool if all(above(x.priority, w.priority) for _, w in pool if w is not x)]
-            if not first:
-                ambiguous = True
-            elif first[0] not in dec:
-                dec.append(first[0])
-        order = {y: i for i, y in enumerate(owners)}
-        dec.sort(key=lambda yx: (order[yx[0]], decompositions(self.doc.entities[yx[0]]).index(yx[1])))
-        return dec, ambiguous
-
-    def admissible(self, owners: list, sigma: dict) -> list:
-        """Dec: 그 병합체의 분해가 될 수 있는 (구성원, 분해)들."""
-        return self.outcomes(owners, sigma)[0]
-
-    def outcomes_closed(self, owners: list, sigma: dict) -> tuple:
-        """(Dec, Amb) 를 정리 2의 닫힌 꼴로 구한다. 요구의 조합을 늘어놓지 않으므로 주인의 수에 다항 시간이다.
-
-        outcomes 와 같은 값을 낸다. outcomes 는 정의 3을 그대로 옮긴 것이고 이것은 계산에 쓰는 것이다.
-        """
-        fams = {y: decompositions(self.doc.entities[y]) for y in owners}
-        top: dict = {}                               # 참인 규칙이 있는 주인에서, 그 규칙들의 분해 가운데 밀리지 않은 것들로
-        for y in owners:
-            forced = [x for x in fams[y] if x.rule is not None and value(x.rule, sigma, self.functions)]
-            if forced:
-                top[y] = [x for x in forced if not any(above(w.priority, x.priority) for w in forced)]
-        allowed = {y: top.get(y, fams[y]) for y in owners}                               # A_y
-        alone = {y: (top[y] if len(top[y]) == 1 else []) if y in top else fams[y] for y in owners}   # R_y
-        dec = [(y, x) for y in owners for x in alone[y]
-               if all(any(above(x.priority, w.priority) for w in allowed[z]) for z in owners if z != y)]
-        ambiguous = False
-        for c in {x.priority for y in owners for x in allowed[y]}:                        # 자리마다 (정리 2의 (c))
-            if not all(any(not above(w.priority, c) for w in allowed[z]) for z in owners):
-                continue                             # 어떤 주인은 c 보다 앞선 분해를 낼 수밖에 없다
-            here = [y for y in owners if any(w.priority == c for w in allowed[y])]
-            if len(here) >= 2 or any(y in top and len(top[y]) >= 2 and top[y][0].priority == c for y in owners):
-                ambiguous = True
-                break
-        return dec, ambiguous
-
-    def ties(self, owners: list, sigma: dict) -> list:
-        """결과가 없는 요구의 조합 하나에서 맞서는 것들: (구성원, 분해)들. 그런 조합이 없으면 빈 목록."""
-        for combo in product(*(self.demands(y, sigma) for y in owners)):
-            pool = [(y, x) for y, group in zip(owners, combo) for x in group]
-            if not any(all(above(x.priority, w.priority) for _, w in pool if w is not x) for _, x in pool):
-                return [(y, x) for y, x in pool if not any(above(w.priority, x.priority) for _, w in pool)]
-        return []
+    def outcomes(self, mu: Member, sigma: dict) -> tuple:
+        """(Dec, Amb). Dec 는 후보 가운데 규칙이 없거나 규칙이 참인 것들이다. Amb 는 후보가 있는데 Dec 가 빈 것이다."""
+        cand = self.candidates(mu)
+        dec = [(y, x) for y, x in cand if x.rule is None or value(x.rule, sigma, self.functions)]
+        return dec, bool(cand) and not dec
 
     def counts(self, ma: m.MultiAspect, sigma: dict) -> list:
         card = ma.cardinality
@@ -627,13 +610,12 @@ class Semantics:
             if self.removed(mu):
                 out.append(Comp(mu, GONE))
                 continue
-            owners = self.owners(mu)
-            if not owners:
-                out.append(Comp(mu, ATOM))
+            if not self.candidates(mu):
+                out.append(Comp(mu, ATOM))                     # 분해를 가진 구성원이 없거나 모두 가려졌다
                 continue
-            dec, ambiguous = self.outcomes(owners, sigma)
+            dec, ambiguous = self.outcomes(mu, sigma)
             if ambiguous:
-                out.append(Comp(mu, STUCK))                    # 분해를 정할 수 없는 요구의 조합이 있다
+                out.append(Comp(mu, STUCK))                    # 후보는 있는데 규칙이 모두 거짓이다
             for y, x in dec:
                 if isinstance(x, m.Aspect):
                     names = [p.part_name for p in x.parts]
@@ -721,32 +703,35 @@ class Semantics:
     def nodes(self, sigma: dict, kappa: Comp) -> frozenset:
         """그 변이가 펼친 나무에서 고르는 노드들.
 
-        병합체의 구성원 가운데 분해를 가진 것은 저마다 하나를 고른다. 분해를 낸 구성원은 그 분해를,
-        빠진 구성요소의 구성원은 "빠짐"(-)을, 나머지는 "분해 없음"(~)을 고른다.
+        병합체의 구성원 가운데 분해를 가진 것은 저마다 하나를 고른다(theory.md 정의 11). 빠진 구성요소의 구성원은
+        "빠짐"(-)을, 분해를 낸 구성원은 그 분해를 고른다. 나머지 가운데 분해가 모두 가려진 구성원은 "가려짐"(^)을,
+        다른 구성원이 분해를 냈으면 "밀림"(~)을, 분해를 정하지 못했으면 "정하지 못함"(?)을 고른다.
         """
         out = set()
         for name, v in sigma.items():
             out |= {(self.root, "$" + name), (self.root, "$" + name, str(v))}
 
-        def member(mu: Member, at: tuple, c: Comp) -> None:
+        def member(mu: Member, at: tuple, c: Comp, cand: set) -> None:
             out.add(at)
             ent = self.doc.entities[mu.name]
             if decompositions(ent):
                 if c.state == GONE:
                     out.add(at + ("-",))
+                elif mu.name not in cand:
+                    out.add(at + ("^",))
                 elif c.state == SPLIT and c.owner == mu.name:
                     a = at + (c.dec if c.count is None else f"{c.dec}[{c.count}]",)
                     out.add(a)
                     for part, sub in c.parts:
                         comp(sub, a + (part,))
                 else:
-                    out.add(at + ("~",))
+                    out.add(at + ("~" if c.state == SPLIT else "?",))
             for s, sub in mu.picks:
                 out.add(at + (s,))
-                member(sub, at + (s, sub.name), c)
+                member(sub, at + (s, sub.name), c, cand)
 
         def comp(c: Comp, at: tuple) -> None:
-            member(c.member, at, c)
+            member(c.member, at, c, {y for y, _ in self.candidates(c.member)})
 
         comp(kappa, (self.root,))
         return frozenset(out)
@@ -906,7 +891,7 @@ class Evaluator:
     def ill(self, event: tuple) -> dict:
         return {frozenset([ILL]): (1, frozenset([event]) if self.live else None)}
 
-    # 병합체: (빠졌는가, 분해를 가진 구성원들)에서 값으로 --------------------------
+    # 병합체: (빠졌는가, 후보, 아래의 redefines)에서 값으로 --------------------------
 
     def cluster(self, d: str, pos: tuple, sigma: dict, memo: dict) -> dict:
         # 대안의 선택이 보게 하는 것과 금해지는 것은 그 자리를 가리키는 selected 나 결정이 있을 때만 자리에 달려 있다
@@ -917,8 +902,7 @@ class Evaluator:
 
     def _cluster(self, d: str, pos: tuple, sigma: dict, memo: dict) -> dict:
         ent = self.doc.entities[d]
-        sig = (ent.stereotype == m.Stereotype.VOID, frozenset([d]) if decompositions(ent) else frozenset())
-        acc = {sig: self.one}
+        acc = {(ent.stereotype == m.Stereotype.VOID, frozenset(), frozenset(), frozenset()): self.one}
         for sp in ent.specializations.values():
             options: dict = {}
             for alt in self.sem.alternatives(sp, sigma):
@@ -928,13 +912,22 @@ class Evaluator:
                     q = self.mark(p, pos, "spec", d, sp.name, alt)
                     options[s] = p_add(options[s], q) if s in options else q
             nxt: dict = {}
-            for (g1, o1), p1 in acc.items():
-                for (g2, o2), p2 in options.items():
-                    key = (g1 or g2, o1 | o2)
+            for (g1, o1, r1, h1), p1 in acc.items():
+                for (g2, o2, r2, h2), p2 in options.items():
+                    key = (g1 or g2, o1 | o2, r1 | r2, h1 | h2)
                     q = p_mul(p1, p2)
                     nxt[key] = p_add(nxt[key], q) if key in nxt else q
             acc = nxt
-        return acc
+        # d 자신의 분해 가운데 아래의 구성원이 가리지 않은 것이 후보에 든다. 위로는 d 의 redefines 를 더해 넘긴다.
+        # 분석할 때는(live) 분해가 모두 가려진 구성원도 적어 둔다. 늘 가려지는 분해를 죽은 선택지로 알리는 데 쓴다
+        mine, red = decompositions(ent), redefined(ent)
+        out: dict = {}
+        for (g, o, r, h), p in acc.items():
+            shown = {(d, x.name) for x in mine if not hides(r, x.name)}
+            hid = h | {d} if self.live and mine and not shown else h
+            key = (g, o | shown, r | red, hid)
+            out[key] = p_add(out[key], p) if key in out else p
+        return out
 
     # 구성요소 ----------------------------------------------------------------
 
@@ -945,25 +938,38 @@ class Evaluator:
             memo[key] = self._comp(d, pos, sigma, memo)
         return memo[key]
 
-    def decided(self, owners: frozenset, sigma: dict, memo: dict) -> tuple:
-        key = ("dec", owners)
+    def decided(self, cand: frozenset, sigma: dict, memo: dict) -> tuple:
+        """후보 (구성원, 분해의 이름)들에서 (Dec, Amb). 정의 3 그대로다."""
+        key = ("dec", cand)
         if key not in memo:
-            memo[key] = self.sem.outcomes_closed(sorted(owners), sigma)
+            ents = self.doc.entities
+            pairs = sorted(cand)
+            fams = [(y, next(x for x in decompositions(ents[y]) if x.name == n)) for y, n in pairs]
+            dec = [(y, x) for y, x in fams if x.rule is None or value(x.rule, sigma, self.sem.functions)]
+            memo[key] = dec, bool(fams) and not dec
         return memo[key]
 
     def _comp(self, d: str, pos: tuple, sigma: dict, memo: dict) -> dict:
         total: dict = {}
-        for (gone, owners), p in self.cluster(d, pos, sigma, memo).items():
+        merged: dict = {}                            # 아래의 redefines 는 구성요소에서는 쓰이지 않는다. 묶음을 합친다
+        for (gone, cand, _, hid), p in self.cluster(d, pos, sigma, memo).items():
+            key = (gone, frozenset() if gone else cand)
+            if hid and not gone:
+                p = p_seen(p, (), [("hidden", z) for z in hid])
+            merged[key] = p_add(merged[key], p) if key in merged else p
+        for (gone, cand), p in merged.items():
+            owners = sorted({y for y, _ in cand})    # 후보를 가진 구성원들
             if gone:
                 body = self.ill(ROOT_GONE) if len(pos) == 1 else self.one     # 뿌리가 빠지면 부적격이다
-            elif not owners:
-                body = self.one
+            elif not cand:
+                body = self.one                      # 분해를 가진 구성원이 없거나 모두 가려졌다
             else:
-                dec, ambiguous = self.decided(owners, sigma, memo)
+                dec, ambiguous = self.decided(cand, sigma, memo)
                 limit = self.rest
-                bound = [z for z in owners if limit.must_give(pos, z)] if limit else []   # 결정이 분해를 내라고 한 주인들
-                # 분해를 정할 수 없는 조합이 있다. 분해를 내야 하는 주인이 있으면 결정이 그것을 금한다
-                body = self.ill(("stuck", d, tuple(sorted(owners)))) if ambiguous and not bound else {}
+                bound = [z for z in owners if limit.must_give(z)] if limit else []   # 정의의 결정이 분해를 내라고 한 구성원들
+                # 분해를 정하지 못한다. 분해를 내야 하는 구성원이 있거나 자리의 결정이 금하면 무게 0 이다
+                stuck_ok = ambiguous and not bound and (limit is None or limit.stuck_ok(pos))
+                body = self.ill(("stuck", d, tuple(owners))) if stuck_ok else {}
                 for y, x in dec:
                     if limit and (any(z != y for z in bound) or not limit.give_ok(pos, y, x.name)):
                         continue                         # 결정이 금한 분해: 무게 0

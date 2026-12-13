@@ -632,8 +632,11 @@ def test_theorem22_classic_procedure_gives_the_same_models(seed):
     doc = load_ses_dict(rand_system_document(random.Random(seed)))
     algebraic, procedural, skipped = both_semantics(doc)
     assert algebraic == procedural
+    # 판 0.6: 이 표본에는 분해의 규칙이 없다. 그러면 후보가 모두 분해가 될 수 있어 정하지 못하는 자리가 없고
+    # 합칠 수 없는 변이도 없다(정리 2). 판 0.5에서는 우선순위 없이 다투는 분해가 그런 변이를 만들었다.
+    # 규칙이 있는 문서의 대조는 test_parity 의 test_classic_procedure_agrees_on_inherited_decompositions 가 맡는다
+    assert skipped == 0
     STATS["classic_models"] += len(procedural)
-    STATS["classic_skipped"] += skipped
 
 
 @pytest.mark.parametrize("name", ["processing_system.ses.yaml", "sensor_node.ses.yaml"])
@@ -652,7 +655,7 @@ def test_executor_samples_are_not_vacuous():
     assert STATS["events"] >= 3000 and STATS["delivered"] >= 500, STATS
     assert STATS["quirky_events"] >= 1000 and STATS["quirky_bags"] >= 500, STATS
     assert STATS["quirky_long_bags"] >= 100 and STATS["quirky_wide_bags"] >= 20, STATS
-    assert STATS["classic_models"] >= 2000 and STATS["classic_skipped"] >= 150, STATS
+    assert STATS["classic_models"] >= 2000, STATS
 
 
 def test_variable_values_are_not_members_of_the_root_component():

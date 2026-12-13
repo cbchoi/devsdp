@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 
 from docgen import rand_system_document  # noqa: E402
-from test_parity import decorated, prioritized  # noqa: E402
+from test_parity import decorated, redefined  # noqa: E402
 
 from ses_core import edit as E  # noqa: E402
 from ses_core import LoadError, load_ses, load_ses_dict, local  # noqa: E402
@@ -42,7 +42,7 @@ def test_local_check_finds_exactly_the_violations_of_enumeration(seed):
     if kind == 0:
         d, functions = rand_system_document(random.Random(seed)), None
     else:
-        d, _, functions = prioritized(seed) if kind == 1 else decorated(seed)
+        d, _, functions = redefined(seed) if kind == 1 else decorated(seed)
         d = {k: v for k, v in d.items() if k != "constraints"}
     found, possible = local.check(load_ses_dict(d), functions)
     assert not possible

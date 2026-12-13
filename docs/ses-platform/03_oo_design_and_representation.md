@@ -185,7 +185,7 @@ Deatcu et al. (2018, 2019)의 패턴을 플랫폼 표현으로 다시 쓰고 객
 | P2 | 필수 집합 | 같은 종류가 여러 개 | multi_aspect와 cardinality | 컬렉션 |
 | P3 | 대안 선택 | 여러 구현 중 하나 | specialization과 extends | 상속, Strategy |
 | P4 | 선택적 구성요소 | 있을 수도 없을 수도 | specialization에 Null 대안 자동 생성 | Null Object |
-| P5 | 대안 분해 | 분해 방식 자체가 여러 개 | 형제 aspect와 priority 또는 rule | Builder 교체 |
+| P5 | 대안 분해 | 분해 방식 자체가 여러 개 | 형제 aspect와 rule. 바탕의 분해를 덮으려면 redefines(판 0.6에서 priority를 뺐다) | Builder 교체 |
 | P6 | 변수 의존 선택 | 변수 값에 따라 구조 결정 | select의 when, rule | Specification |
 | P7 | 교차 제약 | 멀리 떨어진 선택 사이 의존 | constraints의 when, require, forbid | 불변식 |
 | P8 | 공유 하위 구조 | 같은 구조를 여러 곳에서 | 정의 테이블 참조 | Flyweight |
@@ -204,12 +204,12 @@ Deatcu et al. (2019) 원문의 패턴 14개와의 대응 (2026-11-04 원문 확�
 | 2 multi-aspect 노드 | P2, P9 | numRep은 cardinality, 결합 SESfcn은 coupling pattern 선언으로 대체 |
 | 3 specialization 형제 | P3 | 평가 순서를 결정 기록에 남겨 상속 속성 충돌을 보고 |
 | 4 specialization 노드 | P3 | 동일 |
-| 5, 6, 7 aspect, multi-aspect 형제 | P5 | aspectrule 대신 rule과 priority |
+| 5, 6, 7 aspect, multi-aspect 형제 | P5 | aspectrule 대신 rule. 남는 선택은 결정 집합이 받는다 |
 | 8 선택적 구성요소(NONE 리프) | P4 | NONE을 사용자가 만들지 않고 플랫폼이 Null 대안을 생성 |
 | 9 OR 구성요소 | P4와 P7의 조합 | 전부 NONE 금지를 constraint로 표현 |
 | 10 한 경로에 두 specialization | P3, P12 | extends 사슬로 상속을 명시 |
 | 11 specialization 뒤의 aspect | P3, P1 | 동일 |
-| 12 specialization과 aspect 형제 | P5 | priority |
+| 12 specialization과 aspect 형제 | P5 | redefines(판 0.5까지는 priority) |
 | 13 한 경로에 여러 multi-aspect | P2, P9 | 이름 변경은 naming 템플릿, 가변 결합은 pattern |
 | 14 선택 제약과 의미 조건 | P7 | require, forbid, 변수 domain |
 
@@ -372,7 +372,6 @@ class Aspect(Node):
     parts: list[EntityRef]
     couplings: "CouplingGraph"
     rule: "Expr | None" = None
-    priority: int | None = None
 
 
 @dataclass

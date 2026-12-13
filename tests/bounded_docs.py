@@ -91,6 +91,7 @@ class Builder:
         self.ents: dict = {}
         self.constraints: list = []
         self.root = root
+        self.marks: dict = {}         # 정의에서, 그 분해들에 붙은 표지(1, 2)들로. done 이 redefines 로 옮긴다
 
     def ent(self, name: str, **body) -> dict:
         self.ents.setdefault(name, {}).update(body)
@@ -115,7 +116,7 @@ class Builder:
             body["cardinality"] = CARD[kind]
             self.ent(owner).setdefault("multi_aspects", {})[name] = body
         if pri is not None:
-            body["priority"] = pri
+            self.marks.setdefault(owner, set()).add(pri)
         if rule is not None:
             body["rule"] = RULES[rule] if isinstance(rule, str) else rule
 
@@ -144,6 +145,23 @@ class Builder:
             raise ValueError(how)
 
     def done(self) -> dict:
+        # 판 0.5의 우선순위 자리를 판 0.6에서는 redefines 로 쓴다. 파생 정의의 분해에 표지 1 이 있으면
+        # redefines: '*', 2 만 있으면 사슬 위의 분해 이름들을 적는다(위에 분해가 없으면 적지 않는다).
+        # 바탕이 없는 정의의 표지는 버린다
+        for owner, marks in self.marks.items():
+            body = self.ents[owner]
+            if "extends" not in body:
+                continue
+            if 1 in marks:
+                body["redefines"] = "*"
+                continue
+            above, cur = [], body["extends"]
+            while cur is not None:
+                b = self.ents.get(cur, {})
+                above += list(b.get("aspects") or {}) + list(b.get("multi_aspects") or {})
+                cur = b.get("extends")
+            if above:
+                body["redefines"] = above
         self.ents[self.root]["root"] = True
         used: set = set()
         _vars_of(self.ents, used)
@@ -784,8 +802,39 @@ def f11():
         yield b.done()
 
 
+# ---------------------------------------------------------------------------
+# F12. 같은 이름의 분해를 덮는 것 (판 0.6의 redefines)
+# ---------------------------------------------------------------------------
+
+X5 = [(), (("a", None),), (("a", "v1"),), (("a", None), ("b", None)), (("a", "v1"), ("b", None))]
+DEC4 = [(), ("a",), ("b",), ("a", "b")]
+RED4 = [None, "*", ["a"], ["b"]]
+
+
+def f12():
+    for xs, (ad, ar), (cd, cr), void_d, how in product(X5, product(DEC4, RED4), product(DEC4, RED4),
+                                                       (False, True), ("root", "ma02")):
+        b = Builder()
+        b.ent("X")
+        for name, rule in xs:
+            b.dec("X", name, "asp1", None, rule)
+        b.spec("X", "s", ["A", "B"])
+        for name in ad:
+            b.dec("A", name, "asp1")
+        b.spec("A", "t", ["C", "D"])
+        for name in cd:
+            b.dec("C", name, "asp1")
+        for owner, red in (("A", ar), ("C", cr)):
+            if red is not None:
+                b.ent(owner)["redefines"] = red
+        if void_d:
+            b.void("D")
+        b.embed(how)
+        yield b.done()
+
+
 FAMILIES = {"F1": f1, "F2": f2, "F3": f3, "F4": f4, "F5": f5, "F6": f6, "F7": f7, "F8": f8, "F9": f9, "F10": f10,
-            "F11": f11}
+            "F11": f11, "F12": f12}
 
 
 def documents(families=None):

@@ -15,12 +15,12 @@
   미리 정해 주어야 한다. 다만 infer 를 켜면, 결정 집합이 족을 변이 하나로 줄일 때 규칙과 제약이 정한
   나머지를 정의 표 위의 분석으로 찾아 채운다(completed). 선택지 표가 "남은 변이 1개"라고 하는 결정
   집합이 만들어지지 않는 일이 없게 하기 위해서다.
-- 합칠 수 없는 구성요소(분해를 가진 정의가 둘 이상 합쳐졌는데 우선순위로 가를 수 없음)는 만들지
-  않고 Contradiction 으로 멈춘다. 족 전체를 펼친 길에서는 그런 변이가 있되 핵 부적격(K1)이다.
+- 분해를 정하지 못하는 구성요소(후보 분해의 규칙이 모두 거짓)는 만들지 않고 Contradiction 으로 멈춘다.
+  족 전체를 펼친 길에서는 그런 변이가 있되 핵 부적격(K1)이다.
 - 없음이 된 구성요소의 아래는 만들지 않는다. 거기에 대한 결정과 규칙은 평가하지 않는다.
 - 구성요소 경로나 노드로 가리킨 결정이 낡았는지는 판정하지 않는다. 쓰이지 않은 결정을 알려 줄 뿐이다.
 
-선택의 규칙(선택 규칙, 분해의 규칙, 우선순위)은 고전 절차(classic.py)의 함수를 함께 쓴다.
+선택 규칙과 개수는 고전 절차(classic.py)의 함수를 함께 쓴다.
 """
 
 from __future__ import annotations
@@ -30,12 +30,13 @@ from typing import Optional
 
 from . import model as m
 from .algebra import ASP, SPEC, AlgebraError, Tree, holds
-from .classic import _allowed, counts_of, decompositions
+from .classic import _allowed, _eval, counts_of
 from .decisions import Choice, DecisionSet, override_problems, owners, with_overrides
 from .extension import Layered
 from .loader import fits
 from .profile import Profile
-from .skeleton import GONE, NO_ASPECT, skeleton
+from .folded import NO_DECOMPOSITION
+from .skeleton import GONE, HIDDEN, PUSHED, skeleton
 from .unfold import Unfolding, _domain, extensions_of, layered, reachable
 
 
@@ -104,7 +105,7 @@ def _check(doc: m.SesDocument, ds: DecisionSet) -> None:
             have, want = (None if ma is None else _Counts(doc, ma)), set(c.count)
         else:
             have = set(e.aspects) | set(e.multi_aspects) or None
-            want = set(c.aspect) - {NO_ASPECT}
+            want = set(c.aspect) - {NO_DECOMPOSITION}
         if have is None:
             raise AlgebraError(f"{where}: 결정이 가리키는 선택 지점이 대상에 없다")
         missing = sorted(str(x) for x in want if x not in have)
@@ -435,23 +436,42 @@ def _build(doc: m.SesDocument, ds: Optional[DecisionSet], profile: Profile, func
         owners = [(e, y) for e, y in members if e.aspects or e.multi_aspects]
         if not owners:
             return
+
+        def hidden(e, y, name: str) -> bool:
+            """구성원 노드 y 의 분해 name 을, y 아래의 골라진 구성원이 redefines 로 가리는가."""
+            return any(len(yz) > len(y) and yz[:len(y)] == y and
+                       (z.redefines == "*" or (z.redefines is not None and name in z.redefines)) for z, yz in members)
+
+        fams = {e.name: list(e.aspects.values()) + list(e.multi_aspects.values()) for e, _ in owners}
+        cand = [(e, y, a) for e, y in owners for a in fams[e.name] if not hidden(e, y, a.name)]
+        live = {e.name for e, _, _ in cand}                      # 후보를 가진 구성원
+        for e, y in owners:                                      # 분해가 모두 가려진 구성원은 "가려짐"을 고른다
+            if e.name not in live:
+                u.kinds[y + (HIDDEN,)] = ASP
+        if not cand:
+            return
         node = {e.name: y for e, y in owners}
         wins, pushable = {}, {}
+        place = None                                             # 자리를 가리킨 분해의 결정이 남기는 이름들
         for e, y in owners:                                      # 분해에 대한 결정: 남길 분해와, 밀려나도 되는가
-            fams = set(e.aspects) | set(e.multi_aspects)
-            wins[e.name], pushable[e.name] = fams, True
+            names = {a.name for a in fams[e.name]}
+            wins[e.name], pushable[e.name] = names, True
             for c in decisions(e.name, y, cp, "aspect"):
                 want = set(c.aspect)
+                if c.path is not None:                           # 자리의 구성요소에 대한 말이다 (theory.md 정의 15)
+                    place = want if place is None else place & want
+                    continue
                 wins[e.name] = wins[e.name] & want
-                pushable[e.name] = pushable[e.name] and (NO_ASPECT in want or not (want & fams))
+                pushable[e.name] = pushable[e.name] and (NO_DECOMPOSITION in want or not (want & names))
         options = []
         clashes: list = []
-        candidates = decompositions([e for e, _ in owners], sigma, functions)
-        if not candidates:
-            raise Contradiction(f"{'/'.join(cp)}: 분해를 하나로 정할 수 없다. 분해를 가진 정의 "
-                                f"{[e.name for e, _ in owners]} 의 우선순위나 함께 참인 규칙을 가를 수 없다")
-        for e, a in candidates:
-            if a.name not in wins[e.name] or not all(pushable[z.name] for z, _ in owners if z is not e):
+        dec = [(e, a) for e, _, a in cand if a.rule is None or _eval(a.rule, sigma, functions)]
+        if not dec:
+            raise Contradiction(f"{'/'.join(cp)}: 분해를 정할 수 없다. 후보 분해 "
+                                f"{[f'{e.name}/{a.name}' for e, _, a in cand]} 의 규칙이 모두 거짓이다")
+        for e, a in dec:
+            if a.name not in wins[e.name] or (place is not None and a.name not in place) or \
+                    not all(pushable[z] for z in live if z != e.name):
                 continue
             if isinstance(a, m.Aspect):
                 options.append((e, a, None))
@@ -473,7 +493,7 @@ def _build(doc: m.SesDocument, ds: Optional[DecisionSet], profile: Profile, func
             options += [(e, a, n) for n in counts]
         if not options:
             raise Contradiction(f"{'/'.join(cp)}: 남는 분해가 없다. " + ("; ".join(clashes) if clashes else
-                                "결정이 분해의 규칙이나 우선순위와 어긋난다"))
+                                "결정이 분해의 규칙과 어긋난다"))
         if len(options) > 1:
             names = list(dict.fromkeys(a.name for _, a, _ in options))
             if len(names) > 1:
@@ -481,9 +501,9 @@ def _build(doc: m.SesDocument, ds: Optional[DecisionSet], profile: Profile, func
             raise Undecided(cp, "count", names[0], [n for _, _, n in options])
         e, a, n = options[0]
         y = node[e.name]
-        for z, yz in owners:                                     # 밀린 구성원은 "분해 없음"을 고른다
-            if z is not e:
-                u.kinds[yz + (NO_ASPECT,)] = ASP
+        for z, yz in owners:                                     # 밀린 구성원은 "밀림"을 고른다
+            if z is not e and z.name in live:
+                u.kinds[yz + (PUSHED,)] = ASP
         if isinstance(a, m.Aspect):
             a_path = u.aspect(e, a, y)
             for part in a.parts:

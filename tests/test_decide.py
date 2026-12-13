@@ -17,16 +17,18 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 
 import bounded_docs  # noqa: E402
+import bounded_check  # noqa: E402
 from test_decisions import rand_choice, selection_points  # noqa: E402
 from test_folded import pool, sample  # noqa: E402
 
-from ses_core import load_ses_dict  # noqa: E402
+from ses_core import LoadError, load_ses_dict  # noqa: E402
 from ses_core import folded as F  # noqa: E402
 from ses_core.algebra import AlgebraError, sem  # noqa: E402
 from ses_core.algebra import ENT  # noqa: E402
 from ses_core.decisions import (Choice, DecisionSet, apply, choice_table, choices_on_definitions,  # noqa: E402
                                 component_path, family, problems, witness)
-from ses_core.skeleton import NO_ASPECT, real_aspects  # noqa: E402
+from ses_core.folded import NO_DECOMPOSITION  # noqa: E402
+from ses_core.skeleton import PUSHED, UNDECIDED, real_aspects  # noqa: E402
 from ses_core.extension import Layered, violations  # noqa: E402
 from ses_core.unfold import unfold_annotated, variable_domains  # noqa: E402
 
@@ -40,11 +42,11 @@ def rand_decisions(rng, T, levels=("at", "at", "path")) -> DecisionSet:
         c = rand_choice(rng, T, rng.choice(levels))
         if c is not None:
             ds = ds.decide(c)
-    owners = [q for q in T.kinds if T.kind(q) == ENT and q + (NO_ASPECT,) in T.nodes]
+    owners = [q for q in T.kinds if T.kind(q) == ENT and (q + (PUSHED,) in T.nodes or q + (UNDECIDED,) in T.nodes)]
     if owners and rng.random() < 0.3:                        # "분해를 내지 않는다"를 남기는 결정
         y = rng.choice(owners)
         fams = list(dict.fromkeys(family(a[-1]) for a in real_aspects(T, y)))
-        keep = (NO_ASPECT,) if rng.random() < 0.5 else (rng.choice(fams), NO_ASPECT)
+        keep = (NO_DECOMPOSITION,) if rng.random() < 0.5 else (rng.choice(fams), NO_DECOMPOSITION)
         where = dict(at=T.label(y)) if rng.random() < 0.5 else dict(path=component_path(T, y))
         ds = ds.decide(Choice(**where, aspect=keep))
     for q in T.specs(T.root):
@@ -89,7 +91,7 @@ def test_decided_variants_are_the_variants_of_the_pruned_tree(seed):
     for c in ds.choose:
         STATS[c.key[0]] += 1
         STATS[c.kind] += 1
-        STATS["abstain"] += NO_ASPECT in c.aspect
+        STATS["abstain"] += NO_DECOMPOSITION in c.aspect
     STATS["variables"] += bool(ds.variables)
 
 
@@ -157,7 +159,7 @@ def single_decisions(T) -> list:
             continue
         first = family(real_aspects(T, y)[0][-1])
         for where in (dict(at=T.label(y)), dict(path=component_path(T, y))):
-            for keep in ((NO_ASPECT,), (first, NO_ASPECT)):
+            for keep in ((NO_DECOMPOSITION,), (first, NO_DECOMPOSITION)):
                 c = Choice(**where, aspect=keep)
                 if (c.key, keep) not in seen:
                     seen.add((c.key, keep))
@@ -182,7 +184,12 @@ def test_every_single_decision_of_small_documents(family):
     for i, d in enumerate(bounded_docs.FAMILIES[family]()):
         if i % 97:
             continue
-        doc = load_ses_dict(d)
+        try:
+            doc = load_ses_dict(d)
+        except LoadError as e:                               # 판 0.6의 상속 조건(W6', 5-R, W8, redefines)이 거부한 문서
+            assert any(f"({t})" in str(e) for t in bounded_check.REJECTIONS), e
+            STATS["small_rejected"] += 1
+            continue
         S, ann = unfold_annotated(doc)
         T = S.tree
         core = Layered(S, ann.void)
@@ -204,7 +211,7 @@ def test_every_single_decision_of_small_documents(family):
             STATS["small_decisions"] += 1
             STATS["small_emptied"] += bool(everything) and not theirs
             STATS["small_must_give"] += c.kind == "aspect" and 0 < len(theirs) < everything
-            STATS["small_abstain"] += NO_ASPECT in c.aspect and bool(theirs)
+            STATS["small_abstain"] += NO_DECOMPOSITION in c.aspect and bool(theirs)
 
 
 @pytest.mark.parametrize("seed", range(200))
@@ -225,7 +232,7 @@ def test_a_witness_is_obeyed_by_exactly_its_variant(seed):
             STATS["witness_with_node"] += 1
             continue
         assert F.count(doc, functions, ds) == (1, int(not violations(core, V)))
-        STATS["witness_abstain"] += any(NO_ASPECT in c.aspect for c in ds.choose)
+        STATS["witness_abstain"] += any(NO_DECOMPOSITION in c.aspect for c in ds.choose)
 
 
 def test_decisions_outside_the_names_of_the_document_are_refused_alike():
@@ -253,29 +260,37 @@ def merged(base: dict, alt: dict) -> dict:
 
 
 def test_a_decision_on_a_decomposition_requires_that_member_to_give_it():
-    """분해의 결정은 그 구성원이 그 분해를 내는 변이만 남긴다. 밀리거나 정할 수 없는 변이는 남지 않는다."""
-    doc = load_ses_dict(merged({"a": {"parts": ["P"], "priority": 5}},
-                               {"b": {"parts": ["Q"], "priority": 5}, "c": {"parts": ["Q"], "priority": 9}}))
-    assert F.count(doc) == (3, 2)                            # D: a.  E: a 가 c 를 누르거나, a 와 b 가 맞선다
+    """분해의 결정은 그 구성원이 그 분해를 내는 변이만 남긴다. 다른 구성원이 내거나 정할 수 없는 변이는 남지 않는다.
+
+    판 0.6의 뜻(CF)으로 기대값을 다시 세웠다. 판 0.5에서는 우선순위가 E 의 후보를 갈랐다.
+    """
+    doc = load_ses_dict(merged({"a": {"parts": ["P"]}}, {"b": {"parts": ["Q"]}, "c": {"parts": ["Q"]}}))
+    assert F.count(doc) == (4, 4)                            # D: a.  E: a, b, c 가 모두 후보다
     keep_a = DecisionSet().decide(Choice(at="R", aspect=("a",)))
-    assert F.count(doc, None, keep_a) == (2, 2)              # 맞서서 정할 수 없는 변이가 빠진다
+    assert F.count(doc, None, keep_a) == (2, 2)              # R 이 a 를 내야 한다. E 의 b, c 가 빠진다
     keep_b = DecisionSet().decide(Choice(at="E", aspect=("b",)))
-    assert F.count(doc, None, keep_b) == (1, 1)              # E 가 없는 변이(D)만 남는다. E 는 b 를 낼 수 없다
-    keep_c = DecisionSet().decide(Choice(at="E", aspect=("c",)))
-    assert F.count(doc, None, keep_c) == (1, 1)
-    here = DecisionSet().decide(Choice(path=("R",), aspect=("a",)))      # 그 자리의 구성원 전부를 가리킨다
-    assert F.count(doc, None, here) == (2, 2)                # R 은 a 를 내야 하고 E 는 분해를 내지 않아야 한다
-    none = DecisionSet().decide(Choice(at="E", aspect=("~",)))           # E 는 분해를 내지 않는다
-    assert F.count(doc, None, none) == (3, 2)                # E 가 낼 수 있는 분해가 본래 없었다. 그대로다
-    stuck = none.decide(Choice(at="R", aspect=("~",))).decide(Choice(at="R", specialization="s", alternative=("E",)))
-    assert F.count(doc, None, stuck) == (1, 0)               # 정할 수 없는 변이 하나만 가려낸다
-    either = DecisionSet().decide(Choice(at="R", aspect=("a", "~")))     # a 를 내거나 내지 않는다
-    assert F.count(doc, None, either) == (3, 2)
+    assert F.count(doc, None, keep_b) == (2, 2)              # D 에는 E 가 없다. E 를 고르면 E 가 b 를 내야 한다
+    here = DecisionSet().decide(Choice(path=("R",), aspect=("a",)))      # 그 자리의 구성요소에 대한 말이다
+    assert F.count(doc, None, here) == (2, 2)
+    none = DecisionSet().decide(Choice(at="E", aspect=(NO_DECOMPOSITION,)))   # E 는 분해를 내지 않는다
+    assert F.count(doc, None, none) == (2, 2)                # D 와, E 를 골라 R 이 a 를 내는 것
+    r_none = DecisionSet().decide(Choice(at="R", aspect=(NO_DECOMPOSITION,)))
+    assert F.count(doc, None, r_none) == (2, 2)              # D 에서 R 은 a 를 내야 하므로 D 가 빠진다
+    either = DecisionSet().decide(Choice(at="R", aspect=("a", NO_DECOMPOSITION)))     # a 를 내거나 내지 않는다
+    assert F.count(doc, None, either) == (4, 4)
     both = keep_a.decide(Choice(at="R", specialization="s", alternative=("E",)))
     fam = F.analyze(doc, None, both)
     assert (fam.variants, fam.wellformed) == (1, 1)
     assert ("spec", "R", "s", "E") in fam.live and ("spec", "R", "s", "D") not in fam.live
     assert ("pushed", "E") in fam.live
+    # 규칙이 모두 거짓이면 분해를 정할 수 없다. 그런 변이만 가려내는 결정
+    d = merged({"a": {"parts": ["P"], "rule": {"var": "v", "eq": 1}}}, {"b": {"parts": ["Q"], "rule": {"var": "v", "eq": 1}}})
+    d["variables"] = {"v": {"type": "int", "range": [1, 2]}}
+    ruled = load_ses_dict(d)
+    assert F.count(ruled) == (5, 3)                          # v=1: D 의 a, E 의 a 와 b.  v=2: D 와 E 가 정하지 못한다
+    stuck = DecisionSet().decide(Choice(at="R", aspect=(NO_DECOMPOSITION,))).decide(Choice(at="E", aspect=(NO_DECOMPOSITION,))) \
+        .decide(Choice(at="R", specialization="s", alternative=("E",)))
+    assert F.count(ruled, None, stuck) == (1, 0)
 
 
 def test_decisions_are_counted_without_enumeration():
@@ -351,12 +366,13 @@ def test_decision_samples_are_not_vacuous():
     if not STATS["docs"]:
         pytest.skip("앞의 시험과 함께 실행할 때만 센다")
     assert STATS["docs"] == 600 and STATS["partial"] >= 200 and STATS["emptied"] >= 80 and STATS["no_effect"] >= 50, STATS
-    assert STATS["variants"] >= 1000 and STATS["ill"] >= 50, STATS
+    # 판 0.6에서 부적격 변이는 후보의 규칙이 모두 거짓일 때만 생긴다. 판 0.5의 우선순위 다툼이 없어져 81개에서 13개로 줄었다
+    assert STATS["variants"] >= 1000 and STATS["ill"] >= 10, STATS
     assert STATS["at"] >= 400 and STATS["path"] >= 200, STATS
     assert STATS["specialization"] >= 200 and STATS["aspect"] >= 100 and STATS["multi_aspect"] >= 50, STATS
     assert STATS["variables"] >= 100 and STATS["refused"] >= 150, STATS
     assert STATS["abstain"] >= 30 and STATS["witnesses"] >= 500 and STATS["witness_abstain"] >= 50, STATS
     if STATS["small_docs"]:                                  # 작은 문서의 시험도 함께 돌았을 때
-        assert STATS["small_docs"] >= 700 and STATS["small_decisions"] >= 8000 and STATS["small_emptied"] >= 500, STATS
+        assert STATS["small_docs"] >= 650 and STATS["small_decisions"] >= 8000 and STATS["small_emptied"] >= 500, STATS
         assert STATS["small_must_give"] >= 300, STATS
         assert STATS["small_refused"] >= 300 and STATS["small_abstain"] >= 300, STATS

@@ -1,0 +1,14 @@
+# 실험 E4: processing_oo.ses.yaml 을 pyevsim 모델베이스(examples/processing_pyevsim.py)에 잇는다.
+# Aggregated 는 풀 전체를 모델 하나(Pool)로 둔다. 분해가 가려져 잎이 되므로 묶을 수 있다.
+binding: "1.0"
+executor: pyevsim
+target: ProcessingOO
+time_unit: 1.0
+
+map:
+  Generator: {module: Generator}
+  FifoBuffer: {module: FifoBuffer}
+  PriorityBuffer: {module: PriorityBuffer}
+  Server: {module: Server}
+  Aggregated: {module: Pool}
+  Collector: {module: Collector}

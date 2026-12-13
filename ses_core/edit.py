@@ -804,7 +804,7 @@ class History:
 _DOC_HEAD = ("ses", "name", "version", "description", "profile")
 _DOC_TAIL = ("constraints", "experimental_frames", "metadata")
 _DOC_KEYS = _DOC_HEAD + ("port_types",) + _DOC_TAIL
-_ENTITY_PLAIN = ("root", "kind", "fields", "ports", "attributes", "stereotype", "doc", "metadata")
+_ENTITY_PLAIN = ("root", "kind", "fields", "ports", "attributes", "stereotype", "doc", "metadata", "redefines")
 _ENTITY_KEYS = _ENTITY_PLAIN + ("extends", "links", "aspects", "multi_aspects", "specializations")
 _ASPECT_PLAIN = ("couplings", "rule", "priority", "doc")
 _MULTI_PLAIN = ("cardinality", "naming", "couplings", "rule", "priority", "doc")
@@ -972,7 +972,7 @@ def to_dict(m: Model) -> dict:
         put(body, el.props, ("root", "kind"))
         if "extends" in el.props:
             body["extends"] = m.ref_name(el.props["extends"])
-        put(body, el.props, ("fields",))
+        put(body, el.props, ("redefines", "fields"))
         links: dict = {}
         for l in m.kids(el.id, "links"):
             try:

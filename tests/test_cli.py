@@ -98,14 +98,14 @@ def test_choices_reads_back_what_variants_prints(tmp_path):
     찾았을 때 정의 표 위의 계산은 그것을 거부했고, 도구가 자기가 낸 것을 읽지 못했다.
     """
     tie = written(tmp_path, "tie.ses.yaml", {"ses": "1.0", "name": "R", "entities": {
-        "R": {"root": True, "aspects": {"a": {"parts": ["P"], "priority": 5}},
+        "R": {"root": True, "aspects": {"a": {"parts": ["P"]}},
               "specializations": {"s": {"alternatives": ["D", "E"]}}},
         "D": {"extends": "R"},
-        "E": {"extends": "R", "aspects": {"b": {"parts": ["Q"], "priority": 5}, "c": {"parts": ["Q"], "priority": 9}}},
+        "E": {"extends": "R", "aspects": {"b": {"parts": ["Q"]}, "c": {"parts": ["Q"]}}},
         "P": {}, "Q": {}}})
     code, out = ses("variants", tie)
     lines = out.splitlines()
-    assert code == 0 and lines[0] == "변이 3개" and sum("~" in line for line in lines[1:]) == 2
+    assert code == 0 and lines[0] == "변이 4개" and sum("~" in line for line in lines[1:]) == 3     # 판 0.6: E 의 b, c 와 R 의 a 가 모두 후보다
     for i, line in enumerate(lines[1:]):
         f = written(tmp_path, f"w{i}.yaml", dict(json.loads(line), decisions="1.0"))
         assert ses("choices", tie, "--decisions", f)[1].startswith("남은 변이 1개\n")

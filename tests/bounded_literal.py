@@ -3,8 +3,8 @@
 literal_tree(doc)            T(D) 의 노드의 종류와 표지            (정의 9)
 literal_variants(doc)        (T(D), Psi(D)) 의 변이                (5.1절과 정의 10)
 
-ses_core.unfold 와 ses_core.skeleton 을 부르지 않는다. 적재한 문서(model), 우선순위의 순서 above 와 변수에 대한
-조건의 평가(folded.py), 그리고 (V1)에서 (V4)를 위한 algebra.variants 만 쓴다. Psi(D) 는 식으로 만들지 않고
+ses_core.unfold 와 ses_core.skeleton 을 부르지 않는다. 적재한 문서(model), 변수에 대한 조건의 평가(folded.value),
+그리고 (V1)에서 (V4)를 위한 algebra.variants 만 쓴다. 판 0.6의 정의(redefines, 표시 넷)를 따른다. Psi(D) 는 식으로 만들지 않고
 노드 집합 위에서 항목마다 평가한다. 구현이 (Phi)에 더 붙이는 "살아 있다"는 조건은 여기에 넣지 않는다
 (글은 그 조건이 늘 참이라고 한다). 독립된 검토에서 만든 것을 저장소로 옮겼다. 펼침의 구현과 견주는 데 쓴다.
 """
@@ -16,13 +16,6 @@ from itertools import product
 from ses_core import folded as F
 from ses_core import model as m
 from ses_core.algebra import ASP, ENT, SPEC, Tree, variants
-
-above = F.above
-
-
-def same_place(p, q) -> bool:
-    return not above(p, q) and not above(q, p)
-
 
 def counts_any_sigma(doc, x) -> list:
     """어떤 sigma 에서 Cnt(x, sigma) 에 드는 n 들."""
@@ -86,6 +79,14 @@ class Literal:
                 out += self.member_nodes(e + (s.name, a))
         return out
 
+    def below(self, z: tuple, y: tuple) -> bool:
+        """구성원 노드 z 가 구성원 노드 y 의 아래(y/s/a/... 꼴)에 있다."""
+        return len(z) > len(y) and z[:len(y)] == y
+
+    def covers(self, z: tuple, name: str) -> bool:
+        red = self.ents[self.labels[z]].redefines
+        return red == "*" or (red is not None and name in red)
+
     def together(self, y: tuple, z: tuple) -> bool:
         """한 specialization 노드의 서로 다른 자식 아래에 있지 않다."""
         for i in range(1, min(len(y), len(z))):
@@ -103,12 +104,15 @@ class Literal:
             for y in mem:
                 if not self.has_dec(y):
                     continue
+                xs = self.decs(self.labels[y])
                 if any(self.is_void(z) and self.together(y, z) for z in mem):
                     self.kinds[y + ("-",)] = ASP
-                ruled = [x for x in self.decs(self.labels[y]) if x.rule is not None]
-                if any(z != y and self.has_dec(z) and self.together(y, z) for z in mem) or \
-                        any(same_place(a.priority, b.priority) for i, a in enumerate(ruled) for b in ruled[i + 1:]):
+                if any(self.below(z, y) and self.covers(z, x.name) for z in mem for x in xs):
+                    self.kinds[y + ("^",)] = ASP
+                if any(z != y and self.has_dec(z) and self.together(y, z) for z in mem):
                     self.kinds[y + ("~",)] = ASP
+                if any(x.rule is not None for x in xs):
+                    self.kinds[y + ("?",)] = ASP
         for x in self.doc.variables:
             self.kinds[(self.r, "$" + x)] = SPEC
             for c in F.domain(self.doc, x):
@@ -134,28 +138,6 @@ class Literal:
             else:
                 return rule.otherwise
         return None
-
-    def demand_sets(self, d: str, tau: dict) -> tuple:
-        """정리 2 와 정의 3 의 (A_y, R_y, y 가 낼 수 있는 요구들)."""
-        fams = self.decs(d)
-        forced = [x for x in fams if x.rule is not None and F.value(x.rule, tau, self.functions)]
-        if not forced:
-            return fams, fams, [[x] for x in fams]
-        top = [x for x in forced if not any(above(w.priority, x.priority) for w in forced if w is not x)]
-        return top, (top if len(top) == 1 else []), [top]
-
-    def amb(self, owners: list, tau: dict) -> bool:
-        """owners 의 정의들에 대한 정리 2 의 (c)."""
-        demands = {d: self.demand_sets(d, tau)[2] for d in owners}
-        for c in {x.priority for d in owners for x in self.decs(d)}:
-            fine = {d: [g for g in demands[d] if not any(above(x.priority, c) for x in g)] for d in owners}
-            if not all(fine.values()):
-                continue
-            if any(sum(same_place(x.priority, c) for x in g) >= 2 for d in owners for g in fine[d]):
-                return True
-            if sum(any(same_place(x.priority, c) for g in fine[d] for x in g) for d in owners) >= 2:
-                return True
-        return False
 
     def component_path(self, e: tuple) -> tuple:
         """노드의 경로에서 aspect, specialization, 대안의 이름을 뺀 것."""
@@ -231,30 +213,41 @@ class Literal:
             mem = self.members[e]
             removed = any(z in V and self.is_void(z) for z in mem)
             owners = [y for y in mem if self.has_dec(y)]
+
+            def hidden(y, x) -> bool:
+                return any(z in V and self.below(z, y) and self.covers(z, x.name) for z in mem)
+
+            def rule_true(x) -> bool:
+                return x.rule is None or cond(lambda tau: F.value(x.rule, tau, self.functions))
+
+            chose = {y: any(n in V for x in self.decs(self.labels[y]) for n in self.dec_nodes(y, x)) for y in owners}
             for y in owners:
+                xs = self.decs(self.labels[y])
+                every = all(hidden(y, x) for x in xs)
                 gone = y + ("-",)
                 if gone in self.kinds:
                     if y in V and removed and gone not in V:                      # (G1)
                         return False
                     if gone in V and not removed:                                 # (G2)
                         return False
-                for x in self.decs(self.labels[y]):                               # (C1)
-                    if not any(n in V for n in self.dec_nodes(y, x)):
-                        continue
-                    wins = y in V and cond(lambda tau: any(x is w for w in self.demand_sets(self.labels[y], tau)[1]))
-                    for z in owners:
-                        if z != y and self.together(y, z) and z in V:
-                            wins = wins and cond(lambda tau: any(above(x.priority, w.priority)
-                                                                 for w in self.demand_sets(self.labels[z], tau)[0]))
-                    if not wins:
+                if y + ("^",) in V and (removed or not every):                    # (H1)
+                    return False
+                if y in V and not removed and every and y + ("^",) not in V:      # (H2)
+                    return False
+                for x in xs:                                                      # (C1)
+                    if any(n in V for n in self.dec_nodes(y, x)) and (hidden(y, x) or not rule_true(x)):
                         return False
-            chose = {y: any(n in V for x in self.decs(self.labels[y]) for n in self.dec_nodes(y, x)) for y in owners}
+                others = [z for z in owners if z != y and self.together(y, z)]
+                if y + ("~",) in V and not any(chose[z] for z in others):         # (P)
+                    return False
+                if y + ("?",) in V and any(chose[z] for z in [y] + others):       # (Q)
+                    return False
             for i, y in enumerate(owners):                                        # (C3)
                 for z in owners[i + 1:]:
                     if self.together(y, z) and chose[y] and chose[z]:
                         return False
             if not removed and any(y in V for y in owners) and not any(chose.values()):   # (C2)
-                if not cond(lambda tau: self.amb([self.labels[y] for y in owners if y in V], tau)):
+                if not all(hidden(y, x) or not rule_true(x) for y in owners if y in V for x in self.decs(self.labels[y])):
                     return False
         for c in doc.constraints:                                                 # (Phi)
             if not self.expr(c.when, taus, V):

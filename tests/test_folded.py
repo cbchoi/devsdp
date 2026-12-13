@@ -17,7 +17,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 
-from test_parity import decorated, prioritized, with_paths  # noqa: E402
+from test_parity import decorated, redefined, with_paths  # noqa: E402
 
 from ses_core import classic, load_ses_dict  # noqa: E402
 from ses_core import folded as F  # noqa: E402
@@ -34,7 +34,7 @@ def sample(seed: int) -> tuple:
     """(문서, 적재한 문서, 함수들). 우선순위와 규칙, 선택 제약, 경로로 가리킨 제약이 섞인다."""
     kind = seed % 3
     if kind == 0:
-        d, doc, functions = prioritized(seed)
+        d, doc, functions = redefined(seed)
     else:
         d, doc, functions = decorated(seed)
         if kind == 2:
@@ -60,6 +60,14 @@ def skeleton_shape(T, c):
         tuple((name, skeleton_shape(T, c.parts[name]) if name in c.parts else None) for name in names)
 
 
+def below(mu, z: str, y: str) -> bool:
+    """구성원 나무 mu 에서 z 가 y 의 아래(자신은 빼고)에 있는가. 정의 이름의 경로로 따로 계산한다."""
+    def paths(nu, up):
+        yield nu.name, up
+        for _, sub in nu.picks:
+            yield from paths(sub, up + (nu.name,))
+    return any(name == z and y in up for name, up in paths(mu, ()))
+
 @pytest.mark.parametrize("seed", range(600))
 def test_variants_are_the_variants_of_the_unfolded_tree(seed):
     """정리 5. 접힌 형태의 변이와 펼친 나무의 변이가 하나씩 대응하고, 핵 적격인 것끼리 대응한다."""
@@ -83,15 +91,26 @@ def test_variants_are_the_variants_of_the_unfolded_tree(seed):
     STATS["docs_with_ill"] += any(not ok for _, ok in mine)
     STATS["docs_empty"] += not mine
     hidden = False
-    for sigma in s.assignments():                            # 정리 2: 닫힌 꼴이 정의 3을 그대로 계산한 것과 같다
+    for sigma in s.assignments():                            # 정의 2와 3: 후보는 가려지지 않은 쌍, Dec 는 규칙이 참인 후보다
         for name in doc.entities:
             for mu in s.members(name, sigma):
-                if not s.removed(mu) and s.owners(mu):
-                    dec, amb = s.outcomes(s.owners(mu), sigma)
-                    assert s.outcomes_closed(s.owners(mu), sigma) == (dec, amb)
-                    hidden = hidden or (amb and bool(dec))
-                    STATS["clusters"] += 1
-    STATS["docs_with_hidden_ties"] += hidden
+                if s.removed(mu) or not s.owners(mu):
+                    continue
+                names = mu.names()
+                pairs = [(y, x) for y in names for x in F.decompositions(doc.entities[y])]
+                # (y, x)는 y 아래의 구성원 z 가 x 의 이름을 가리면 가려진다. 구성원 나무에서 y 아래는 이름 목록의 뒤다
+                hid = {(y, x.name) for i, y in enumerate(names) for x in F.decompositions(doc.entities[y])
+                       for z in names[i + 1:] if below(mu, z, y) and F.hides(F.redefined(doc.entities[z]), x.name)}
+                cand = [(y, x) for y, x in pairs if (y, x.name) not in hid]
+                assert [(y, x.name) for y, x in s.candidates(mu)] == [(y, x.name) for y, x in cand]
+                dec, amb = s.outcomes(mu, sigma)
+                assert [(y, x.name) for y, x in dec] == [(y, x.name) for y, x in cand
+                                                         if x.rule is None or F.value(x.rule, sigma, functions)]
+                assert amb == (bool(cand) and not dec)
+                hidden = hidden or bool(hid)
+                STATS["clusters"] += 1
+                STATS["clusters_amb"] += amb
+    STATS["docs_with_hidden"] += hidden
 
 
 @pytest.mark.parametrize("seed", range(600))
@@ -125,10 +144,13 @@ def test_family_analysis_sees_what_enumeration_sees(seed):
     n = wf = 0
     for sigma, kappa in s.variants():
         events = {(k, y, g, c) for _, k, y, g, c in s.choices(kappa)}
-        events |= {("stuck", c.member.name, tuple(sorted(s.owners(c.member))))
+        events |= {("stuck", c.member.name, tuple(sorted({y for y, _ in s.candidates(c.member)})))
                    for _, c in kappa.walk((s.root,)) if c.state == F.STUCK}
         events |= {("pushed", z) for _, c in kappa.walk((s.root,)) if c.state == F.SPLIT
-                   for z in s.owners(c.member) if z != c.owner}
+                   for z in {y for y, _ in s.candidates(c.member)} if z != c.owner}
+        events |= {("hidden", y) for _, c in kappa.walk((s.root,)) if c.state != F.GONE
+                   for y in c.member.names() if F.decompositions(doc.entities[y])
+                   and y not in {z for z, _ in s.candidates(c.member)}}
         if kappa.state == F.GONE:
             events.add(F.ROOT_GONE)
         ok = s.well_formed(kappa)
@@ -217,7 +239,7 @@ def classic_shape(n: dict):
 @pytest.mark.parametrize("seed", range(300))
 def test_well_formed_variants_are_the_models_of_the_classic_procedure(seed):
     """적격 변이의 (변수 값, 구조)가 고전 절차가 내는 것과 같다. 여러 변이가 같은 구조를 낼 수 있다."""
-    d, _, functions = prioritized(seed) if seed % 2 == 0 else decorated(seed)    # 고전 절차는 경로로 가리킨 제약을 읽지 않는다
+    d, _, functions = redefined(seed) if seed % 2 == 0 else decorated(seed)    # 고전 절차는 경로로 가리킨 제약을 읽지 않는다
     doc = load_ses_dict(stripped(d))
     s = F.Semantics(doc, functions)
     mine = collections.Counter((tuple(sorted(sigma.items())), F.live_shape(s.shape(kappa)))
@@ -253,51 +275,49 @@ def states(d: dict) -> list:
                   for _, k in s.variants() if "E" in k.member.names())
 
 
-def test_the_decomposition_of_a_cluster_is_the_strict_first_of_what_its_members_demand():
-    """정의 3. 구성원마다 분해 하나를 내고, 우선순위가 홀로 가장 앞선 것이 그 병합체의 분해다."""
-    assert states(merged({"a": {"priority": 1}}, {"b": {"priority": 2}})) == ["a"]
-    assert states(merged({"a": {"priority": 2}}, {"b": {"priority": 1}})) == ["b"]
-    assert states(merged({"a": {}}, {"b": {"priority": 7}})) == ["b"]                    # 없는 것은 가장 뒤다
-    assert states(merged({"a": {}}, {"b": {}})) == ["stuck"]                             # 가를 수 없다
-    assert states(merged({"a": {"priority": 3}}, {"b": {"priority": 3}})) == ["stuck"]
-    # 바탕이 a 와 c 가운데 하나를 고른다. a 를 내면 a 가, c 를 내면 b 가 그 병합체의 분해다
-    assert states(merged({"a": {"priority": 1}, "c": {"priority": 5}}, {"b": {"priority": 3}})) == ["a", "b"]
+def with_redefines(d: dict, red) -> dict:
+    d["entities"]["E"]["redefines"] = red
+    return d
 
 
-def test_a_tie_is_not_hidden_by_another_choice():
-    """a 와 b 의 우선순위가 같으면 그 둘을 낸 조합은 정할 수 없다. 대안이 b 대신 낼 수 있는 c 가 있어도 그렇다.
+def test_the_decomposition_of_a_cluster_is_any_candidate_whose_rule_holds():
+    """정의 2와 3 (판 0.6). 가려지지 않은 분해가 모두 후보이고, 규칙이 없거나 참인 후보가 그 병합체의 분해가 될 수 있다.
+    판 0.5에서는 우선순위가 홀로 가장 앞선 것 하나였고 가를 수 없으면 stuck 이었다."""
+    assert states(merged({"a": {}}, {"b": {}})) == ["a", "b"]
+    assert states(with_redefines(merged({"a": {}}, {"b": {}}), "*")) == ["b"]           # 읽기 A
+    assert states(merged({"a": {}, "c": {}}, {"b": {}})) == ["a", "b", "c"]
+    assert states(with_redefines(merged({"a": {}, "c": {}}, {"b": {}}), ["a"])) == ["b", "c"]
+    never = {"rule": {"not": {"all": []}}}
+    assert states(merged({"a": never}, {"b": {}})) == ["b"]                              # 규칙은 거른다
+    assert states(merged({"a": never}, {"b": never})) == ["stuck"]                       # 후보가 모두 걸러졌다
 
-    c 를 내면 a 가 이기므로 a 는 그 병합체의 분해가 될 수 있다. 그러나 b 를 낸 조합이 남아 있으므로 족은 적격이 아니다.
-    """
-    d = merged({"a": {"priority": 5}}, {"b": {"priority": 5}, "c": {"priority": 9}})
-    assert states(d) == ["a", "stuck"]
+
+def test_hidden_decompositions_are_not_candidates_even_if_their_rule_holds():
+    """redefines 는 규칙보다 먼저다. 가려진 분해는 규칙이 참이어도 후보가 아니고, 후보가 남지 않으면 원자다."""
+    always = {"rule": {"all": []}}
+    d = with_redefines(merged({"a": always, "c": always}, {}), "*")
+    assert states(d) == ["atom"]
     s = F.Semantics(load_ses_dict(d))
-    assert s.outcomes(["R", "E"], {}) == ([("R", load_ses_dict(d).entities["R"].aspects["a"])], True)
-    assert F.count(load_ses_dict(d)) == (3, 2)                                           # D 하나, E 에서 a 와 stuck
+    mu = next(mu for mu in s.members("R", {}) if "E" in mu.names())
+    assert s.candidates(mu) == [] and s.outcomes(mu, {}) == ([], False)
+    assert {name for _, name in s.hidden(mu)} == {"a", "c"}
+    assert F.count(load_ses_dict(d)) == (3, 3)                                           # D 에서 a 와 c 둘. E 는 원자
     theirs, theirs_wf, n = unfolded(load_ses_dict(d), None)
-    assert (n, len(theirs_wf)) == (3, 2)
+    assert (n, len(theirs_wf)) == (3, 3)
 
 
-def test_rules_that_demand_two_decompositions_leave_an_ill_formed_variant():
-    """두 규칙이 함께 참이고 우선순위로 가를 수 없으면 그 변수 값은 사라지지 않고 부적격 변이로 남는다."""
-    v = {"v": {"type": "int", "range": [1, 3]}}
-    d = merged({"a": {"rule": {"var": "v", "le": 2}}, "c": {"rule": {"var": "v", "ge": 2}}}, {}, v)
+def test_rules_that_hold_together_leave_two_variants():
+    """두 규칙이 함께 참이면 둘 다 고를 수 있다. 모두 거짓이면 그 변수 값은 사라지지 않고 부적격 변이로 남는다."""
+    v = {"v": {"type": "int", "range": [1, 4]}}
+    d = merged({"a": {"rule": {"var": "v", "le": 2}}, "c": {"rule": {"var": "v", "in": [2, 3]}}}, {}, v)
     d["entities"]["R"].pop("specializations")
     for name in ("D", "E"):
         d["entities"].pop(name)
     s = F.Semantics(load_ses_dict(d))
-    got = {sigma["v"]: (k.dec if k.state == F.SPLIT else k.state) for sigma, k in s.variants()}
-    assert got == {1: "a", 2: "stuck", 3: "c"}
-    d["entities"]["R"]["aspects"]["c"]["priority"] = 1                                   # 우선순위가 가르면 정해진다
-    s = F.Semantics(load_ses_dict(d))
-    assert {sigma["v"]: k.dec for sigma, k in s.variants()} == {1: "a", 2: "c", 3: "c"}
-
-
-def test_a_member_whose_rules_tie_can_still_lose_to_another_member():
-    """바탕의 두 규칙이 다투어도, 대안의 분해가 그 둘보다 앞서면 대안의 분해로 정해진다."""
-    base = {"a": {"rule": {"all": []}, "priority": 5}, "c": {"rule": {"all": []}, "priority": 5}}
-    assert states(merged(base, {"b": {"priority": 1}})) == ["b"]
-    assert states(merged(base, {"b": {"priority": 9}})) == ["stuck"]
+    got: dict = {}
+    for sigma, k in s.variants():
+        got.setdefault(sigma["v"], set()).add(k.dec if k.state == F.SPLIT else k.state)
+    assert got == {1: {"a"}, 2: {"a", "c"}, 3: {"c"}, 4: {"stuck"}}
 
 
 def test_a_removed_root_is_an_ill_formed_variant():
@@ -446,31 +466,39 @@ def test_the_calculation_does_not_enumerate_clusters_demands_paths_or_replicas()
         assert time.time() - started < limit
         return out
 
-    # 1. 대안이 마름모로 겹치는 병합체. 병합체 선택이 2의 k 제곱 개다
+    # 1. specialization 이 k 개인 병합체. 병합체 선택이 2의 k 제곱 개다. 판 0.5의 시험은 대안이 마름모로 겹치는
+    # 모양이었는데, 판 0.6의 W6'(대안은 한 specialization 에만 적고 그 바탕을 extends 한다)이 그런 문서를 거부한다
     k = 40
-    ents = {"R": {"root": True, "specializations": {"s": {"alternatives": ["A1", "B1"]}}}}
-    below = "R"
-    for i in range(1, k + 1):
-        ents[f"A{i}"], ents[f"B{i}"] = {"extends": below}, {"extends": f"A{i}"}
-        if i < k:
-            for name in (f"A{i}", f"B{i}"):
-                ents[name]["specializations"] = {"t": {"alternatives": [f"A{i + 1}", f"B{i + 1}"]}}
-        below = f"B{i}"
+    ents = {"R": {"root": True, "specializations": {f"s{i}": {"alternatives": [f"A{i}", f"B{i}"]} for i in range(k)}}}
+    for i in range(k):
+        ents[f"A{i}"], ents[f"B{i}"] = {"extends": "R"}, {"extends": "R"}
     assert timed({"ses": "1.0", "name": "R", "entities": ents}) == (2 ** k, 2 ** k)
+    # 대안마다 분해가 있으면 후보의 집합이 2의 k 제곱 가지라 열쇠의 수 g 가 지수적이다(정리 4의 (a)). 작은 k 에서 수만 본다
+    k = 10
+    for i in range(k):
+        ents[f"B{i}"]["aspects"] = {f"b{i}": {"parts": ["L"]}}
+    ents["L"] = {}
+    ents["R"]["specializations"] = {f"s{i}": {"alternatives": [f"A{i}", f"B{i}"]} for i in range(k)}
+    small = {n: e for n, e in ents.items() if n in ("R", "L") or int(n[1:]) < k}
+    # 고른 B 가 m 개인 병합체가 C(k, m) 가지이고 저마다 상태가 m 개다(m = 0 이면 원자 하나)
+    assert timed({"ses": "1.0", "name": "R", "entities": small}) == (1 + k * 2 ** (k - 1),) * 2
 
-    # 2. 주인이 k 명이고 저마다 분해가 둘인 병합체. 요구의 조합이 2의 k 제곱 가지다
+    # 2. 주인이 k 명이고 저마다 분해가 둘인 병합체. 판 0.5에서는 요구의 조합이 2의 k 제곱 가지였다.
+    # 판 0.6에서는 후보가 2k 개이고, 모두 바로 위를 가리면(redefines '*') 맨 아래의 둘만 남는다
     k = 30
     ents = {"L": {}}
     for i in range(k):
         name = "R" if i == 0 else f"A{i}"
-        ents[name] = {"aspects": {f"hi{i}": {"parts": ["L"], "priority": 2 * i}, f"lo{i}": {"parts": ["L"], "priority": 2 * i + 1}}}
+        ents[name] = {"aspects": {f"hi{i}": {"parts": ["L"]}, f"lo{i}": {"parts": ["L"]}}}
         if i == 0:
             ents[name]["root"] = True
         else:
             ents[name]["extends"] = "R" if i == 1 else f"A{i - 1}"
         if i < k - 1:
-            ents[name]["specializations"] = {"s": {"alternatives": [f"A{i + 1}"]}}
-    # 뿌리가 hi0 을 내면 hi0 이, lo0 을 내면 lo0 이 가장 앞선다. 다른 주인의 분해는 모두 그 뒤다
+            ents[name]["specializations"] = {f"s{i}": {"alternatives": [f"A{i + 1}"]}}      # W8: 층마다 이름이 다르다
+    assert timed({"ses": "1.0", "name": "R", "entities": ents}) == (2 * k, 2 * k)
+    for i in range(1, k):
+        ents[f"A{i}"]["redefines"] = "*"
     assert timed({"ses": "1.0", "name": "R", "entities": ents}) == (2, 2)
 
     # 3. 깊이 D 의 사슬. 층마다 분해가 둘이고 맨 아래를 경로로 가리키는 제약이 하나 있다
@@ -505,7 +533,9 @@ def test_a_constraint_on_one_replica_is_counted_at_that_replica_only():
 def test_folded_samples_are_not_vacuous():
     if not STATS:
         pytest.skip("앞의 시험과 함께 실행할 때만 센다")
-    assert STATS["variants"] >= 3000 and STATS["ill"] >= 150 and STATS["docs_with_ill"] >= 60, STATS
+    # 판 0.6: 물려받은 분해가 모두 후보라서 정하지 못하는 자리는 규칙이 모두 거짓일 때만 생긴다. 판 0.5의 표본은
+    # 우선순위 없이 다투는 분해로 그 자리를 많이 만들었다(ill 150 이상, 지금 87). 하한을 관측값 아래로 낮춘다
+    assert STATS["variants"] >= 3000 and STATS["ill"] >= 60 and STATS["docs_with_ill"] >= 18, STATS
     assert STATS["counted"] >= 3000 and STATS["docs_with_selected"] >= 200 and STATS["docs_with_paths"] >= 60, STATS
-    assert STATS["models"] >= 1500 and STATS["docs_with_hidden_ties"] >= 5 and STATS["clusters"] >= 2000, STATS
-    assert STATS["docs_with_dead"] >= 100 and STATS["dead_but_in_some_variant"] >= 30 and STATS["stuck_places"] >= 60, STATS
+    assert STATS["models"] >= 1500 and STATS["docs_with_hidden"] >= 5 and STATS["clusters"] >= 2000, STATS
+    assert STATS["docs_with_dead"] >= 100 and STATS["dead_but_in_some_variant"] >= 20 and STATS["stuck_places"] >= 15, STATS
