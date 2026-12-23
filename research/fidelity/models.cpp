@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -94,6 +95,33 @@ public:
     std::deque<std::int32_t> queue, free;
     ValuePort<Job> in{"in"}, out{"out"};
     ValuePort<Ack> ack{"ack"};
+};
+
+// 일감을 받을 서버에만 보내는 버퍼. 서버마다 출력 포트가 하나다. 비용의 조건을 잴 때만 쓴다.
+// 서버의 번호는 단 안에서 잇달아 있고, 처음의 알림에서 가장 작은 번호를 안다. 어긋나면 ignored 가 0이 아니다.
+class CDirected : public CBuffer
+{
+public:
+    CDirected(const std::string& name, int n) : CBuffer(name), first(-1)
+    {
+        for (int i = 0; i < n; i++) {
+            const std::string k = std::to_string(i);
+            outs.push_back(std::make_unique<ValuePort<Job>>("out" + std::string(k.size() < 2 ? 1 : 0, '0') + k));
+            register_output_port(*outs.back());
+        }
+    }
+    void external_value_transition(Port& port, const ValueMessage& m) override
+    {
+        CBuffer::external_value_transition(port, m);
+        if (!(port == in) && (first < 0 || free.back() < first))
+            first = free.back();
+    }
+    void output_function(MessageDeliverer& d) override
+    {
+        d.insert_value(this, *outs[free.front() - first], Job{queue.front(), free.front(), due});
+    }
+    std::int32_t first;
+    std::vector<std::unique_ptr<ValuePort<Job>>> outs;
 };
 
 class CServer : public CTimed
@@ -220,6 +248,9 @@ public:
 SES_MODULE(Source, [](const std::string& name, const ses::Params&) -> CAtomicModel* { return new CSource(name); });
 SES_MODULE(Sink, [](const std::string& name, const ses::Params&) -> CAtomicModel* { return new CSink(name); });
 SES_MODULE(Buffer, [](const std::string& name, const ses::Params&) -> CAtomicModel* { return new CBuffer(name); });
+SES_MODULE(Directed, [](const std::string& name, const ses::Params& p) -> CAtomicModel* {
+    return new CDirected(name, (int)p.number("servers", 1));
+});
 SES_MODULE(Server, [](const std::string& name, const ses::Params& p) -> CAtomicModel* {
     return new CServer(name, (int)p.number("stage"), (double)p.number("speed", 1), (int)p.number("steps", 1));
 });

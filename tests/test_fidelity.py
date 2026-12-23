@@ -133,6 +133,30 @@ def test_the_document_quotes_the_saved_numbers():
     section = text[text.index("## 6."):]
     missing = [q for q in quoted if not re.search(rf"(?<![\d.]){re.escape(q)}(?!\d)", section)]
     assert not missing, missing
+    # 표는 줄마다 통째로 견준다
+    rows = {line.strip() for line in section.splitlines() if line.startswith("|")}
+    for key, table in (("n", k["servers"]), ("steps", k["steps"])):
+        for r in table:
+            cpu = ["{:.2f} ({:.2f}에서 {:.2f})".format(r[c], *r[c + "_range"])
+                   for c in ("cpu_D_over_S", "cpu_directed_over_S", "cpu_exact_over_S")]
+            cells = [str(r[key]), f"{r['events_D_over_S']:.2f}", f"{r['events_directed_over_S']:.2f}", *cpu]
+            assert "| " + " | ".join(cells) + " |" in rows, cells
+    for name in ("cevsim_native", "cevsim_common", "reference"):
+        per = c["engines"][name]["rows"]
+        ms = [1e3 * sum(r[lv]["cpu"] for r in per) / len(per) for lv in L.LEVELS]
+        cells = [f"{x:.2f}" for x in ms + [ms[0] / ms[1], ms[0] / ms[2]]]
+        assert any(line.endswith("| " + " | ".join(cells) + " |") for line in rows), (name, cells)
+
+
+@needs_cevsim
+@pytest.mark.parametrize("n, steps", [(1, 1), (3, 2), (12, 1)])
+def test_sending_to_one_server_only_drops_the_ignored_inputs(n, steps):
+    """24 문서 6.2절. 답이 같은지와, 줄어든 사건이 서버가 버린 입력뿐인지는 point 안에서 확인한다."""
+    from research.fidelity import e_conditions as K
+
+    r = K.point(n, 0.6, steps, repeats=1, jobs=60)
+    assert r["events_exact_over_S"] == 1.0
+    assert r["events_D_over_S"] - r["events_directed_over_S"] == pytest.approx(3 * (n - 1) / 8)
 
 
 def test_no_two_candidates_share_an_aggregate():
@@ -145,3 +169,7 @@ def test_no_two_candidates_share_an_aggregate():
             images = {tuple(np.round(np.hstack([image(s, h * w) for s, w in zip(d, L.WORK)]), 9)) for d in cs}
             assert len(images) == len(cs)
     assert sizes == [160, 125, 50]
+    # 모든 단이 P이면 답은 세 지연의 합에만 기댄다
+    answers = [len({sum(L.ticks(L.delay_only(s, h * w)) for s, w in zip(d, L.WORK)) for d in L.candidates(h)})
+               for h in L.LOADS.values()]
+    assert answers == [150, 118, 50]
