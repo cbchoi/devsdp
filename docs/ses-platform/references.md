@@ -1,6 +1,6 @@
 # 참고 문헌 링크
 
-작성일: 2026-11-03. 갱신: 2026-11-04, 2026-11-17(8절을 더했다). 링크는 검색 결과에 나타난 URL이다. 11월 4일에 저장소 reference 디렉터리의 PDF 13편은 원문 전체를 읽었다(0절). 그 밖의 문헌은 본문을 열어 보지 못했다.
+작성일: 2026-11-03. 갱신: 2026-11-04, 2026-11-17(8절을 더했다), 2026-12-23(8.8절을 더했다). 링크는 검색 결과에 나타난 URL이다. 11월 4일에 저장소 reference 디렉터리의 PDF 13편은 원문 전체를 읽었다(0절). 그 밖의 문헌은 본문을 열어 보지 못했다.
 
 ## 0. 원문을 읽은 문헌 (reference 디렉터리)
 
@@ -408,3 +408,26 @@
 | Cederbladh, J., Cleophas, L., Kamburjan, E., Lima, L., Mittal, R., Vangheluwe, H. (2025). Reasonable Experiments in Model-Based Systems Engineering. arXiv 2509.10649. | 초록 | https://arxiv.org/abs/2509.10649 |
 | Wach, P., Beling, P., Salado, A. (2022). Formalizing the Representativeness of Verification Models using Morphisms. INCOSE International Symposium 32(1):1175-1187. | 초록 | https://www.incose.org/wp-content/uploads/legacy/presentation/IS2022-pdf/8.6.1.pdf |
 | Traore, M.K., Gorecki, S., Ducq, Y. (2024). A Formal Framework for Digital Twin Modeling, Verification, and Validation. In Digital Twins, Simulation, and the Metaverse, Springer, pp. 119-143. | 초록 | https://ouci.dntb.gov.ua/works/4EBNMj0l |
+
+### 8.8 다충실도 구조 탐색 (24 문서)
+
+2026-12-23에 더했다. 24 문서의 본문에 든 것만 적는다. 앞의 절에 이미 있는 것(Santucci et al. (2016), Acher et al. (2011), Sundermann et al. (2024)의 TOSEM 글)은 되풀이하지 않는다. 초록은 초록이나 검색 발췌만 보았다는 뜻이다.
+
+| 문헌 | 열람 | 링크 |
+|---|---|---|
+| Folkerts, H., Pawletta, T., Deatcu, C., Santucci, J.-F., Capocchi, L. (2019). An Integrated Modeling, Simulation and Experimentation Environment in Python Based on SES/MB and DEVS. SummerSim 2019. | 다른 문헌을 거쳐 | Folkerts (2024)의 참고 문헌 52번 |
+| Capocchi, L., Santucci, J.-F., Pawletta, T., Folkerts, H., Zeigler, B.P. (2020). Discrete-Event Simulation Model Generation based on Activity Metrics. Simulation Modelling Practice and Theory 103:102122. | 초록 | https://www.sciencedirect.com/science/article/abs/pii/S1569190X20300617 |
+| Colletti, R. (2022). A Multi-Perspective Architecture Framework for Managing Multi-Fidelity Simulations Using Feature-Based Product Line Engineering. PhD dissertation, Clemson University. | 초록 | https://open.clemson.edu/all_dissertations/3033/ |
+| Lee, K., Fishwick, P.A. (1999). OOPM/RT: a multimodeling methodology for real-time simulation. ACM TOMACS 9(2):141-170. | 초록 | https://dl.acm.org/doi/abs/10.1145/333296.333339 |
+| Nayak, P.P. (1994). Causal approximations. Artificial Intelligence 70:277-334. | 다른 문헌을 거쳐 | https://cdn.aaai.org/AAAI/1992/AAAI92-110.pdf (같은 저자의 1992년 글) |
+| Wu, N., Mader, C.A., Martins, J.R.R.A. (2022). A Gradient-based Sequential Multifidelity Approach to Multidisciplinary Design Optimization. Structural and Multidisciplinary Optimization 65:131. 조합의 수 20,736은 같은 저자의 ICAS 2022 글에 있다. | 초록 | https://websites.umich.edu/~mdolaboratory/pdf/Wu2022c.pdf |
+| Haji-Ali, A.-L., Nobile, F., Tempone, R. (2016). Multi-index Monte Carlo: when sparsity meets sampling. Numerische Mathematik 132(4):767-806. | 초록 | https://arxiv.org/abs/1405.3757 |
+| Dimovski, A.S., Legay, A., Wasowski, A. (2019). Variability Abstraction and Refinement for Game-Based Lifted Model Checking of Full CTL. FASE 2019, LNCS 11424, pp. 192-209. | 초록 | https://arxiv.org/abs/1902.05594 |
+| Thüm, T., Kästner, C., Erdweg, S., Siegmund, N. (2011). Abstract Features in Feature Modeling. SPLC 2011, pp. 191-200. | 초록 | https://www.cs.cmu.edu/~ckaestne/pdf/SPLC11_af.pdf |
+| Sundermann, C., Loth, J., Thüm, T. (2024). Efficient Slicing of Feature Models via Projected d-DNNF Compilation. ASE 2024, pp. 1332-1344. | 초록 | https://dl.acm.org/doi/10.1145/3691620.3695594 |
+| Xu, J., Zhang, S., Huang, E., Chen, C.-H., Lee, L.H., Celik, N. (2016). MO2TOS: Multi-Fidelity Optimization with Ordinal Transformation and Optimal Sampling. Asia-Pacific Journal of Operational Research 33(3):1650017. | 초록 | https://sites.insead.edu/facultyresearch/research/file.cfm?fid=57683 |
+| Seok, M.G., Chan, C.W., Cai, W., Sarjoughian, H.S., Park, D. (2020). Runtime Abstraction-Level Conversion of Discrete-Event Wafer-fabrication Models for Simulation Acceleration. SIGSIM-PADS 2020. 뒤의 연구: ACM TOMACS, DOI 10.1145/3646549. | 초록 | https://dl.acm.org/doi/10.1145/3384441.3395982 |
+| Chiang, T.-C. (2010). Model simplification for accelerating simulation-based evaluation of dispatching rules in wafer fabrication facilities. ICARCV 2010. | 초록 | https://ieeexplore.ieee.org/document/5707840/ |
+| Hung, Y.-F., Leachman, R.C. (1999). Reduced simulation models of wafer fabrication facilities. International Journal of Production Research 37(12):2685-2701. | 초록 | https://www.iaorifors.com/paper/29280 |
+| Shoaib, M., Mustafee, N., Ramamohan, V. (2025). A Framework for Predicting Runtime Savings from Discrete-Event Simulation Model Simplification Operations. arXiv 2503.19264. | 초록 | https://arxiv.org/abs/2503.19264 |
+| Seidmann et al. (1987), Sakasegawa (1977). 24 문서 3.2절의 두 어림식의 출처로 기억하는 것이다. | 확인하지 못함 | 없음 |

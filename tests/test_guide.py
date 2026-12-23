@@ -47,6 +47,7 @@ def edit(path: str, old: str, new: str) -> None:
 
 
 def test_the_walk_of_the_guide(tmp_path, monkeypatch):
+    monkeypatch.delenv("CEVSIM_HOME", raising=False)         # 안내서의 출력은 cevsim 이 없는 환경의 것이다
     monkeypatch.chdir(tmp_path)
     try:
         import pyevsim  # noqa: F401

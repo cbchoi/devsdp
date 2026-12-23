@@ -133,3 +133,15 @@ def test_the_document_quotes_the_saved_numbers():
     section = text[text.index("## 6."):]
     missing = [q for q in quoted if not re.search(rf"(?<![\d.]){re.escape(q)}(?!\d)", section)]
     assert not missing, missing
+
+
+def test_no_two_candidates_share_an_aggregate():
+    """24 문서 5.2절: 집약의 매개변수가 설계에서 계산되므로, 집약하면 같아지는 설계의 묶음이 모두 크기 1이다."""
+    sizes = []
+    for h in L.LOADS.values():
+        cs = L.candidates(h)
+        sizes.append(len(cs))
+        for image in (L.pooled, L.delay_only):
+            images = {tuple(np.round(np.hstack([image(s, h * w) for s, w in zip(d, L.WORK)]), 9)) for d in cs}
+            assert len(images) == len(cs)
+    assert sizes == [160, 125, 50]
