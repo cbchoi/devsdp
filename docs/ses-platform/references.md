@@ -1,6 +1,6 @@
 # 참고 문헌 링크
 
-작성일: 2026-11-03. 갱신: 2026-11-04, 2026-11-17(8절을 더했다), 2026-12-23(8.8절을 더했다). 링크는 검색 결과에 나타난 URL이다. 11월 4일에 저장소 reference 디렉터리의 PDF 13편은 원문 전체를 읽었다(0절). 그 밖의 문헌은 본문을 열어 보지 못했다.
+작성일: 2026-11-03. 갱신: 2026-11-04, 2026-11-17(8절을 더했다), 2026-12-23(8.8절과 8.9절을 더했다). 링크는 검색 결과에 나타난 URL이다. 11월 4일에 저장소 reference 디렉터리의 PDF 13편은 원문 전체를 읽었다(0절). 그 밖의 문헌은 본문을 열어 보지 못했다.
 
 ## 0. 원문을 읽은 문헌 (reference 디렉터리)
 
@@ -438,3 +438,42 @@
 | Walter, L.J., Bereau, T. (2025). Navigating chemical space: multi-level Bayesian optimization with hierarchical coarse-graining. Chemical Science 16(35):16027. | 초록 | https://arxiv.org/abs/2505.04169 |
 | Kim, H., McGinnis, L.F., Zhou, C. (2012). On fidelity and model selection for discrete event simulation. SIMULATION 88(1):97-109. | 확인하지 못함 | https://www.researchgate.net/publication/220164861_On_fidelity_and_model_selection_for_discrete_event_simulation |
 | Seidmann et al. (1987), Sakasegawa (1977). 24 문서 3.2절의 두 어림식의 출처로 기억하는 것이다. | 확인하지 못함 | 없음 |
+
+### 8.9 LLM으로 모델 족을 생성하고 검사하기 (25 문서)
+
+2026-12-23에 더했다. 25 문서와 22 문서 1.3절의 덧붙임에 든 것만 적는다. 6절에 이미 있는 것(Chen et al. (2026) 등)은 되풀이하지 않는다. 초록은 초록이나 검색 발췌만 보았다는 뜻이다. 검토자는 이 확인에 쓴 하위 에이전트다. 원문을 읽은 것이 없으므로 논문에 인용하기 전에 다시 확인한다.
+
+| 문헌 | 열람 | 링크 |
+|---|---|---|
+| Lukasiewycz, M. (2026). MDO: A File Format for Teaching LLMs to Define a Design Space. arXiv 2612.18582. | 초록. 공개된 저장소는 검토자가 읽었다(25 문서 9.2절) | https://arxiv.org/abs/2612.18582 |
+| Jeong, S., Kim, M., Kim, T. (2026). Agentic Neural Architecture Search(AgentNAS). NeurIPS 2026(검토자가 확인), arXiv 2607.07984. | 초록. README와 코드의 일부는 검토자가 읽었다 | https://arxiv.org/abs/2607.07984 |
+| RFW-A: Agentic Procedural Generation of 400K Articulated Assets over 500 Categories (2026). arXiv 2610.40333(저자를 다 확인하지 못했다). | 초록 | https://arxiv.org/abs/2610.40333 |
+| Stümpfle, J., Tunç, F., Jazdi, N., Weyrich, M. (2026). Reliable Generation of Feature Models in the Universal Variability Language using Constrained LLMs. MODELS 2026의 워크숍. DOI 10.1145/3837062.3839369. | 초록. 공개된 코드는 검토자가 읽었다 | https://dl.acm.org/doi/10.1145/3837062.3839369 |
+| Stümpfle, J., Schatz, F., Jazdi, N., Weyrich, M. (2026). Fine-Tuning Small Language Models For Valid Universal Variability Language Generation. VARIABILITY 2026의 워크숍(GAIV), pp. 3-12. DOI 10.1007/978-3-032-40421-3_1. | 초록 | https://doi.org/10.1007/978-3-032-40421-3_1 |
+| Stümpfle, J., Atray, D., Jazdi, N., Weyrich, M. (2025). Large Language Model assisted Transformation of Software Variants into a Software Product Line. ICSR 2025, pp. 12-20. DOI 10.1109/ICSR66718.2025.00008. | 초록. 공개된 지시문은 검토자가 읽었다 | https://ieeexplore.ieee.org/document/11024511/ |
+| Alshareef, A., Zeigler, B.P. (2026). SAT-Based Synthesis and DEVS Simulation from Partial Generative Specifications for Verifiable AI. Logics 4(3):7. DOI 10.3390/logics4030007. | 초록. 공개된 코드는 검토자가 읽었다 | https://www.mdpi.com/2813-0405/4/3/7 |
+| Alshareef, A. (2026). Bootstrapping SysML with LLM-based inference and integrated discrete-event simulation. SIMULATION 102(7):469-492. DOI 10.1177/00375497261434182. | 초록 | https://journals.sagepub.com/doi/10.1177/00375497261434182 |
+| Liu, K., Canedo, A. (2024). Agent studio: A multi-agent system for systems engineering. Siemens의 글. | 초록 | https://blogs.sw.siemens.com/art-of-the-possible/agent-studio-a-multi-agent-system-for-systems-engineering/ |
+| Drexler, D. et al. (2026). Prompt, Prove, Patch: The Neuro-Symbolic Loop for General Policy Synthesis. arXiv 2612.08961. | 초록 | https://arxiv.org/abs/2612.08961 |
+| Arya, A.T., Maghera, R., Jiang, N.W., Mora, F., Babikian, A.A., Chechik, M. (2026). Reusable LLM-Based Plans with Probabilistic Guarantees for Self-Adaptive Systems. arXiv 2610.38039. | 초록 | https://arxiv.org/abs/2610.38039 |
+| Thomas, A.T. et al. (2026). Expert-Guided Bayesian Optimization for Sustainable Protein Design(EGBO). arXiv 2611.40257. | 초록. 공개된 결과 값은 검토자가 읽었다 | https://arxiv.org/abs/2611.40257 |
+| Piriyakulkij, W.T., Liang, Y., Tang, H., Weller, A., Kryven, M., Ellis, K. (2025). PoE-World: Compositional World Modeling with Products of Programmatic Experts. NeurIPS 2025, arXiv 2505.10819. | 초록 | https://arxiv.org/abs/2505.10819 |
+| Jiang, S. et al. (2026). Sketch-and-Verify: Structured Inference-Time Scaling via Program Sketching. arXiv 2605.08658. | 초록 | https://arxiv.org/abs/2605.08658 |
+| Decugis, J. et al. (2026). DecompRL: Solving Harder Problems by Learning Modular Code Generation. arXiv 2607.02390. | 초록 | https://arxiv.org/abs/2607.02390 |
+| Lei, G., Brosa Planella, F., Baird, S.G., Cooper, S.J. (2026). LLMs as Representation Generators for Gradient-Free Scientific Optimization: A Case Study in Battery Fast Charging. Advanced Science. DOI 10.1002/advs.78012. | 초록 | https://advanced.onlinelibrary.wiley.com/doi/10.1002/advs.78012 |
+| Sung, D., Lee, Y., Park, G., Choi, Y., Hwang, S.J. (2026). Super Library Agent: Joint Generation and Maintenance of Multiple Applications Beyond the Single Codebase. arXiv 2608.29310. | 초록 | https://arxiv.org/abs/2608.29310 |
+| Singh et al. (2026). CADEngBench: It Looks Like CAD, but Does It Work? Evaluating Parametric Design, Assembly Reasoning, and Physics Simulation. arXiv 2608.09296. | 초록 | https://arxiv.org/abs/2608.09296 |
+| SimuVerity: Benchmarking Agents for Engineering-Grade Simulink Model Generation (2026). arXiv 2610.02304(저자는 보이지 않았다). | 초록 | https://arxiv.org/abs/2610.02304 |
+| Pernas-Álvarez, J., Crespo-Pereira, D. (2026). Agentic discrete-event simulation for manufacturing system design: an open 3D simulator, a benchmark and an industrial case. arXiv 2611.10602. | 초록 | https://arxiv.org/abs/2611.10602 |
+| Abdul-Muumin, A., Chattopadhyay, A., Golilarz, N., Roy, K. (2026). Reproducing History Is Not Enough: Intervention-Level Assurance for LLM-Generated Simulators(Vouch). arXiv 2611.31736. | 초록 | https://arxiv.org/abs/2611.31736 |
+| Tërnava, X. (2026). Where Did the Variability Go? From Vibe Coding to Product Lines by Regeneration. VARIABILITY 2026, arXiv 2606.19042. | 초록 | https://arxiv.org/abs/2606.19042 |
+| Li, J., Li, S. (2026). Repair, Retry, and the Cost of Hindsight: Verifier Feedback in Formal Theorem Proving. arXiv 2610.22698. | 초록 | https://arxiv.org/abs/2610.22698 |
+| Zekeng Ndadji, M.M., Tonle Noumbo, F.B. (2026). Scenarios as Modelling Unit for Grammar-Constrained Model Generation with Large Language Models. arXiv 2612.09756. | 초록 | https://arxiv.org/abs/2612.09756 |
+| Guo, T. (2026). Evaluating Symbolic Feedback Granularity for LLM-Based Program Repair. APR 2026, pp. 45-50. DOI 10.1145/3843776.3844675. | 초록 | https://doi.org/10.1145/3843776.3844675 |
+| Nguyen et al. (2025). Automated program repair for variability bugs in software product line systems. Journal of Systems and Software 221. DOI 10.1016/j.jss.2024.112152. | 초록 | https://www.sciencedirect.com/science/article/abs/pii/S0164121224001973 |
+| VariabLens: LLM-Enhanced Interactive Feature Model Analysis and Comparison (2026). VARIABILITY 2026의 워크숍(MODEVAR). DOI 10.1007/978-3-032-40421-3_6. 바탕인 도구 묶음은 flamapy-mcp다. | 초록. 도구의 README는 검토자가 읽었다 | https://github.com/flamapy/flamapy-mcp |
+| Configit의 Ace Prompt(선택지와 규칙을 뽑는 상용 기능의 소개). | 초록 | https://configit.com/learn/resources/demo-ace-prompt/ |
+| IBM-Labs의 generalized-temporal-planning-benchmark(공개 평가 묶음). | README는 검토자가 읽었다 | https://github.com/IBM-Labs/generalized-temporal-planning-benchmark |
+| Soliman et al. (2026). Fewer Flags, More Silent Failures: Verifier-Guided Repair Shifts Risk onto the Human Reviewer of SLM-Written Clinical Workflows. arXiv 2612.23323. | 초록 | https://arxiv.org/abs/2612.23323 |
+| Automated Scenario Generation for Autonomous Robots using Large Language Model (2025). ICSCA 2025. DOI 10.1145/3731806.3731861(저자는 보이지 않았다). | 초록 | https://dl.acm.org/doi/10.1145/3731806.3731861 |
+| RTSync의 LLM-Assisted Automated Generation of DEVS Models(회사의 소개, 날짜 없음). | 초록 | https://rtsync.com/llm-assisted-automated-generation-of-devs-models/ |
