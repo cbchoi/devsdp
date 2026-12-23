@@ -1,0 +1,140 @@
+{
+ "counters": [
+  "pyganak 2.11.0",
+  "place_cnf.counted"
+ ],
+ "seconds": 174,
+ "total": {
+  "documents": 67788,
+  "variants": 604431,
+  "wellformed": 555403,
+  "broken_documents": 13652,
+  "no_hiding": 9605,
+  "names_ignored": 70,
+  "no_rules": 6630,
+  "no_void": 3019,
+  "rejected": 11025
+ },
+ "families": {
+  "F1": {
+   "documents": 15125,
+   "variants": 85180,
+   "wellformed": 74100,
+   "broken_documents": 3029,
+   "no_hiding": 2630,
+   "names_ignored": 0,
+   "no_rules": 2729,
+   "no_void": 568
+  },
+  "F10": {
+   "documents": 1728,
+   "variants": 8463,
+   "wellformed": 7245,
+   "broken_documents": 352,
+   "no_hiding": 272,
+   "names_ignored": 0,
+   "no_rules": 290,
+   "no_void": 0
+  },
+  "F11": {
+   "rejected": 378
+  },
+  "F12": {
+   "documents": 1936,
+   "variants": 31964,
+   "wellformed": 29429,
+   "broken_documents": 404,
+   "no_hiding": 368,
+   "names_ignored": 70,
+   "no_rules": 204,
+   "no_void": 138,
+   "rejected": 3184
+  },
+  "F2": {
+   "documents": 10206,
+   "variants": 111090,
+   "wellformed": 100107,
+   "broken_documents": 2048,
+   "no_hiding": 1807,
+   "names_ignored": 0,
+   "no_rules": 1914,
+   "no_void": 0
+  },
+  "F3": {
+   "documents": 10800,
+   "variants": 129163,
+   "wellformed": 128681,
+   "broken_documents": 2160,
+   "no_hiding": 1520,
+   "names_ignored": 0,
+   "no_rules": 0,
+   "no_void": 132
+  },
+  "F4": {
+   "documents": 3584,
+   "variants": 26848,
+   "wellformed": 24480,
+   "broken_documents": 728,
+   "no_hiding": 376,
+   "names_ignored": 0,
+   "no_rules": 0,
+   "no_void": 352,
+   "rejected": 1536
+  },
+  "F5": {
+   "documents": 6912,
+   "variants": 42253,
+   "wellformed": 29984,
+   "broken_documents": 1392,
+   "no_hiding": 682,
+   "names_ignored": 0,
+   "no_rules": 1143,
+   "no_void": 452
+  },
+  "F6": {
+   "documents": 1120,
+   "variants": 10286,
+   "wellformed": 9182,
+   "broken_documents": 224,
+   "no_hiding": 140,
+   "names_ignored": 0,
+   "no_rules": 112,
+   "no_void": 56
+  },
+  "F7": {
+   "documents": 4200,
+   "variants": 29239,
+   "wellformed": 28940,
+   "broken_documents": 850,
+   "no_hiding": 252,
+   "names_ignored": 0,
+   "no_rules": 238,
+   "no_void": 167,
+   "rejected": 1265
+  },
+  "F8": {
+   "documents": 11232,
+   "variants": 124950,
+   "wellformed": 119178,
+   "broken_documents": 2282,
+   "no_hiding": 1458,
+   "names_ignored": 0,
+   "no_rules": 0,
+   "no_void": 1058,
+   "rejected": 4536
+  },
+  "F9": {
+   "documents": 945,
+   "variants": 4995,
+   "wellformed": 4077,
+   "broken_documents": 183,
+   "no_hiding": 100,
+   "names_ignored": 0,
+   "no_rules": 0,
+   "no_void": 96,
+   "rejected": 126
+  }
+ },
+ "differs": 0,
+ "examples": []
+}

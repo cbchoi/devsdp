@@ -20,7 +20,7 @@ def test_numbers_tex_is_generated_from_the_result_files():
 def test_every_number_macro_in_the_text_is_defined():
     text = open(os.path.join(ROOT, "main.tex")).read()
     defined = set(re.findall(r"\\newcommand\{\\(\w+)\}", open(os.path.join(ROOT, "numbers.tex")).read()))
-    used = set(re.findall(r"\\(E(?:one|two|three|four|five)\w+)", text))
+    used = set(re.findall(r"\\(E(?:one|two|three|four|five|six)\w+)", text))
     assert used, "본문이 결과 매크로를 하나도 쓰지 않는다"
     assert used <= defined, sorted(used - defined)
 

@@ -1,0 +1,122 @@
+# 실험 E4의 기준선: 같은 족을 가림(redefines) 없이 손으로 가장 작게 적은 것 (revision_plan.md 2.3절)
+# 고전 SES 에도 상속 공리가 있어 바탕의 포트와 분해가 고른 대안에 합쳐진다. 그래서 복제를 풀 전체의 바탕에 두지 않고
+# 가운데 정의 Distributed 에 두면 베끼지 않아도 된다. 집약 모델은 Distributed 의 형제다.
+# extends 는 이 도구의 형식이 대안마다 요구하는 것이다. 고전 SES 에서는 나무의 자리가 그것을 말한다.
+
+ses: "1.0"
+name: ProcessingOO
+description: 버퍼의 정책과 서버 풀의 구현을 상속으로 고르는 처리 시스템
+
+variables:
+  num_servers: {type: int, range: [1, 4], doc: 복제하는 서버의 개수}
+  policy: {type: enum, values: [fifo, priority], doc: 버퍼의 서비스 정책}
+
+port_types:
+  Job: {fields: {id: int, priority: int, created_at: float}}
+  Ack: {fields: {job_id: int}}
+
+entities:
+
+  ProcessingOO:
+    root: true
+    aspects:
+      pipelineDec:
+        parts: [Generator, Buffer, ServerPool, Collector]
+        couplings:
+          - {from: Generator.out, to: Buffer.in}
+          - {from: Buffer.out, to: ServerPool.in}
+          - {from: ServerPool.out, to: Collector.in}
+          - {from: ServerPool.done, to: Buffer.ack}
+
+  Generator:
+    ports:
+      out: {type: Job, direction: out}
+    attributes:
+      interarrival: {type: float, default: 1.0}
+      seed: {type: int, default: 0}
+
+  Buffer:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      ack: {type: Ack, direction: in}
+      out: {type: Job, direction: out}
+    attributes:
+      capacity: {type: int, default: 100}
+    specializations:
+      policySpec:
+        alternatives: [FifoBuffer, PriorityBuffer]
+        select: {when: {var: policy, eq: fifo}, then: FifoBuffer, else: PriorityBuffer}
+
+  FifoBuffer:
+    extends: Buffer
+
+  PriorityBuffer:
+    extends: Buffer
+    attributes:
+      levels: {type: int, default: 3}
+
+  ServerPool:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out, required: true}
+      done: {type: Ack, direction: out}
+    specializations:
+      poolKind:
+        alternatives: [Distributed, Aggregated]
+
+  Distributed:
+    extends: ServerPool
+    multi_aspects:
+      serversMAsp:
+        part: Server
+        cardinality: {var: num_servers}
+        naming: "server_{i}"
+        couplings:
+          pattern: fan_out_fan_in
+          fan_out: [{from: in, to: "{part}.in"}]
+          fan_in:
+            - {from: "{part}.out", to: out}
+            - {from: "{part}.done", to: done}
+    specializations:
+      distributedKind:
+        alternatives: [Replicated, Dual]
+
+  Replicated:
+    extends: Distributed
+
+  Aggregated:
+    extends: ServerPool
+    attributes:
+      service_time: {type: float, default: 1.0}
+
+  Dual:
+    extends: Distributed
+    aspects:
+      dualDec:
+        parts:
+          - {def: Server, alias: primary}
+          - {def: Server, alias: backup}
+        couplings:
+          - {from: in, to: primary.in}
+          - {from: in, to: backup.in}
+          - {from: primary.out, to: out}
+          - {from: backup.out, to: out}
+          - {from: primary.done, to: done}
+          - {from: backup.done, to: done}
+
+  Server:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out}
+      done: {type: Ack, direction: out}
+    attributes:
+      service_time: {type: float, default: 2.0}
+
+  Collector:
+    ports:
+      in: {type: Job, direction: in, required: true}
+
+constraints:
+  - name: priority_needs_pool
+    when: {var: policy, eq: priority}
+    require: {var: num_servers, ge: 2}

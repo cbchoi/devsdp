@@ -51,6 +51,14 @@ def macros() -> dict:
         "EoneRejFiveR": thousands(t["rejected_5-R"]),
         "EoneRejRedef": thousands(t["rejected_redefines"]),
     })
+    c = load("e1_counter.json")
+    if c:
+        t = c["total"]
+        out["EonecDocs"], out["EonecDiffers"] = thousands(t["documents"]), thousands(c["differs"])
+        out["EonecBrokenDocs"] = thousands(t["broken_documents"])
+        for k, name in (("no_hiding", "NoHiding"), ("no_rules", "NoRules"), ("no_void", "NoVoid"),
+                        ("names_ignored", "NamesIgnored")):
+            out[f"Eonec{name}"] = thousands(t[k])
     e3 = load("e3_scale.json")
     if e3:
         out["EthreeLimit"] = f"{e3['limit_s']:.0f}"
@@ -75,15 +83,20 @@ def macros() -> dict:
             out[f"Ethree{key}FamAtEnumLast"] = f"{done[-1]['family']['seconds']:.3f}"
     e4 = load("e4_runs.json")
     e4e = load("e4_effort.json")
-    if e4 and e4e:
+    base = load("e4_baseline.json")
+    if e4 and e4e and base:
         out["EfourVariants"] = str(e4["variants"])
         out["EfourRuns"] = str(len(e4["runs"]))
         out["EfourHorizon"] = f"{e4['horizon']:.0f}"
         oo, flat, pv = e4e["OO"], e4e["no_inheritance"], e4e["per_variant"]
         for k, name in (("total", "Decl"), ("ports", "Ports"), ("yaml_lines", "Lines"),
-                        ("duplicated_lines", "Dup"), ("couplings", "Coup"), ("definitions", "Defs")):
+                        ("duplicated_lines", "Dup"), ("couplings", "Coup"), ("definitions", "Defs"),
+                        ("specializations", "Specs")):
             out[f"Efour{name}OO"] = str(oo[k])
             out[f"Efour{name}Flat"] = str(flat[k])
+            out[f"Efour{name}Classic"] = str(base["classic"][k])
+        out["EfourChangeAddOO"] = str(base["change"]["OO"]["lines_added"])
+        out["EfourChangeAddClassic"] = str(base["change"]["classic"]["lines_added"])
         out["EfourPerVariantNodes"] = thousands(pv["tree_nodes"])
         out["EfourPerVariantEntities"] = thousands(pv["entity_nodes"])
         agg = {(r["num_servers"], r["service_time"]): r["completed"] for r in e4["runs"]

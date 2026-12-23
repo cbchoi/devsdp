@@ -1,0 +1,54 @@
+{
+ "same_family": true,
+ "variants": [
+  28,
+  28
+ ],
+ "OO": {
+  "definitions": 11,
+  "ports": 11,
+  "attributes": 6,
+  "decompositions": 3,
+  "parts": 7,
+  "couplings": 13,
+  "specializations": 2,
+  "total": 42,
+  "yaml_lines": 107,
+  "duplicated_lines": 28
+ },
+ "classic": {
+  "definitions": 12,
+  "ports": 11,
+  "attributes": 6,
+  "decompositions": 3,
+  "parts": 7,
+  "couplings": 13,
+  "specializations": 3,
+  "total": 43,
+  "yaml_lines": 107,
+  "duplicated_lines": 27
+ },
+ "change": {
+  "OO": {
+   "lines_added": 6,
+   "lines_removed": 1,
+   "definitions_added": [
+    "Aggregated"
+   ],
+   "definitions_changed": [
+    "ServerPool"
+   ]
+  },
+  "classic": {
+   "lines_added": 8,
+   "lines_removed": 1,
+   "definitions_added": [
+    "Aggregated",
+    "Distributed"
+   ],
+   "definitions_changed": [
+    "ServerPool"
+   ]
+  }
+ }
+}
