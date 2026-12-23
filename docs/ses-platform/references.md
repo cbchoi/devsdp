@@ -430,4 +430,11 @@
 | Chiang, T.-C. (2010). Model simplification for accelerating simulation-based evaluation of dispatching rules in wafer fabrication facilities. ICARCV 2010. | 초록 | https://ieeexplore.ieee.org/document/5707840/ |
 | Hung, Y.-F., Leachman, R.C. (1999). Reduced simulation models of wafer fabrication facilities. International Journal of Production Research 37(12):2685-2701. | 초록 | https://www.iaorifors.com/paper/29280 |
 | Shoaib, M., Mustafee, N., Ramamohan, V. (2025). A Framework for Predicting Runtime Savings from Discrete-Event Simulation Model Simplification Operations. arXiv 2503.19264. | 초록 | https://arxiv.org/abs/2503.19264 |
+| LeFevre, K., DeWitt, D.J., Ramakrishnan, R. (2005). Incognito: Efficient Full-Domain K-Anonymity. SIGMOD 2005. | 초록 | https://www.profsandhu.com/cs6393_s13/p49-lefevre_2005.pdf |
+| Kanekal, K.H., Bereau, T. (2019). Resolution limit of data-driven coarse-grained models spanning chemical space. Journal of Chemical Physics 151(16):164106. | 초록 | https://arxiv.org/abs/1907.04082 |
+| Hopkins, B.W., Tschumper, G.S. (2003). A multicentered approach to integrated QM/QM calculations. Applications to multiply hydrogen bonded systems. Journal of Computational Chemistry. DOI 10.1002/jcc.10319. | 초록 | https://onlinelibrary.wiley.com/doi/10.1002/jcc.10319 |
+| Multiple fidelity simulation optimization of hospital performance under high consequence event scenarios. Winter Simulation Conference 2005(저자는 검색 결과에 보이지 않았다). | 초록 | http://ieeexplore.ieee.org/document/1574342/ |
+| Keppens, J., Shen, Q. (2006). Granularity and disaggregation in compositional modelling with applications to ecological systems. Applied Intelligence 25:269-292. DOI 10.1007/s10489-006-0107-y. | 초록 | https://link.springer.com/article/10.1007/s10489-006-0107-y |
+| Walter, L.J., Bereau, T. (2025). Navigating chemical space: multi-level Bayesian optimization with hierarchical coarse-graining. Chemical Science 16(35):16027. | 초록 | https://arxiv.org/abs/2505.04169 |
+| Kim, H., McGinnis, L.F., Zhou, C. (2012). On fidelity and model selection for discrete event simulation. SIMULATION 88(1):97-109. | 확인하지 못함 | https://www.researchgate.net/publication/220164861_On_fidelity_and_model_selection_for_discrete_event_simulation |
 | Seidmann et al. (1987), Sakasegawa (1977). 24 문서 3.2절의 두 어림식의 출처로 기억하는 것이다. | 확인하지 못함 | 없음 |
