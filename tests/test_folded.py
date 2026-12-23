@@ -17,6 +17,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 
+from bounded_check import seen_in  # noqa: E402
 from test_parity import decorated, redefined, with_paths  # noqa: E402
 
 from ses_core import classic, load_ses_dict  # noqa: E402
@@ -139,29 +140,9 @@ def test_family_analysis_sees_what_enumeration_sees(seed):
     변이를 모두 열거해서 본 것과 같다."""
     d, doc, functions = sample(seed)
     s = F.Semantics(doc, functions)
-    some, good = set(), set()
-    values = {name: (set(), set()) for name in doc.variables}
-    n = wf = 0
-    for sigma, kappa in s.variants():
-        events = {(k, y, g, c) for _, k, y, g, c in s.choices(kappa)}
-        events |= {("stuck", c.member.name, tuple(sorted({y for y, _ in s.candidates(c.member)})))
-                   for _, c in kappa.walk((s.root,)) if c.state == F.STUCK}
-        events |= {("pushed", z) for _, c in kappa.walk((s.root,)) if c.state == F.SPLIT
-                   for z in {y for y, _ in s.candidates(c.member)} if z != c.owner}
-        events |= {("hidden", y) for _, c in kappa.walk((s.root,)) if c.state != F.GONE
-                   for y in c.member.names() if F.decompositions(doc.entities[y])
-                   and y not in {z for z, _ in s.candidates(c.member)}}
-        if kappa.state == F.GONE:
-            events.add(F.ROOT_GONE)
-        ok = s.well_formed(kappa)
-        n, wf = n + 1, wf + ok
-        some |= events
-        for name, v in sigma.items():
-            values[name][0].add(v)
-            if ok:
-                values[name][1].add(v)
-        if ok:
-            good |= events
+    listed = [(sigma, kappa, s.well_formed(kappa)) for sigma, kappa in s.variants()]
+    n, wf = len(listed), sum(ok for _, _, ok in listed)
+    some, good, values = seen_in(doc, s, listed)
     fam = F.analyze(doc, functions)
     assert (fam.variants, fam.wellformed) == (n, wf)
     assert fam.live == some and fam.live_wf == good and fam.values == values

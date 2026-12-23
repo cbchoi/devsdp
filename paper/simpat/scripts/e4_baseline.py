@@ -3,6 +3,7 @@
 1. processing_classic.ses.yaml 이 processing_oo.ses.yaml 과 같은 족인지 본다. 변수 값과 구조(theory.md 정의 8)가 같아야
    한다. 견줄 때 잊는 것은 가운데 정의의 이름(Distributed)과 분해를 낸 구성원의 이름뿐이다.
 2. 선언 수와 줄 수를 e4_effort.py 와 같은 방법으로 센다. 고전 쪽은 extends 줄을 뺀다. 나무의 자리가 말하는 것이기 때문이다.
+   도구가 읽는 형식 그대로(extends 를 둔 것)의 줄 수와 변경도 따로 적는다. extends 를 빼는 것이 고전 쪽에 유리하기 때문이다.
 3. 집약 모델이 없던 문서에 그것을 더하는 변경의 크기를 두 쪽에서 잰다. 이 지표는 가림에 유리한 것을 고른 것이다.
 
 쓰는 법: python paper/simpat/scripts/e4_baseline.py     (결과: results/e4_baseline.json)
@@ -82,6 +83,7 @@ def main() -> int:
         rows[name] = dict(declarations(d), yaml_lines=n, duplicated_lines=dup)
     # 집약 모델이 없을 때 가장 작은 고전 문서는 상속 쪽의 이전 문서와 같다(가림이 필요 없다)
     rows["change"] = {"OO": change(old, oo), "classic": change(positional(old), positional(classic))}
+    rows["tool_format"] = {"classic_yaml_lines": lines(classic)[0], "classic_change": change(old, classic)}
     with open(os.path.join(OUT, "e4_baseline.json"), "w") as f:
         json.dump(rows, f, indent=1)
     print(json.dumps(rows, indent=1))

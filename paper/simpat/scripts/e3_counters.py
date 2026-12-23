@@ -5,14 +5,17 @@
 - ganak: 자리 부호화(place_cnf.py)를 정확한 모형 계수기 Ganak 으로 센다. 두 번 센다.
 - bdd: 같은 CNF 를 CUDD 의 BDD 로 만들어 센다. 자리마다 절을 묶고 뒤의 자리부터 합친다. 변수 순서는 부호화의 순서에서
   시작해 CUDD 가 바꾼다. 정해진 방법 하나이고 가장 좋은 BDD 는 아니다.
+- bdd_sched: bdd 와 같되 절을 가장 앞의 변수로 묶어 뒤에서부터 합친다. 두 번째 검토에서 이쪽이 더 빠른 크기가 있다는
+  지적을 받고 더했다. 논문에는 문서마다 둘 가운데 빠른 쪽을 "자동 순서"로 적는다. 비교 대상에 유리한 것이다.
 - bdd_order: 변수 순서를 자리마다 붙여 놓은 것(place_cnf.Encoding.order)으로 고정하고 뒤의 변수부터 합친다. 앞의 bdd 가
   순서 때문에 느린 것인지 보려고 결과를 일부 본 뒤에 더했다(revision_plan.md 3절). 비교 대상에 유리한 것이다.
+- direct: 정의 표에서 변이를 하나씩 늘어놓으며 센다(folded.Semantics.variants). 열거의 기준선이다. 펼친 나무의 선택을 모두
+  만든 뒤 거르는 것(e3_scale.py)은 변이가 수십 개인 문서에서도 멈추므로 기준선으로 쓰지 않는다. 검토에서 받은 지적이다.
 준비(문서를 읽거나 부호화하는 일)와 세는 일의 시간을 따로 잰다. 점 하나는 따로 띄운 프로세스에서 LIMIT 초와 MEMORY 바이트
 안에서 돈다. 한도를 넘긴 방법은 그 모양의 더 큰 크기를 돌리지 않는다.
 
 준비: pip install pyganak==2.11.0 dd==0.6.0
-쓰는 법: python paper/simpat/scripts/e3_counters.py         results/e3_counters.json
-        python paper/simpat/scripts/e3_counters.py more    검토 뒤에 더한 두 모양만. results/e3_counters_more.json
+쓰는 법: python paper/simpat/scripts/e3_counters.py         (결과: results/e3_counters.json. 다른 일이 없는 기계에서 돌린다)
 """
 
 from __future__ import annotations
@@ -37,7 +40,7 @@ from e3_scale import chain, pool  # noqa: E402
 
 OUT = os.path.join(ROOT, "paper", "simpat", "results")
 LIMIT, MEMORY, ONCE = 60.0, 3 * 2 ** 30, 20.0
-METHODS = ("family", "ganak", "bdd", "bdd_order")
+METHODS = ("family", "ganak", "bdd", "bdd_sched", "bdd_order", "direct")
 
 
 def twin(depth: int) -> dict:
@@ -81,12 +84,12 @@ def linked(k: int) -> dict:
     return {"ses": "1.0", "name": "R", "entities": ents, "constraints": rules}
 
 
-MORE = {"variables": (variables, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 40, 80]),
-        "linked": (linked, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 40, 80])}
 SHAPES = {"pool": (pool, [1, 3, 10, 30, 100, 300, 1000, 3000, 10000]),
           "chain": (chain, [1, 5, 10, 20, 40, 80, 160, 320]),
           "twin": (twin, list(range(1, 23))),
-          "wide": (wide, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 40, 80])}
+          "wide": (wide, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 40, 80]),
+          "variables": (variables, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 40, 80]),
+          "linked": (linked, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 40, 80])}
 CASES = {"processing": "paper/simpat/cases/processing_oo.ses.yaml", "wsn": "packs/wsn/wsn.ses.yaml",
          "tandem": "research/fidelity/cases/tandem.ses.yaml",
          "feedback": "packs/feedback_control/feedback_control.ses.yaml"}
@@ -100,7 +103,7 @@ def ganak(clauses: list, nvars: int) -> int:
     return c.count()
 
 
-def bdd_counts(e: place_cnf.Encoding, fixed: bool = False) -> tuple:
+def bdd_counts(e: place_cnf.Encoding, fixed: bool = False, by_top: bool = False) -> tuple:
     from dd import cudd
     n = len(e.names) - 1
     B = cudd.BDD()
@@ -127,7 +130,7 @@ def bdd_counts(e: place_cnf.Encoding, fixed: bool = False) -> tuple:
             u = clause(c) & u
         return u
 
-    if fixed:
+    if fixed or by_top:
         u = ordered(e.clauses, B.true)
         return models(B, u, n), models(B, ordered(e.clauses + e.wf, B.true), n)
     cuts = [0] + sorted(set(e.blocks)) + [len(e.clauses)]
@@ -174,6 +177,15 @@ def _run(method: str, d: dict, q) -> None:
             doc = load_ses_dict(d)
             t1 = time.perf_counter()
             got, size = folded.count(doc), None
+        elif method == "direct":
+            from ses_core import folded, load_ses_dict
+            t0 = time.perf_counter()
+            doc = load_ses_dict(d)
+            t1 = time.perf_counter()
+            meaning, total, good = folded.Semantics(doc), 0, 0
+            for _, kappa in meaning.variants():
+                total, good = total + 1, good + meaning.well_formed(kappa)
+            got, size = (total, good), None
         else:
             if method == "ganak":
                 importlib.import_module("pyganak")
@@ -183,7 +195,8 @@ def _run(method: str, d: dict, q) -> None:
             e = place_cnf.Encoding(d)
             t1 = time.perf_counter()
             n, size = len(e.names) - 1, [len(e.names) - 1, len(e.clauses)]
-            got = (ganak(e.clauses, n), ganak(e.clauses + e.wf, n)) if method == "ganak" else bdd_counts(e, method == "bdd_order")
+            got = (ganak(e.clauses, n), ganak(e.clauses + e.wf, n)) if method == "ganak" \
+                else bdd_counts(e, fixed=method == "bdd_order", by_top=method == "bdd_sched")
         t2 = time.perf_counter()
         q.put({"prepare": t1 - t0, "count": t2 - t1, "cnf": size, "got": [str(x) for x in got]})
     except MemoryError:
@@ -241,28 +254,28 @@ def point(d: dict, alive: set) -> dict:
     return row
 
 
-def main(argv: list) -> int:
+def main() -> int:
     from importlib.metadata import version
-    rows, more = [], argv == ["more"]
+    rows = []
 
     def report(shape, size, row):
         rows.append(dict({"shape": shape, "size": size}, **row))
         cell = lambda r: r if isinstance(r, str) else r.get("stopped") or f"{r['prepare']:.3f}+{r['count']:.3f}"  # noqa: E731
         print(shape, size, " ".join(f"{m}={cell(row[m])}" for m in METHODS), flush=True)
 
-    for name, path in ({} if more else CASES).items():
+    for name, path in CASES.items():
         with open(os.path.join(ROOT, path)) as f:
             report(name, None, point(yaml.safe_load(f), set(METHODS)))
-    for shape, (make, sizes) in (MORE if more else SHAPES).items():
+    for shape, (make, sizes) in SHAPES.items():
         alive = set(METHODS)
         for n in sizes:
             if alive:
                 report(shape, n, point(make(n), alive))
-    with open(os.path.join(OUT, "e3_counters_more.json" if more else "e3_counters.json"), "w") as f:
+    with open(os.path.join(OUT, "e3_counters.json"), "w") as f:
         json.dump({"limit_s": LIMIT, "memory": MEMORY, "python": platform.python_version(), "cpus": os.cpu_count(),
                    "pyganak": version("pyganak"), "dd": version("dd"), "rows": rows}, f, indent=1)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

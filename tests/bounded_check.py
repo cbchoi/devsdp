@@ -20,6 +20,8 @@ check_document(d) 는 파이썬 사전으로 준 문서 하나에서 다음을 �
       병합체는 Dec 가 비지 않았거나 Amb 이고, 둘은 함께 성립하지 않는다.
   (6) 정의 9 와 10.  unfold.py 가 만든 나무와 변이가, 글에서 옮겨 적은 T(D) 와 (T(D), Psi(D)) 의 변이
       (bounded_literal.py) 와 같다.
+  (7) 정리 6.  folded.analyze 가 변이를 열거하지 않고 낸 것(변이 수, 변이가 있는 변수 값, 어떤 변이와 어떤 핵 적격 변이에서
+      일어난 일들, 부적격의 원인)이 열거한 변이에서 본 것과 같다. 일에는 고른 선택지와 정할 수 없는 구성요소가 든다.
 
 (통계, 실패들)을 낸다. 실패는 (검사, 글)의 목록이고 모두 성립하면 비어 있다.
 독립된 검토에서 만든 것을 저장소로 옮겼다.
@@ -250,6 +252,31 @@ def check_clusters(doc, s, functions, stats, fail) -> None:
                     fail("T2-amb", f"{where}: Amb {amb} 글의 계산 {want_amb}")
 
 
+def seen_in(doc, s, variants) -> tuple:
+    """변이들 (sigma, kappa, 핵 적격인가) 을 돌아보고 folded.analyze 가 낼 것을 모은다.
+    (어떤 변이에서 일어난 일들, 어떤 핵 적격 변이에서 일어난 일들, 변수마다 (변이가 있는 값들, 핵 적격 변이가 있는 값들))"""
+    some, good = set(), set()
+    values = {name: (set(), set()) for name in doc.variables}
+    for sigma, kappa, ok in variants:
+        places = [c for _, c in kappa.walk((s.root,))]
+        having = {id(c): {y for y, _ in s.candidates(c.member)} for c in places if c.state != F.GONE}
+        events = {(k, y, g, c) for _, k, y, g, c in s.choices(kappa)}
+        events |= {("stuck", c.member.name, tuple(sorted(having[id(c)]))) for c in places if c.state == F.STUCK}
+        events |= {("pushed", z) for c in places if c.state == F.SPLIT for z in having[id(c)] if z != c.owner}
+        events |= {("hidden", y) for c in places if c.state != F.GONE for y in c.member.names()
+                   if F.decompositions(doc.entities[y]) and y not in having[id(c)]}
+        if kappa.state == F.GONE:
+            events.add(F.ROOT_GONE)
+        some |= events
+        for name, v in sigma.items():
+            values[name][0].add(v)
+            if ok:
+                values[name][1].add(v)
+        if ok:
+            good |= events
+    return some, good, values
+
+
 # ---------------------------------------------------------------------------
 # 검사들
 # ---------------------------------------------------------------------------
@@ -268,6 +295,7 @@ def check_document(d: dict, functions=None) -> tuple:
         tags = [t for t in REJECTIONS if f"({t})" in str(e)]
         if tags:
             stats["rejected_by_rule"] += 1
+            stats["rejected_by_several"] += len(tags) > 1
             for t in tags:
                 stats[f"rejected_{t}"] += 1
             return stats, []
@@ -382,6 +410,23 @@ def check_document(d: dict, functions=None) -> tuple:
             fail("T3-count", f"count {got} 열거 {totals}")
     except Exception as e:                                   # noqa: BLE001
         fail("T3-raised", f"{type(e).__name__}: {e}")
+
+    # (7) 정리 6 --------------------------------------------------------------
+    try:
+        fam = F.analyze(doc, functions)
+        some, good, values = seen_in(doc, s, [(sigma, kappa, ok) for (sigma, kappa), ok in zip(listed, wf_flags)])
+        stats["events"] += len(some)
+        stats["events_not_wf"] += len(some - good)
+        if (fam.variants, fam.wellformed) != (len(listed), sum(wf_flags)):
+            fail("T6-count", f"analyze {(fam.variants, fam.wellformed)} 열거 {(len(listed), sum(wf_flags))}")
+        if fam.live != some or fam.live_wf != good:
+            fail("T6-live", f"일어난 일이 다르다. 예: {sorted((fam.live ^ some) | (fam.live_wf ^ good), key=str)[:3]}")
+        if fam.values != values:
+            fail("T6-values", f"변수 값 {fam.values} 열거 {values}")
+        if set(fam.examples) != {e for e in some if e == F.ROOT_GONE or e[0] == "stuck"}:
+            fail("T6-examples", f"부적격의 원인 {sorted(fam.examples, key=str)}")
+    except Exception as e:                                   # noqa: BLE001
+        fail("T6-raised", f"{type(e).__name__}: {e}")
 
     # (3) 고전 절차 -----------------------------------------------------------
     if not paths:

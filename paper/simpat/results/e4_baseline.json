@@ -50,5 +50,21 @@
     "ServerPool"
    ]
   }
+ },
+ "tool_format": {
+  "classic_yaml_lines": 111,
+  "classic_change": {
+   "lines_added": 12,
+   "lines_removed": 3,
+   "definitions_added": [
+    "Aggregated",
+    "Distributed"
+   ],
+   "definitions_changed": [
+    "Dual",
+    "Replicated",
+    "ServerPool"
+   ]
+  }
  }
 }
