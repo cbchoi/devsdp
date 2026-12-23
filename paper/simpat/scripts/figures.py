@@ -26,30 +26,59 @@ plt.rcParams.update({"font.size": 8, "axes.edgecolor": MUTED, "axes.labelcolor":
 
 
 def scale_figure() -> None:
-    data = json.load(open(os.path.join(RES, "e3_scale.json")))
-    fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.6))
-    for ax, shape, xlabel in zip(axes, ("pool", "chain"), ("replicas N (Leaf x 1..N)", "depth D")):
+    """네 모양에서 크기에 따른 시간. 멈춘 방법은 처음 멈춘 크기에 한도의 높이로 빈 표식을 단다."""
+    data, old = json.load(open(os.path.join(RES, "e3_counters.json"))), json.load(open(os.path.join(RES, "e3_scale.json")))
+    fig, axes = plt.subplots(2, 2, figsize=(6.6, 4.9), sharey=True)
+    series = (("family", "definition table (this work)", BLUE, "o", "-"), ("ganak", "Ganak", ORANGE, "s", "--"),
+              ("bdd", "BDD, automatic order", AQUA, "^", "-."), ("bdd_order", "BDD, order by place", AQUA, "D", ":"))
+    limit = data["limit_s"]
+    for ax, shape, xlabel in zip(axes.flat, ("pool", "chain", "twin", "wide"),
+                                 ("largest replica count n", "depth d", "depth d (2^d places)", "independent specializations k")):
         rows = [r for r in data["rows"] if r["shape"] == shape]
-        xs = [r["size"] for r in rows]
-        ax.plot(xs, [r["family"]["seconds"] for r in rows], color=BLUE, marker="o", markersize=4,
-                label="definition table (this work)")
-        en = [(r["size"], r["enumeration"]["seconds"]) for r in rows
-              if isinstance(r["enumeration"], dict) and "seconds" in r["enumeration"]]
-        ax.plot([x for x, _ in en], [t for _, t in en], color=ORANGE, marker="s", markersize=4,
-                label="unfold and enumerate")
-        cut = [r["size"] for r in rows if isinstance(r["enumeration"], dict) and "stopped" in r["enumeration"]]
-        if cut:
-            ax.axhline(data["limit_s"], color=MUTED, linewidth=0.8, linestyle=":")
-            ax.annotate(f"enumeration stopped (time or memory limit) at size {cut[0]}", (xs[0], data["limit_s"]),
-                        xytext=(0, 3), textcoords="offset points", color=MUTED, fontsize=7)
-        ax.set_xscale("log")
+        for m, label, color, marker, style in series:
+            done = [(r["size"], r[m]["prepare"] + r[m]["count"]) for r in rows if isinstance(r[m], dict) and "count" in r[m]]
+            ax.plot([x for x, _ in done], [t for _, t in done], color=color, marker=marker, markersize=4, linewidth=1.6,
+                    linestyle=style, label=label)
+            stop = [r["size"] for r in rows if isinstance(r[m], dict) and "stopped" in r[m]]
+            if stop:
+                ax.plot([done[-1][0], stop[0]], [done[-1][1], limit], color=color, linewidth=0.8, linestyle=style)
+                ax.plot(stop[:1], [limit], color=color, marker=marker, markersize=5, markerfacecolor="white", linestyle="none")
+        en = [(r["size"], r["enumeration"]["seconds"]) for r in old["rows"] if r["shape"] == shape
+              and isinstance(r["enumeration"], dict) and "seconds" in r["enumeration"]]
+        if en:
+            ax.plot([x for x, _ in en], [t for _, t in en], color=MUTED, marker="v", markersize=4, linewidth=1.6,
+                    label="unfold and enumerate")
+        ax.axhline(limit, color=MUTED, linewidth=0.6)
         ax.set_yscale("log")
+        if shape in ("pool", "chain"):
+            ax.set_xscale("log")
         ax.set_xlabel(xlabel)
-        ax.set_ylabel("time (s), median of 3")
         ax.set_title(shape, color=INK, fontsize=8, loc="left")
-    axes[0].legend(loc="center right", fontsize=7)
-    fig.tight_layout()
+    for ax in axes[:, 0]:
+        ax.set_ylabel("time (s)")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=3, fontsize=7)
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
     fig.savefig(os.path.join(FIG, "e3_scale.pdf"))
+    plt.close(fig)
+
+
+def tandem_figure() -> None:
+    """E6: 설계마다 정답과, 종류마다의 모의 결과의 상대 오차."""
+    rows = json.load(open(os.path.join(RES, "e6_stochastic.json")))["tandem"]["rows"]
+    fig, axes = plt.subplots(1, 3, figsize=(6.6, 2.3), sharey=True)
+    for ax, level, title, color, marker in zip(axes, "DSP", ("detailed (queue and servers)", "pooled server", "fixed delay"),
+                                               (BLUE, ORANGE, AQUA), "os^"):
+        x = [r["exact"] for r in rows]
+        y = [100 * (r[level][0] / r["exact"] - 1) for r in rows]
+        e = [100 * r[level][1] / r["exact"] for r in rows]
+        ax.axhline(0, color=MUTED, linewidth=0.8)
+        ax.errorbar(x, y, yerr=e, color=color, marker=marker, markersize=3, linestyle="none", elinewidth=0.7)
+        ax.set_title(title, color=INK, fontsize=8, loc="left")
+        ax.set_xlabel("exact mean sojourn time")
+    axes[0].set_ylabel("deviation of the run (%)")
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG, "e6_tandem.pdf"))
     plt.close(fig)
 
 
@@ -80,6 +109,7 @@ def main() -> None:
     os.makedirs(FIG, exist_ok=True)
     scale_figure()
     case_figure()
+    tandem_figure()
 
 
 if __name__ == "__main__":

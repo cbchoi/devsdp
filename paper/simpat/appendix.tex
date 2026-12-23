@@ -98,11 +98,11 @@ Let $V$ be a selection of $T(D)$, $\sigma=\sigma_V$, and let $\mu$ be the merged
 \subsection{Evaluation on the definition table and Theorem~\ref{thm:folded}}
 
 Let $(K,+,\cdot,0,1)$ be a commutative semiring. A weight assigns an element of $K$ to every event at a place $q$: choosing alternative $a$ in $s$ at member $y$, $w(q,y,s,a)$; splitting by $(y,x)$, $w(q,y,x)$; having count $n$, $w(q,y,x,n)$; and being gone, atom or stuck, $w_\mathrm{g}(q)$, $w_\mathrm{a}(q)$, $w_\mathrm{s}(q)$. The weight $W(\kappa,q)$ of a component selection placed at $q$ is the product of the weights of its events. Define $\mathrm{val}_\sigma(d,q)=\sum_{\mu\in\mathrm{Mem}_\sigma(d)}\big(\prod_{(y,s,a)\text{ chosen in }\mu}w(q,y,s,a)\big)\cdot\mathrm{body}_\sigma(\mu,q)$, where $\mathrm{body}_\sigma(\mu,q)$ is $w_\mathrm{g}(q)$ if $\mu$ is removed, $w_\mathrm{a}(q)$ if it is not removed and has no candidate, and otherwise the sum of $w_\mathrm{s}(q)$, if $\mathrm{Amb}_\sigma(\mu)$, and, for every $(y,x)\in\mathrm{Dec}_\sigma(\mu)$,
-\[
+\begin{gather*}
 w(q,y,x)\prod_{p}\mathrm{val}_\sigma(\mathrm{def}(p),q/p)
-\quad\text{or}\quad
+\quad\text{or}\\
 w(q,y,x)\sum_{n}w(q,y,x,n)\prod_{i<n}\mathrm{val}_\sigma(\mathrm{def}(x),q/\mathrm{name}(x,i,n)),
-\]
+\end{gather*}
 for an aspect with parts $p$ and a multi-aspect with admissible counts $n$, respectively.
 
 \begin{lemma}[Evaluation]\label{lem:eval}

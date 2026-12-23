@@ -2,6 +2,7 @@
 % Draft for Simulation Modelling Practice and Theory. Every number in the text is a macro from numbers.tex,
 % which scripts/make_numbers.py builds from the result files in results/.
 \usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{graphicx}
 \usepackage{booktabs}
@@ -248,21 +249,21 @@ For (vii) we wrote a second encoding of the definitions as a propositional formu
 
 \paragraph{Status} We have not executed SESToPy. Its command line path creates a graphical application object and shows message boxes, and our policy for this work was not to run third-party code in the development container. A script and a continuous-integration job that run SESToPy on the examples and on probe documents for each predicted difference are prepared; their execution is pending. The predicted differences are therefore predictions from source reading, and the comparison in this paper is a comparison of what can be expressed, not of execution results.
 
-\subsection{E3: Scale}\label{sec:e3}
+\subsection{E3: Scale, and comparison with general-purpose counters}\label{sec:e3}
 
-\paragraph{Question} Do family-level analyses remain practical where enumeration does not?
+\paragraph{Question} Where does the evaluation on the definition table remain practical, and is it needed at all, given that general-purpose model counters exist?
 
-\paragraph{Method} Two generated shapes stress the two sources of growth. In \emph{pool}$(n)$ the root has a multi-aspect with counts from 1 to $n$ of a part \texttt{Leaf}; \texttt{Leaf} has one decomposition with a rule and one specialization with three kinds, one that adds nothing, one that adds a second decomposition and one that hides with \texttt{redefines: "*"}. The number of variants grows exponentially in $n$. In \emph{chain}$(d)$, each of $d$ nested definitions $E_i$ has a decomposition containing $E_{i+1}$ and a specialization with two kinds, one adding a second decomposition and one hiding everything, so that hiding and candidate sets change at every level of nesting. Both shapes have one specialization per definition; they do not stress the number of distinct grouping keys. For each size we measure the family-level analysis (variant count, well-formed count, dead options, stuck values) on the definition table, median of three runs, and enumeration through the unfolded tree, which materialises every structural selection and then filters by $\Psi(D)$, with a time limit of \EthreeLimit{}\,s and a memory limit of 3\,GiB per run. Enumeration is timed once, with memory tracing switched on, which slows it; the comparison is between orders of growth, not constant factors. Enumeration is a weak baseline: a counter on a compiled propositional encoding (for example a \#SAT solver or a d-DNNF compiler) would do much better, and we have not compared with one.
+\paragraph{Method} We count the variants and the well-formed variants of a document in five ways.
+\begin{itemize}
+\item The family-level evaluation of Theorem~\ref{thm:folded}.
+\item The place encoding of Appendix~\ref{app:place}, counted by Ganak \citep{sharma2019ganak,soos2025ganak}, once for each of the two numbers.
+\item The same encoding compiled to a binary decision diagram (BDD) with the CUDD library and automatic reordering of variables.
+\item The same with a fixed order that keeps the variables of a place together and visits the places depth first. We added this variant after seeing that the automatic order was slow, to find out whether the order was the reason. It favours the general-purpose method.
+\item Unfolding the tree and enumerating the selections that satisfy $\Psi(D)$.
+\end{itemize}
+Four generated shapes vary what each method depends on. In \emph{pool}$(n)$ a multi-aspect has 1 to $n$ replicas of a part with a rule, two decompositions and three kinds, one of which hides. In \emph{chain}$(d)$ definitions are nested $d$ deep, and at each level one kind adds a decomposition and one hides everything. In \emph{twin}$(d)$ every definition has two parts of the next definition, so that $d$ definitions describe $2^d$ places; we expected this shape to favour our method. In \emph{wide}$(k)$ one definition has $k$ independent specializations with one alternative each that adds a decomposition, so that the grouping key takes $2^k$ values; we expected this shape to be bad for our method and included it for that reason. We also use four cases from our repository: the processing system of E4, a sensor field, the serial line of E6 and a feedback control loop. Each run has a limit of 60\,s, including the construction of the encoding, and of 3\,GiB. Times are the median of three runs, or one run if it takes more than 20\,s. Enumeration was measured earlier with the same limits on pool and chain only. Before the measurement we fixed the rule that we would not claim scale as a contribution if Ganak reached the sizes that our method reaches on pool and chain.
 
-\paragraph{Results} Figure~\ref{fig:e3} shows time against size. For pool, enumeration finishes up to $n=\EthreePoolEnumLast{}$ (\EthreePoolEnumLastVariants{} variants in \EthreePoolEnumLastSeconds{}\,s) and is stopped by the time limit at $n=\EthreePoolEnumCut{}$, where the unfolded tree has \EthreePoolEnumCutStructural{} structural selections for \EthreePoolEnumCutVariants{} variants; the family-level analysis needs \EthreePoolFamAtEnumLast{}\,s at $n=\EthreePoolEnumLast{}$ and \EthreePoolMaxSeconds{}\,s at $n=\EthreePoolMax{}$, where the variant count has \EthreePoolMaxDigits{} digits, with a peak of \EthreePoolMaxMB{}\,MB of traced memory. For chain, enumeration finishes up to depth \EthreeChainEnumLast{} (\EthreeChainEnumLastVariants{} variants, \EthreeChainEnumLastSeconds{}\,s) and is stopped by the memory limit at depth \EthreeChainEnumCut{}, where the unfolded tree has \EthreeChainEnumCutStructural{} structural selections for \EthreeChainEnumCutVariants{} variants: most selections of the unfolded tree violate $\Psi(D)$, and enumeration pays for them; the family-level analysis handles depth \EthreeChainMax{} in \EthreeChainMaxSeconds{}\,s.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{figures/e3_scale.pdf}
-\caption{E3: time of the family-level analysis and of enumeration against size, for the pool and chain shapes (log scale). Missing enumeration points were stopped by the time or memory limit.}\label{fig:e3}
-\end{figure}
-
-\paragraph{Limits} The shapes are synthetic. They exercise the parameters of Theorem~\ref{thm:folded}(b) separately; a document in which many specializations are independently selectable under one definition has many keys and the analysis grows with them, as Theorem~\ref{thm:folded}(c) says it must in the worst case. We did not construct such a stress case.
+%E3RESULTS
 
 \subsection{E4: Application case and modelling effort}\label{sec:e4}
 
