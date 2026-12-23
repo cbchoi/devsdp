@@ -8,6 +8,7 @@ tests/test_paper_numbers.py 가 --check 와 같은 일을 한다.
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 
@@ -23,6 +24,20 @@ def thousands(n) -> str:
 def load(name):
     path = os.path.join(RES, name)
     return json.load(open(path)) if os.path.exists(path) else None
+
+
+def quantile(n: int, p: float, q: float) -> int:
+    """이항분포 Bin(n, p) 의 q 분위수. P(X <= k) 가 q 이상인 가장 작은 k."""
+    total = 0.0
+    for k in range(n + 1):
+        total += math.comb(n, k) * p ** k * (1 - p) ** (n - k)
+        if total >= q:
+            return k
+    return n
+
+
+def seconds(x: float) -> str:
+    return f"{x:.3f}" if x < 0.1 else f"{x:.2f}" if x < 10 else f"{x:.0f}"
 
 
 def macros() -> dict:
@@ -81,6 +96,53 @@ def macros() -> dict:
                 out[f"Ethree{key}EnumCutVariants"] = thousands(cut[0]["family"]["variants"])
             out[f"Ethree{key}EnumLastStructural"] = thousands(done[-1]["enumeration"]["structural"])
             out[f"Ethree{key}FamAtEnumLast"] = f"{done[-1]['family']['seconds']:.3f}"
+    e3c = load("e3_counters.json")
+    if e3c:
+        names = (("family", "Fam"), ("ganak", "Ganak"), ("bdd", "Bdd"), ("bdd_order", "BddOrder"))
+        spent = lambda c: c["prepare"] + c["count"]                                     # noqa: E731
+        for shape in ("pool", "chain", "twin", "wide"):
+            rows = [r for r in e3c["rows"] if r["shape"] == shape]
+            for m, name in names:                    # 한도 안에 끝난 가장 큰 크기, 그때의 시간, 그다음 크기에서 멈춘 까닭
+                done = [r for r in rows if isinstance(r[m], dict) and "count" in r[m]]
+                key = f"Ethreec{shape.capitalize()}{name}"
+                out[key + "Max"] = thousands(done[-1]["size"])
+                out[key + "Seconds"] = seconds(spent(done[-1][m]))
+                stop = [r for r in rows if isinstance(r[m], dict) and "stopped" in r[m]]
+                out[key + "Why"] = stop[0][m]["stopped"] if stop else "none"
+            out[f"Ethreec{shape.capitalize()}Largest"] = thousands(rows[-1]["size"])
+        for case in ("processing", "wsn", "tandem", "feedback"):
+            row = next(r for r in e3c["rows"] if r["shape"] == case)
+            for m, name in names:
+                c = row[m]
+                out[f"Ethreec{case.capitalize()}{name}"] = seconds(spent(c)) if "count" in c else c["stopped"]
+            got = next(row[m]["got"] for m, _ in names if "got" in row[m])
+            out[f"Ethreec{case.capitalize()}Variants"] = thousands(got[0]) if got[0].isdigit() else got[0]
+    e6 = load("e6_stochastic.json")
+    if e6:
+        t, w = e6["tandem"], e6["wsn"]
+        rows = t["rows"]
+        k = len(rows)
+        out.update({"EsixReps": str(e6["reps"]), "EsixJobs": thousands(t["jobs"]), "EsixWarm": thousands(t["warmup"]),
+                    "EsixLoad": str(t["load"]), "EsixDesigns": str(k), "EsixRuns": thousands(t["runs"]),
+                    "EsixDiffers": str(t["differs_from_recursion"]), "EsixVariants": thousands(t["variants"][0]),
+                    "EsixLimit": str(quantile(k, 0.05, 0.99)), "EsixEvents": thousands(sum(t["events"].values())),
+                    "EsixWsnRuns": thousands(w["runs"]), "EsixWsnEvents": str(w["events"]),
+                    "EsixWsnVariants": thousands(w["variants"][0]), "EsixWsnPoints": str(len(w["rows"]))})
+        best = min(range(k), key=lambda i: rows[i]["exact"])
+        for level, name in (("D", "D"), ("S", "S"), ("P", "P")):
+            err = [(r[level][0] - r["exact"]) / r["exact"] for r in rows]
+            pick = min(range(k), key=lambda i: rows[i][level][0])
+            out[f"Esix{name}Miss"] = str(sum(abs(r[level][0] - r["exact"]) > r[level][1] for r in rows))
+            out[f"Esix{name}MeanErr"] = f"{100 * sum(err) / k:.1f}"
+            out[f"Esix{name}MaxErr"] = f"{100 * max(map(abs, err)):.1f}"
+            out[f"Esix{name}Rank"] = str(1 + sum(r["exact"] < rows[pick]["exact"] for r in rows))
+            out[f"Esix{name}Loss"] = f"{100 * (rows[pick]['exact'] / rows[best]['exact'] - 1):.1f}"
+        inner = [r for r in w["rows"] if 0.0 < r["exact"] < 1.0]
+        edge = [r for r in w["rows"] if not 0.0 < r["exact"] < 1.0]
+        out.update({"EsixWsnInner": str(len(inner)), "EsixWsnLimit": str(quantile(len(inner), 0.05, 0.99)),
+                    "EsixWsnMiss": str(sum(abs(r["sim"][0] - r["exact"]) > r["sim"][1] for r in inner)),
+                    "EsixWsnEdge": str(len(edge)), "EsixWsnEdgeEqual": str(sum(r["sim"][0] == r["exact"] for r in edge)),
+                    "EsixWsnMaxErr": f"{max(abs(r['sim'][0] - r['exact']) for r in inner):.3f}"})
     e4 = load("e4_runs.json")
     e4e = load("e4_effort.json")
     base = load("e4_baseline.json")

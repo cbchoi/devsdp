@@ -16,7 +16,7 @@
 | sestopy | SESToPy 저장소, 커밋 28ec67d | 소스를 읽음 | 실행하지 않았다 |
 | normative | 저장소의 theory.md 판 0.6 | 원문 | 공개 위치는 사용 허가를 정한 뒤 |
 | thum2014classification | Thüm et al. (2014). ACM CSUR 47(1) | 원문 | |
-| modelica38 | Modelica 언어 명세, 개발판 | 원문(해당 장) | 키 이름과 달리 3.8판이 아니다. 투고 전에 발행판으로 바꾼다 |
+| modelica38 | Modelica 언어 명세, 3.8 개발판(커밋 c6640db) | 원문(7.1절에서 7.4절) | 발행판이 아니다. 선택적 모델 확장은 3.6판에 들어갔다고 검색 결과가 말한다. 투고 전에 발행판으로 바꾼다 |
 | zeigler2000theory | Zeigler et al. (2000). Theory of M&S, 2판 | 열지 못함 | 표준 교재. 서지 사항은 기억에 의한 것 |
 | zeigler2013guide | Zeigler, Sarjoughian (2013). Springer | 열지 못함 | 장 제목만 확인 |
 | schobbens2007generic | Schobbens et al. (2007) | 초록 | |
@@ -25,6 +25,13 @@
 | kimmig2017amc | Kimmig et al. (2017) | 초록 | |
 | goodman1999semiring | Goodman (1999) | 초록 | |
 | mueller2024cardinality | Mueller et al. (2024) | 초록 | |
-| bak2016clafer | Bąk et al. (2016) | 초록 | 쪽 번호 없음. clafer 사이 상속을 말한 것은 다른 문헌을 거쳐 안 것이다 |
-| clarke2015adm | Clarke et al. (2015) | 초록 | 쪽 번호 없음 |
-| sysml2 | OMG SysML v2 | 열지 못함 | 튜토리얼을 거쳐 안 것이다. 연도와 판을 확인해야 한다 |
+| bak2016clafer | Bąk et al. (2016). SoSyM 15(3) | 초록 | 원문은 이 환경의 망에서 막혔다. 상속에 관한 말은 아래 claferdoc에 기댄다 |
+| claferdoc | Clafer 컴파일러 저장소, 커밋 2e7ac7e. `doc/CheatSheet.md`, `CHANGES.md`, `test/positive/groupCardInheritance.cfr` | 원문(해당 곳) | 도구는 돌리지 않았다 |
+| clarke2015adm | Clarke et al. (2015). MSCS 25(3) | 초록 | 원문은 이 환경의 망에서 막혔다. 본문에 초록만 읽었다고 적었다. 투고 전에 원문을 읽고 그 문장을 고친다 |
+| sysml2 | OMG SysML v2.1 Beta 2, Part 1 (2026-07판, 저장소 커밋 15e8a46) | 원문(7.6.7절과 variation의 제약) | 발행판(2.0)이 아니다. 투고 전에 발행판에서 같은 문장을 확인한다 |
+| kerml | OMG KerML 1.1 Beta 2 (같은 저장소) | 원문(7.3.2.1절, 7.3.4.5절) | 위와 같다 |
+| buerger2019selective | Bürger (2019). Modelica 학회 | 초록(검색 결과) | 언어의 규칙은 modelica38의 7.4절을 읽었다 |
+| sharma2019ganak | Sharma et al. (2019). IJCAI | 초록 | 확률적 캐시에 관한 말은 도구의 README를 읽었다 |
+| soos2025ganak | Soos, Meel (2025). CAV | 초록 | 쪽 번호는 저자의 목록에서 옮겼다 |
+| sundermann2023sharpsat | Sundermann et al. (2023). EMSE 28:29 | 초록 | 공개 논문이나 이 환경의 망에서 막혔다 |
+| mendonca2008bdd | Mendonça et al. (2008). GPCE | 초록 | 변수 순서에 민감하다는 말은 검색 결과의 발췌에서 읽었다 |

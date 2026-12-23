@@ -1,6 +1,6 @@
 """실험 E6: 족에서 고른 변이를 확률적으로 돌려 따로 구한 정답과 견준다 (revision_plan.md 2.4절).
 
-1. 직렬 공정(research/fidelity/cases/tandem.ses.yaml). 도착 간격과 처리 시간이 지수 분포다. 정답은 단마다 M/M/c 의 평균
+1. 직렬 공정(cases/tandem_oo.ses.yaml. 단을 모델 하나로 접는 S 와 P 가 물려받은 분해를 가린다). 도착 간격과 처리 시간이 지수 분포다. 정답은 단마다 M/M/c 의 평균
    체류 시간의 합이다(Burke 의 정리). 단마다 종류 셋(복제한 서버 D, 묶음 S, 지연 P)을 저마다 돌린다. 실행마다 일감의
    나가는 시각을 엔진을 쓰지 않는 재귀식(line.recursion)과 눈금까지 견준다.
 2. 센서장(packs/wsn). 사건이 센서장에 고르게 떨어진다. 정답은 감지 거리 안에 센서가 있는 격자점의 비율이다.
@@ -31,6 +31,7 @@ from ses_core import executor as X  # noqa: E402
 from ses_core.decisions import DecisionSet  # noqa: E402
 
 OUT = os.path.join(ROOT, "paper", "simpat", "results")
+engines.DOC = load_ses(os.path.join(ROOT, "paper", "simpat", "cases", "tandem_oo.ses.yaml"))   # 가림을 쓰는 사례로 바꿔 끼운다
 REPS, JOBS, WARM, LOAD = 20, 20_000, 5_000, 1.2
 T19 = 2.093024                               # t 분포의 97.5% 분위수, 자유도 19
 SENSORS, REACH, FIELD, EVENTS = (50, 100, 200, 500, 1000), (20, 40, 80), (100, 500, 1000), 200

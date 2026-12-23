@@ -316,6 +316,12 @@
 | Madelaine, E. et al. (2015). Verifying the correct composition of distributed components: Formalisation and Tool. arXiv:1502.03515. | 초록 | https://arxiv.org/pdf/1502.03515 |
 | SEI Technical Note 07tn047 on modeling system families with AADL (author as I recall P. Feiler; not shown in the search result). | 다른 문헌을 거쳐 | https://people.computing.clemson.edu/~johnmc/courses/cpsc875/resources/07tn047.pdf |
 | SAE AS5506 (AADL standard), connections section. | 찾지 못함 | https://saemobilus.sae.org/standards/as5506-architecture-analysis-design-language-aadl |
+| OMG (2026). SysML v2.1 Beta 2 Part 1 (section 7.6.7, validateDefinitionVariationSpecialization) and KerML 1.1 Beta 2 (7.3.2.1, 7.3.4.5), release repository commit 15e8a46. | 원문 | https://github.com/Systems-Modeling/SysML-v2-Release |
+| Clafer compiler (2026). doc/CheatSheet.md, CHANGES.md, test/positive/groupCardInheritance.cfr (commit 2e7ac7e). | 원문 | https://github.com/gsdlab/clafer |
+| Modelica Association (2026). Modelica Language Specification 3.8-dev, section 7.4 Selective Model Extension (commit c6640db). | 원문 | https://github.com/modelica/ModelicaSpecification |
+| Bürger, C. (2019). Modelica language extensions for practical non-monotonic modelling: on the need for selective model extension. 13th Int. Modelica Conference, 277-288. | 초록 | https://doi.org/10.3384/ecp19157277 |
+| Sundermann, C. et al. (2023). Evaluating state-of-the-art #SAT solvers on industrial configuration spaces. Empirical Software Engineering 28:29. | 초록 | https://doi.org/10.1007/s10664-022-10265-9 |
+| Soos, M., Meel, K.S. (2025). Engineering an Efficient Probabilistic Exact Model Counter. CAV 2025, 72-91; with the README of the solver. | 초록 | https://github.com/meelgroup/ganak |
 | OMG SysML v2 variability (variation, variant), via a tutorial. | 다른 문헌을 거쳐 | https://wrwei.github.io/tutorials/sysml/SysMLv2_Module8_Variability_EN.html |
 
 ### 8.6 나무 문법과 지식 컴파일
