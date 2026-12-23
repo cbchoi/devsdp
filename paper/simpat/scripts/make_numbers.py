@@ -127,6 +127,7 @@ def macros() -> dict:
                     "EsixDiffers": str(t["differs_from_recursion"]), "EsixVariants": thousands(t["variants"][0]),
                     "EsixLimit": str(quantile(k, 0.05, 0.99)), "EsixEvents": thousands(sum(t["events"].values())),
                     "EsixWsnRuns": thousands(w["runs"]), "EsixWsnEvents": str(w["events"]),
+                    "EsixWsnFewest": thousands(min(r["sensors"] for r in w["rows"])), "EsixWsnMost": thousands(max(r["sensors"] for r in w["rows"])),
                     "EsixWsnVariants": thousands(w["variants"][0]), "EsixWsnPoints": str(len(w["rows"]))})
         best = min(range(k), key=lambda i: rows[i]["exact"])
         for level, name in (("D", "D"), ("S", "S"), ("P", "P")):

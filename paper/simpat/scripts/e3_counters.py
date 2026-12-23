@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import multiprocessing
 import os
@@ -152,9 +153,9 @@ def _run(method: str, d: dict, q) -> None:
             got, size = folded.count(doc), None
         else:
             if method == "ganak":
-                import pyganak  # noqa: F401
+                importlib.import_module("pyganak")
             else:
-                from dd import cudd  # noqa: F401
+                importlib.import_module("dd.cudd")
             t0 = time.perf_counter()
             e = place_cnf.Encoding(d)
             t1 = time.perf_counter()

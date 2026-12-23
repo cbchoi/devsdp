@@ -26,23 +26,24 @@ plt.rcParams.update({"font.size": 8, "axes.edgecolor": MUTED, "axes.labelcolor":
 
 
 def scale_figure() -> None:
-    """네 모양에서 크기에 따른 시간. 멈춘 방법은 처음 멈춘 크기에 한도의 높이로 빈 표식을 단다."""
+    """네 모양에서 크기에 따른 시간. 멈춘 방법은 처음 멈춘 크기에, 한도의 선 위에 빈 표식을 단다."""
     data, old = json.load(open(os.path.join(RES, "e3_counters.json"))), json.load(open(os.path.join(RES, "e3_scale.json")))
     fig, axes = plt.subplots(2, 2, figsize=(6.6, 4.9), sharey=True)
     series = (("family", "definition table (this work)", BLUE, "o", "-"), ("ganak", "Ganak", ORANGE, "s", "--"),
               ("bdd", "BDD, automatic order", AQUA, "^", "-."), ("bdd_order", "BDD, order by place", AQUA, "D", ":"))
     limit = data["limit_s"]
     for ax, shape, xlabel in zip(axes.flat, ("pool", "chain", "twin", "wide"),
-                                 ("largest replica count n", "depth d", "depth d (2^d places)", "independent specializations k")):
+                                 ("largest replica count n", "depth d", "depth d ($2^d$ places)", "independent specializations k")):
         rows = [r for r in data["rows"] if r["shape"] == shape]
-        for m, label, color, marker, style in series:
+        for k, (m, label, color, marker, style) in enumerate(series):
             done = [(r["size"], r[m]["prepare"] + r[m]["count"]) for r in rows if isinstance(r[m], dict) and "count" in r[m]]
             ax.plot([x for x, _ in done], [t for _, t in done], color=color, marker=marker, markersize=4, linewidth=1.6,
                     linestyle=style, label=label)
             stop = [r["size"] for r in rows if isinstance(r[m], dict) and "stopped" in r[m]]
             if stop:
-                ax.plot([done[-1][0], stop[0]], [done[-1][1], limit], color=color, linewidth=0.8, linestyle=style)
-                ax.plot(stop[:1], [limit], color=color, marker=marker, markersize=5, markerfacecolor="white", linestyle="none")
+                top = limit * 1.7 ** (k + 1)             # 같은 크기에서 멈춘 방법들이 겹치지 않게 한도의 선 위에 층을 둔다
+                ax.plot([done[-1][0], stop[0]], [done[-1][1], top], color=color, linewidth=0.8, linestyle=style)
+                ax.plot(stop[:1], [top], color=color, marker=marker, markersize=5, markerfacecolor="white", linestyle="none")
         en = [(r["size"], r["enumeration"]["seconds"]) for r in old["rows"] if r["shape"] == shape
               and isinstance(r["enumeration"], dict) and "seconds" in r["enumeration"]]
         if en:

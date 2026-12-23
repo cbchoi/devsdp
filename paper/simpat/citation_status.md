@@ -35,3 +35,5 @@
 | soos2025ganak | Soos, Meel (2025). CAV | 초록 | 쪽 번호는 저자의 목록에서 옮겼다 |
 | sundermann2023sharpsat | Sundermann et al. (2023). EMSE 28:29 | 초록 | 공개 논문이나 이 환경의 망에서 막혔다 |
 | mendonca2008bdd | Mendonça et al. (2008). GPCE | 초록 | 변수 순서에 민감하다는 말은 검색 결과의 발췌에서 읽었다 |
+| burke1956output | Burke (1956). Operations Research 4(6) | 서지와 정리의 내용만(검색 결과) | 원문은 열지 못했다. M/M/c의 출력이 푸아송 과정이라는 표준 결과를 인용한다 |
+| sakasegawa1977approximation | Sakasegawa (1977). AISM 29(1) | 서지만(검색 결과) | 원문은 열지 못했다. 다중 서버의 꼴은 기억에 의한 것이다. E6에서 M/M/c의 정답과의 차이를 수로 적으므로 결론은 이 식의 출처에 기대지 않는다. 투고 전에 원문을 확인한다 |
