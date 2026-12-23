@@ -40,6 +40,23 @@ def seconds(x: float) -> str:
     return f"{x:.3f}" if x < 0.1 else f"{x:.2f}" if x < 10 else f"{x:.0f}"
 
 
+def own_exact(design: list, level: str, load: float, lam: float = 1.0) -> float:
+    """E6 의 접은 종류가 자기 모델로서 가지는 평균 체류 시간. 식을 여기에 따로 적는다. 모의에 쓴 코드(line.py)를 부르지 않는다.
+
+    S: 평균 처리 시간이 tau/c 인 M/M/1 뒤에 고정 지연 tau(c-1)/c. 지수 서버의 출력은 푸아송이고 고정 지연은 그것을 옮길 뿐이다.
+    P: 평균 처리 시간에 Sakasegawa 의 평균 대기 시간을 더한 상수. 지수 분포라 변동계수의 제곱은 1이다.
+    """
+    total = 0.0
+    for (c, kind), work in zip(design, (1.0, 1.5, 0.75)):
+        tau = load * work / {"slow": 1.0, "fast": 2.0}[kind]
+        rho = lam * tau / c
+        if level == "S":
+            total += tau / c / (1.0 - rho) + tau * (c - 1) / c
+        else:
+            total += tau + tau / c * rho ** (math.sqrt(2.0 * (c + 1)) - 1.0) / (1.0 - rho)
+    return total
+
+
 def macros() -> dict:
     out = {}
     b = load("e1_bounded.json")
@@ -129,15 +146,23 @@ def macros() -> dict:
                     "EsixWsnRuns": thousands(w["runs"]), "EsixWsnEvents": str(w["events"]),
                     "EsixWsnFewest": thousands(min(r["sensors"] for r in w["rows"])), "EsixWsnMost": thousands(max(r["sensors"] for r in w["rows"])),
                     "EsixWsnVariants": thousands(w["variants"][0]), "EsixWsnPoints": str(len(w["rows"]))})
-        best = min(range(k), key=lambda i: rows[i]["exact"])
-        for level, name in (("D", "D"), ("S", "S"), ("P", "P")):
-            err = [(r[level][0] - r["exact"]) / r["exact"] for r in rows]
+        own = {"D": [r["exact"] for r in rows], "S": [own_exact(r["design"], "S", t["load"]) for r in rows],
+               "P": [own_exact(r["design"], "P", t["load"]) for r in rows]}           # 종류마다 자기 모델의 정답
+        for level in ("D", "S", "P"):
+            gap = [(x - r["exact"]) / r["exact"] for x, r in zip(own[level], rows)]         # 접은 종류의 어긋남. 모의가 아니라 정답끼리
+            off = [abs(r[level][0] - x) / x for x, r in zip(own[level], rows)]              # 모의와 자기 정답의 차이
             pick = min(range(k), key=lambda i: rows[i][level][0])
-            out[f"Esix{name}Miss"] = str(sum(abs(r[level][0] - r["exact"]) > r[level][1] for r in rows))
-            out[f"Esix{name}MeanErr"] = f"{100 * sum(err) / k:.1f}"
-            out[f"Esix{name}MaxErr"] = f"{100 * max(map(abs, err)):.1f}"
-            out[f"Esix{name}Rank"] = str(1 + sum(r["exact"] < rows[pick]["exact"] for r in rows))
-            out[f"Esix{name}Loss"] = f"{100 * (rows[pick]['exact'] / rows[best]['exact'] - 1):.1f}"
+            out[f"Esix{level}GapMean"] = f"{100 * sum(map(abs, gap)) / k:.1f}"
+            out[f"Esix{level}GapMax"] = f"{100 * max(map(abs, gap)):.1f}"
+            out[f"Esix{level}OffMean"] = f"{100 * sum(off) / k:.1f}"
+            out[f"Esix{level}OffMax"] = f"{100 * max(off):.1f}"
+            out[f"Esix{level}Rank"] = str(1 + sum(r["exact"] < rows[pick]["exact"] for r in rows))
+            if level != "P":                             # 지연은 모든 일감이 같은 시간을 머물러 구간의 폭이 0이다
+                out[f"Esix{level}Miss"] = str(sum(abs(r[level][0] - x) > r[level][1] for x, r in zip(own[level], rows)))
+                out[f"Esix{level}WidthMax"] = f"{100 * max(r[level][1] / x for x, r in zip(own[level], rows)):.1f}"
+        assert max(abs(r["P"][0] - x) / x for x, r in zip(own["P"], rows)) < 1e-6
+        out["EsixMissBoth"] = str(sum(all(abs(r[v][0] - own[v][i]) > r[v][1] for v in "DS") for i, r in enumerate(rows)))
+        out["EsixUtilMax"] = f"{max(r['utilisation'] for r in rows):.2f}"
         inner = [r for r in w["rows"] if 0.0 < r["exact"] < 1.0]
         edge = [r for r in w["rows"] if not 0.0 < r["exact"] < 1.0]
         out.update({"EsixWsnInner": str(len(inner)), "EsixWsnLimit": str(quantile(len(inner), 0.05, 0.99)),

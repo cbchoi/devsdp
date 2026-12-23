@@ -10,7 +10,9 @@
 준비(문서를 읽거나 부호화하는 일)와 세는 일의 시간을 따로 잰다. 점 하나는 따로 띄운 프로세스에서 LIMIT 초와 MEMORY 바이트
 안에서 돈다. 한도를 넘긴 방법은 그 모양의 더 큰 크기를 돌리지 않는다.
 
-준비: pip install pyganak==2.11.0 dd==0.6.0     쓰는 법: python paper/simpat/scripts/e3_counters.py
+준비: pip install pyganak==2.11.0 dd==0.6.0
+쓰는 법: python paper/simpat/scripts/e3_counters.py         results/e3_counters.json
+        python paper/simpat/scripts/e3_counters.py more    검토 뒤에 더한 두 모양만. results/e3_counters_more.json
 """
 
 from __future__ import annotations
@@ -60,6 +62,27 @@ def wide(k: int) -> dict:
     return {"ses": "1.0", "name": "R", "entities": ents}
 
 
+def variables(m: int) -> dict:
+    """부분 m 개. 부분마다 분해 하나가 있고 그 규칙이 저마다 다른 두 값짜리 변수를 본다. 배정이 2의 m 제곱이다."""
+    ents = {"R": {"root": True, "aspects": {"d": {"parts": [f"C{i}" for i in range(m)]}}}, "P": {}}
+    for i in range(m):
+        ents[f"C{i}"] = {"aspects": {f"a{i}": {"parts": ["P"], "rule": {"var": f"v{i}", "eq": 1}}}}
+    return {"ses": "1.0", "name": "R", "entities": ents, "variables": {f"v{i}": {"type": "int", "range": [1, 2]} for i in range(m)}}
+
+
+def linked(k: int) -> dict:
+    """부분 k 개에 specialization 이 하나씩. 앞 부분의 고름이 다음 부분의 고름을 요구하는 제약 k-1 개. 선택 원자가 k 개다."""
+    ents = {"R": {"root": True, "aspects": {"d": {"parts": [f"C{i}" for i in range(k)]}}}}
+    for i in range(k):
+        ents[f"C{i}"] = {"specializations": {f"s{i}": {"alternatives": [f"A{i}", f"B{i}"]}}}
+        ents[f"A{i}"], ents[f"B{i}"] = {"extends": f"C{i}"}, {"extends": f"C{i}"}
+    rules = [{"name": f"c{i}", "when": {"selected": f"C{i}/s{i}=A{i}"}, "require": {"selected": f"C{i + 1}/s{i + 1}=A{i + 1}"}}
+             for i in range(k - 1)]
+    return {"ses": "1.0", "name": "R", "entities": ents, "constraints": rules}
+
+
+MORE = {"variables": (variables, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 40, 80]),
+        "linked": (linked, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 40, 80])}
 SHAPES = {"pool": (pool, [1, 3, 10, 30, 100, 300, 1000, 3000, 10000]),
           "chain": (chain, [1, 5, 10, 20, 40, 80, 160, 320]),
           "twin": (twin, list(range(1, 23))),
@@ -218,28 +241,28 @@ def point(d: dict, alive: set) -> dict:
     return row
 
 
-def main() -> int:
+def main(argv: list) -> int:
     from importlib.metadata import version
-    rows = []
+    rows, more = [], argv == ["more"]
 
     def report(shape, size, row):
         rows.append(dict({"shape": shape, "size": size}, **row))
         cell = lambda r: r if isinstance(r, str) else r.get("stopped") or f"{r['prepare']:.3f}+{r['count']:.3f}"  # noqa: E731
         print(shape, size, " ".join(f"{m}={cell(row[m])}" for m in METHODS), flush=True)
 
-    for name, path in CASES.items():
+    for name, path in ({} if more else CASES).items():
         with open(os.path.join(ROOT, path)) as f:
             report(name, None, point(yaml.safe_load(f), set(METHODS)))
-    for shape, (make, sizes) in SHAPES.items():
+    for shape, (make, sizes) in (MORE if more else SHAPES).items():
         alive = set(METHODS)
         for n in sizes:
             if alive:
                 report(shape, n, point(make(n), alive))
-    with open(os.path.join(OUT, "e3_counters.json"), "w") as f:
+    with open(os.path.join(OUT, "e3_counters_more.json" if more else "e3_counters.json"), "w") as f:
         json.dump({"limit_s": LIMIT, "memory": MEMORY, "python": platform.python_version(), "cpus": os.cpu_count(),
                    "pyganak": version("pyganak"), "dd": version("dd"), "rows": rows}, f, indent=1)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

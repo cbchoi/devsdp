@@ -37,3 +37,8 @@
 | mendonca2008bdd | Mendonça et al. (2008). GPCE | 초록 | 변수 순서에 민감하다는 말은 검색 결과의 발췌에서 읽었다 |
 | burke1956output | Burke (1956). Operations Research 4(6) | 서지와 정리의 내용만(검색 결과) | 원문은 열지 못했다. M/M/c의 출력이 푸아송 과정이라는 표준 결과를 인용한다 |
 | sakasegawa1977approximation | Sakasegawa (1977). AISM 29(1) | 서지만(검색 결과) | 원문은 열지 못했다. 다중 서버의 꼴은 기억에 의한 것이다. E6에서 M/M/c의 정답과의 차이를 수로 적으므로 결론은 이 식의 출처에 기대지 않는다. 투고 전에 원문을 확인한다 |
+| chow1994pdevs | Chow, Zeigler (1994). WSC | 서지만(검색 결과) | 병렬 DEVS의 원전으로만 인용한다 |
+| bryant1986graph | Bryant (1986). IEEE TC C-35(8) | 서지만(검색 결과) | BDD의 원전으로만 인용한다 |
+| kleinrock1975queueing | Kleinrock (1975). Queueing Systems 1 | 서지만(검색 결과) | M/M/c의 표준 식. 쓴 식은 E6의 검토에서 따로 확인한다 |
+| pyevsim | pyevsim 1.1.7 | 설치된 묶음 | 저자 표기를 책임자가 정한다 |
+| ddcudd | dd 0.6.0 (CUDD) | 설치된 묶음 | CUDD 자체의 인용 형식은 확인하지 못했다 |
