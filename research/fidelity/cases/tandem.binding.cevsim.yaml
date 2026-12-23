@@ -1,0 +1,23 @@
+# tandem.ses.yaml 을 모델베이스에 잇는다. 같은 이름의 모듈이 Python(공통 모델 기반)과 C++(cevsim 고유 모델)에 있다.
+# 시간 단위 1은 눈금 하나다. 시간 1(평균 도착 간격)이 눈금 1,000,000이다.
+binding: "1.0"
+executor: cevsim
+target: Tandem
+time_unit: 1.0
+
+map:
+  Source: {module: Source}
+  Sink: {module: Sink}
+  Buffer: {module: Buffer}
+  Slow1: {module: Server}
+  Fast1: {module: Server}
+  Pooled1: {module: Pooled}
+  DelayOnly1: {module: DelayOnly}
+  Slow2: {module: Server}
+  Fast2: {module: Server}
+  Pooled2: {module: Pooled}
+  DelayOnly2: {module: DelayOnly}
+  Slow3: {module: Server}
+  Fast3: {module: Server}
+  Pooled3: {module: Pooled}
+  DelayOnly3: {module: DelayOnly}

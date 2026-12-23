@@ -1,0 +1,266 @@
+{
+ "servers": [
+  {
+   "n": 1,
+   "rho": 0.6,
+   "steps": 1,
+   "events_D_over_S": 2.1265,
+   "events_directed_over_S": 2.1265,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 1.857258204862423,
+   "cpu_exact_over_S": 1.0316059471043892,
+   "cpu_ms": {
+    "D": 1.1846020000000346,
+    "S": 0.6378230000000373,
+    "Exact": 0.6579820000000014
+   }
+  },
+  {
+   "n": 2,
+   "rho": 0.6,
+   "steps": 1,
+   "events_D_over_S": 2.503,
+   "events_directed_over_S": 2.128,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 2.1860737773947383,
+   "cpu_exact_over_S": 1.0567479159753739,
+   "cpu_ms": {
+    "D": 1.4562289999999756,
+    "S": 0.66613900000001,
+    "Exact": 0.7039409999999302
+   }
+  },
+  {
+   "n": 4,
+   "rho": 0.6,
+   "steps": 1,
+   "events_D_over_S": 3.256,
+   "events_directed_over_S": 2.131,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 3.0180795735859576,
+   "cpu_exact_over_S": 1.137719696673386,
+   "cpu_ms": {
+    "D": 2.006702999999943,
+    "S": 0.664894000000027,
+    "Exact": 0.756462999999985
+   }
+  },
+  {
+   "n": 8,
+   "rho": 0.6,
+   "steps": 1,
+   "events_D_over_S": 4.762,
+   "events_directed_over_S": 2.137,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 4.657764121957128,
+   "cpu_exact_over_S": 1.114054384912359,
+   "cpu_ms": {
+    "D": 3.0742919999999785,
+    "S": 0.660035999999975,
+    "Exact": 0.7353159999999859
+   }
+  },
+  {
+   "n": 16,
+   "rho": 0.6,
+   "steps": 1,
+   "events_D_over_S": 7.774,
+   "events_directed_over_S": 2.149,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 8.141147683422895,
+   "cpu_exact_over_S": 1.3132602667962339,
+   "cpu_ms": {
+    "D": 5.0971400000000555,
+    "S": 0.6260959999999649,
+    "Exact": 0.8222270000000087
+   }
+  },
+  {
+   "n": 32,
+   "rho": 0.6,
+   "steps": 1,
+   "events_D_over_S": 13.798,
+   "events_directed_over_S": 2.173,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 15.393676621259505,
+   "cpu_exact_over_S": 1.1455363715708986,
+   "cpu_ms": {
+    "D": 10.141739000000038,
+    "S": 0.6588249999999185,
+    "Exact": 0.7547080000001039
+   }
+  },
+  {
+   "n": 64,
+   "rho": 0.6,
+   "steps": 1,
+   "events_D_over_S": 25.846,
+   "events_directed_over_S": 2.221,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 34.11573005601254,
+   "cpu_exact_over_S": 1.042907597609331,
+   "cpu_ms": {
+    "D": 22.912328999999954,
+    "S": 0.6716060000000468,
+    "Exact": 0.7004230000000611
+   }
+  }
+ ],
+ "rho": [
+  {
+   "n": 3,
+   "rho": 0.3,
+   "steps": 1,
+   "events_D_over_S": 2.8795,
+   "events_directed_over_S": 2.1295,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 2.4608497549916453,
+   "cpu_exact_over_S": 1.0660237388722575,
+   "cpu_ms": {
+    "D": 1.588951000000005,
+    "S": 0.6456919999999755,
+    "Exact": 0.6883229999998797
+   }
+  },
+  {
+   "n": 3,
+   "rho": 0.5,
+   "steps": 1,
+   "events_D_over_S": 2.8795,
+   "events_directed_over_S": 2.1295,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 2.4550083614698845,
+   "cpu_exact_over_S": 1.044961311956615,
+   "cpu_ms": {
+    "D": 1.7000000000000348,
+    "S": 0.6924619999999493,
+    "Exact": 0.7235960000000485
+   }
+  },
+  {
+   "n": 3,
+   "rho": 0.7,
+   "steps": 1,
+   "events_D_over_S": 2.8795,
+   "events_directed_over_S": 2.1295,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 2.6376627742306993,
+   "cpu_exact_over_S": 1.1174605927028347,
+   "cpu_ms": {
+    "D": 1.7340759999999733,
+    "S": 0.6574290000000982,
+    "Exact": 0.7346510000001416
+   }
+  },
+  {
+   "n": 3,
+   "rho": 0.9,
+   "steps": 1,
+   "events_D_over_S": 2.8795,
+   "events_directed_over_S": 2.1295,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 2.673312340060712,
+   "cpu_exact_over_S": 1.1138441561208023,
+   "cpu_ms": {
+    "D": 1.758159999999842,
+    "S": 0.6576709999999153,
+    "Exact": 0.7325430000000299
+   }
+  }
+ ],
+ "steps": [
+  {
+   "n": 2,
+   "rho": 0.6,
+   "steps": 1,
+   "events_D_over_S": 2.503,
+   "events_directed_over_S": 2.128,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 2.261564581670451,
+   "cpu_exact_over_S": 1.174892843226239,
+   "cpu_ms": {
+    "D": 1.4625899999998193,
+    "S": 0.6467160000001027,
+    "Exact": 0.7598220000000211
+   }
+  },
+  {
+   "n": 2,
+   "rho": 0.6,
+   "steps": 2,
+   "events_D_over_S": 2.878,
+   "events_directed_over_S": 2.503,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 2.6972190881696663,
+   "cpu_exact_over_S": 1.0105110810109352,
+   "cpu_ms": {
+    "D": 1.8598889999998924,
+    "S": 0.6895579999999235,
+    "Exact": 0.6968059999996612
+   }
+  },
+  {
+   "n": 2,
+   "rho": 0.6,
+   "steps": 4,
+   "events_D_over_S": 3.628,
+   "events_directed_over_S": 3.253,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 3.7028650175506543,
+   "cpu_exact_over_S": 1.0418248403039843,
+   "cpu_ms": {
+    "D": 2.431727000000272,
+    "S": 0.6567149999998634,
+    "Exact": 0.6841820000000887
+   }
+  },
+  {
+   "n": 2,
+   "rho": 0.6,
+   "steps": 8,
+   "events_D_over_S": 5.128,
+   "events_directed_over_S": 4.753,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 5.213518536430443,
+   "cpu_exact_over_S": 1.0292783879876994,
+   "cpu_ms": {
+    "D": 3.5570689999997462,
+    "S": 0.6822780000002027,
+    "Exact": 0.7022539999996802
+   }
+  },
+  {
+   "n": 2,
+   "rho": 0.6,
+   "steps": 16,
+   "events_D_over_S": 8.128,
+   "events_directed_over_S": 7.753,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 8.154516216062593,
+   "cpu_exact_over_S": 0.9796799586427907,
+   "cpu_ms": {
+    "D": 5.773161000000027,
+    "S": 0.7079709999997519,
+    "Exact": 0.6935850000000521
+   }
+  },
+  {
+   "n": 2,
+   "rho": 0.6,
+   "steps": 32,
+   "events_D_over_S": 14.128,
+   "events_directed_over_S": 13.753,
+   "events_exact_over_S": 1.0,
+   "cpu_D_over_S": 15.276134659334119,
+   "cpu_exact_over_S": 1.0651363877739264,
+   "cpu_ms": {
+    "D": 10.154948000000275,
+    "S": 0.6647589999997372,
+    "Exact": 0.7080589999999276
+   }
+  }
+ ],
+ "repeats": 5,
+ "seed": 20261223,
+ "jobs": 500
+}

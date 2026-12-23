@@ -1,0 +1,271 @@
+# 다충실도 탐침의 사례: 직렬 공정 3단 (docs/ses-platform/24_fidelity_exploration.md 3절)
+# 단마다 충실도가 다른 세 모델을 같은 자리의 대안으로 둔다.
+# - Detailed: 버퍼와 서버 n개 (정밀, D)
+# - Pooled: 서버 n개를 빠른 서버 하나와 고정 지연으로 묶은 원자 모델 (묶음, S)
+# - DelayOnly: 대기열이 없는 고정 지연 (지연, P)
+# Pooled 와 DelayOnly 의 매개변수는 설계 변수에서 정해진다. 그 식은 ../line.py 의 pooled 와 delay_only 다.
+
+ses: "1.0"
+name: Tandem
+description: 단마다 충실도를 고를 수 있는 직렬 공정 3단
+
+variables:
+  n1: {type: int, range: [1, 4], doc: 1단의 서버 수}
+  k1: {type: enum, values: [slow, fast], doc: 1단의 서버 종류}
+  n2: {type: int, range: [1, 4], doc: 2단의 서버 수}
+  k2: {type: enum, values: [slow, fast], doc: 2단의 서버 종류}
+  n3: {type: int, range: [1, 4], doc: 3단의 서버 수}
+  k3: {type: enum, values: [slow, fast], doc: 3단의 서버 종류}
+
+port_types:
+  Job: {fields: {id: int}}
+  Ack: {fields: {server: int}}
+
+entities:
+
+  Tandem:
+    root: true
+    aspects:
+      lineDec:
+        parts: [Source, Stage1, Stage2, Stage3, Sink]
+        couplings:
+          - {from: Source.out, to: Stage1.in}
+          - {from: Stage1.out, to: Stage2.in}
+          - {from: Stage2.out, to: Stage3.in}
+          - {from: Stage3.out, to: Sink.in}
+
+  Source:
+    ports:
+      out: {type: Job, direction: out}
+
+  Sink:
+    ports:
+      in: {type: Job, direction: in, required: true}
+
+  Buffer:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      ack: {type: Ack, direction: in, required: true}
+      out: {type: Job, direction: out}
+
+  Stage1:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out, required: true}
+    specializations:
+      fidelity1:
+        alternatives: [Detailed1, Pooled1, DelayOnly1]
+
+  Detailed1:
+    extends: Stage1
+    aspects:
+      stationDec1:
+        parts:
+          - {def: Buffer, alias: buffer}
+          - {def: Pool1, alias: pool}
+        couplings:
+          - {from: in, to: buffer.in}
+          - {from: buffer.out, to: pool.in}
+          - {from: pool.done, to: buffer.ack}
+          - {from: pool.out, to: out}
+
+  Pooled1:
+    extends: Stage1
+    attributes:
+      stage: {type: int, default: 1}
+      rate: {type: float, default: 1.0}
+      delay: {type: float, default: 0.0}
+
+  DelayOnly1:
+    extends: Stage1
+    attributes:
+      stage: {type: int, default: 1}
+      delay: {type: float, default: 0.0}
+
+  Pool1:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out, required: true}
+      done: {type: Ack, direction: out, required: true}
+    multi_aspects:
+      serversMAsp1:
+        part: Server1
+        cardinality: {var: n1}
+        naming: "server_{i}"
+        couplings:
+          pattern: fan_out_fan_in
+          fan_out: [{from: in, to: "{part}.in"}]
+          fan_in:
+            - {from: "{part}.out", to: out}
+            - {from: "{part}.done", to: done}
+
+  Server1:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out}
+      done: {type: Ack, direction: out}
+    attributes:
+      stage: {type: int, default: 1}
+      speed: {type: float, default: 1.0}
+    specializations:
+      kind1:
+        alternatives: [Slow1, Fast1]
+        select: {when: {var: k1, eq: slow}, then: Slow1, else: Fast1}
+
+  Slow1:
+    extends: Server1
+    attributes:
+      speed: {type: float, default: 1.0}
+
+  Fast1:
+    extends: Server1
+    attributes:
+      speed: {type: float, default: 2.0}
+
+  Stage2:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out, required: true}
+    specializations:
+      fidelity2:
+        alternatives: [Detailed2, Pooled2, DelayOnly2]
+
+  Detailed2:
+    extends: Stage2
+    aspects:
+      stationDec2:
+        parts:
+          - {def: Buffer, alias: buffer}
+          - {def: Pool2, alias: pool}
+        couplings:
+          - {from: in, to: buffer.in}
+          - {from: buffer.out, to: pool.in}
+          - {from: pool.done, to: buffer.ack}
+          - {from: pool.out, to: out}
+
+  Pooled2:
+    extends: Stage2
+    attributes:
+      stage: {type: int, default: 2}
+      rate: {type: float, default: 1.0}
+      delay: {type: float, default: 0.0}
+
+  DelayOnly2:
+    extends: Stage2
+    attributes:
+      stage: {type: int, default: 2}
+      delay: {type: float, default: 0.0}
+
+  Pool2:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out, required: true}
+      done: {type: Ack, direction: out, required: true}
+    multi_aspects:
+      serversMAsp2:
+        part: Server2
+        cardinality: {var: n2}
+        naming: "server_{i}"
+        couplings:
+          pattern: fan_out_fan_in
+          fan_out: [{from: in, to: "{part}.in"}]
+          fan_in:
+            - {from: "{part}.out", to: out}
+            - {from: "{part}.done", to: done}
+
+  Server2:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out}
+      done: {type: Ack, direction: out}
+    attributes:
+      stage: {type: int, default: 2}
+      speed: {type: float, default: 1.0}
+    specializations:
+      kind2:
+        alternatives: [Slow2, Fast2]
+        select: {when: {var: k2, eq: slow}, then: Slow2, else: Fast2}
+
+  Slow2:
+    extends: Server2
+    attributes:
+      speed: {type: float, default: 1.0}
+
+  Fast2:
+    extends: Server2
+    attributes:
+      speed: {type: float, default: 2.0}
+
+  Stage3:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out, required: true}
+    specializations:
+      fidelity3:
+        alternatives: [Detailed3, Pooled3, DelayOnly3]
+
+  Detailed3:
+    extends: Stage3
+    aspects:
+      stationDec3:
+        parts:
+          - {def: Buffer, alias: buffer}
+          - {def: Pool3, alias: pool}
+        couplings:
+          - {from: in, to: buffer.in}
+          - {from: buffer.out, to: pool.in}
+          - {from: pool.done, to: buffer.ack}
+          - {from: pool.out, to: out}
+
+  Pooled3:
+    extends: Stage3
+    attributes:
+      stage: {type: int, default: 3}
+      rate: {type: float, default: 1.0}
+      delay: {type: float, default: 0.0}
+
+  DelayOnly3:
+    extends: Stage3
+    attributes:
+      stage: {type: int, default: 3}
+      delay: {type: float, default: 0.0}
+
+  Pool3:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out, required: true}
+      done: {type: Ack, direction: out, required: true}
+    multi_aspects:
+      serversMAsp3:
+        part: Server3
+        cardinality: {var: n3}
+        naming: "server_{i}"
+        couplings:
+          pattern: fan_out_fan_in
+          fan_out: [{from: in, to: "{part}.in"}]
+          fan_in:
+            - {from: "{part}.out", to: out}
+            - {from: "{part}.done", to: done}
+
+  Server3:
+    ports:
+      in: {type: Job, direction: in, required: true}
+      out: {type: Job, direction: out}
+      done: {type: Ack, direction: out}
+    attributes:
+      stage: {type: int, default: 3}
+      speed: {type: float, default: 1.0}
+    specializations:
+      kind3:
+        alternatives: [Slow3, Fast3]
+        select: {when: {var: k3, eq: slow}, then: Slow3, else: Fast3}
+
+  Slow3:
+    extends: Server3
+    attributes:
+      speed: {type: float, default: 1.0}
+
+  Fast3:
+    extends: Server3
+    attributes:
+      speed: {type: float, default: 2.0}

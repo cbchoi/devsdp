@@ -17,7 +17,7 @@ dependencies = ["PyYAML>=5.4"]
 [project.optional-dependencies]
 schema = ["jsonschema>=4"]
 pyevsim = ["pyevsim"]
-test = ["pytest>=7", "jsonschema>=4"]
+test = ["pytest>=7", "jsonschema>=4", "numpy"]
 
 [project.scripts]
 ses = "ses_core.cli:main"
