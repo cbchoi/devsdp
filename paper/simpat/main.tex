@@ -111,7 +111,7 @@ A document $D$ has a finite set of definitions with a root $r$, a finite set of 
 \item optionally a \emph{base} $\mathrm{ext}(d)$, another definition (the \texttt{extends} clause). A definition with a base is called derived;
 \item optionally, if it is derived, a \emph{hiding clause} $\mathrm{Red}(d)$ (the \texttt{redefines} clause), which is \texttt{*} or a finite nonempty set of names. We say that $d$ \emph{covers} the name $n$ if $\mathrm{Red}(d)$ is \texttt{*} or contains $n$;
 \item a sequence of specializations. A specialization $s$ has a nonempty set $\mathrm{Alt}(d,s)$ of definitions, its alternatives, and optionally a \emph{selection rule}, which for every assignment yields one alternative or nothing;
-\item a sequence of decompositions. A decomposition $x$ has a name, optionally a \emph{rule}, which is a condition on the variables, and is an aspect or a multi-aspect. An aspect has named parts $p$ with definitions $\mathrm{def}(p)$. A multi-aspect has one part definition $\mathrm{def}(x)$, for every assignment a finite nonempty set $\mathrm{Cnt}(x,\sigma)$ of admissible counts (a fixed number, the value of a variable, or a range), and distinct names $\mathrm{name}(x,i,n)$, $i<n$, for the replicas.
+\item a sequence of decompositions. A decomposition $x$ has a name, optionally a \emph{rule}, which is a condition on the variables, and is an aspect or a multi-aspect. An aspect has named parts $p$ with definitions $\mathrm{def}(p)$. A multi-aspect has one part definition $\mathrm{def}(x)$, for every assignment a finite nonempty set $\mathrm{Cnt}(x,\sigma)$ of admissible counts, which are natural numbers including 0 (a fixed number, the value of a variable, or a range), and distinct names $\mathrm{name}(x,i,n)$, $i<n$, for the replicas.
 \end{itemize}
 \end{definition}
 
@@ -120,13 +120,13 @@ The definition $d$ \emph{uses} $d'$ if $d'$ is an alternative of a specializatio
 \item (W1) The uses relation has no cycle (the strict hierarchy axiom).
 \item (W2) A void definition has no specializations and no decompositions, and is neither the root nor the definition of a part.
 \item (W3) No definition can be reached, by following alternatives, from two different specializations of the same definition.
-\item (W4) Within a definition, the names of specializations and decompositions are pairwise different, and so are the names of the parts of a decomposition.
+\item (W4) Names consist of letters, digits and underscores and do not start with a digit. Within a definition, the names of specializations and decompositions are pairwise different, and so are the names of the parts of a decomposition.
 \item (W5) The values of a variable are pairwise different, also when written as text.
 \item (W6') A derived definition $d$ is an alternative of exactly one specialization, and that specialization belongs to $\mathrm{ext}(d)$. A definition without a base is no alternative. Hence the chain of bases and the chain of chosen alternatives coincide.
 \item (5-R) A derived definition is neither the root nor the definition of a part. To place it, one places its base and selects it.
 \item (W-R) The names in a finite $\mathrm{Red}(d)$ are names of decompositions of definitions on the base chain of $d$.
 \item (W7) Every condition has a truth value under every assignment, and every selection atom in a constraint refers to a definition or place that can occur and has the choice in question.
-\item (W8) Let $y$ and $z$ be definitions that can be merged into the same component, that is, they do not lie below different alternatives of one specialization. Their specializations have different names, and no specialization name of one is a decomposition name of the other. If both have a decomposition named $n$, then one of them, say $y$, is on the base chain of $z$, and a definition on that chain from $z$ up to but not including $y$ covers $n$.
+\item (W8) Let $y\neq z$ be definitions that can be merged into the same component: both can be reached from one definition by following zero or more alternatives, and they are not equal to or below different alternatives of one specialization. Their specializations have different names, and no specialization name of one is a decomposition name of the other. If both have a decomposition named $n$, then one of them, say $y$, is on the base chain of $z$, and a definition on that chain from $z$ up to but not including $y$ covers $n$.
 \end{itemize}
 (W8) is what makes the default safe: reusing a decomposition name without \texttt{redefines} is rejected rather than silently read as an override.
 
@@ -139,7 +139,7 @@ A merged selection $\mu$ of a definition $d$ consists of $d$ and, for each speci
 \end{definition}
 
 \begin{definition}[Hiding, candidates]\label{def:cand}
-Let $\mu$ be not removed. A decomposition $x$ of a member $y$ is \emph{hidden} in $\mu$ if some member below $y$ covers $\mathrm{name}(x)$. The candidates $\mathrm{Cand}(\mu)$ are the pairs $(y,x)$ of a member $y$ and a decomposition $x$ of $y$ that is not hidden. $\mathrm{Dec}_\sigma(\mu)$ is the set of candidates whose rule is absent or true under $\sigma$. $\mathrm{Amb}_\sigma(\mu)$ holds if $\mathrm{Cand}(\mu)$ is nonempty and $\mathrm{Dec}_\sigma(\mu)$ is empty.
+Let $\mu$ be a merged selection. A decomposition $x$ of a member $y$ is \emph{hidden} in $\mu$ if some member below $y$ covers $\mathrm{name}(x)$. If $\mu$ is not removed, the candidates $\mathrm{Cand}(\mu)$ are the pairs $(y,x)$ of a member $y$ and a decomposition $x$ of $y$ that is not hidden. $\mathrm{Dec}_\sigma(\mu)$ is the set of candidates whose rule is absent or true under $\sigma$. $\mathrm{Amb}_\sigma(\mu)$ holds if $\mathrm{Cand}(\mu)$ is nonempty and $\mathrm{Dec}_\sigma(\mu)$ is empty.
 \end{definition}
 
 So rules filter candidates; they do not compete. Two elements of $\mathrm{Dec}_\sigma(\mu)$ are a choice, not an error.
@@ -151,7 +151,7 @@ A variant of $D$ is a pair $(\sigma,\kappa)$ of an assignment and a component se
 \end{definition}
 
 \begin{definition}[Constraints]\label{def:constraint}
-Constraints are Boolean combinations of conditions on variables, which are evaluated under $\sigma$, and selection atoms. A selection atom about a definition $y$ says that at some place in $\kappa$ the member $y$ chose alternative $a$ in $s$, or that a component splits by $(y,x)$, or that it does so with count $n$. A selection atom about a place $q$ says the same of the component at $q$ and any of its members, and is false if $\kappa$ has no component at $q$.
+Constraints are Boolean combinations of conditions on variables, which are evaluated under $\sigma$, and selection atoms. A selection atom about a definition $y$ says that at some place in $\kappa$ the member $y$ chose alternative $a$ in $s$, or that a component splits by $(y,x)$, or that it does so with count $n$. A selection atom about a place $q$ gives the specialization or decomposition by its name. It says the same of the component at $q$ and any of its members that has a specialization or decomposition of this name, and is false if $\kappa$ has no component at $q$.
 \end{definition}
 
 In the running example with \texttt{Dual} selected, the merged selection has the members \texttt{ServerPool} and \texttt{Dual}, the candidates are $(\texttt{ServerPool},\texttt{serversMAsp})$ and $(\texttt{Dual},\texttt{dualDec})$, and the component has one split state per candidate (and per count for the multi-aspect). With \texttt{Aggregated}, the inherited replication is hidden, there is no candidate and the component is an atom, bound to a single model.
@@ -163,7 +163,7 @@ A document can have variants that are not well formed. We report them rather tha
 A decision set narrows a family without editing the document.
 
 \begin{definition}[Decisions]\label{def:decision}
-A decision keeps a nonempty set $W$ of options and is one of the following. A variant follows it under the stated condition.
+A decision keeps a nonempty set $W$ of options and is one of the following. At a place, specializations and decompositions are given by their names. A variant follows it under the stated condition.
 \begin{itemize}
 \item For a variable $v$: $\sigma(v)\in W$.
 \item For a specialization $s$ or a multi-aspect $x$, at a definition $y$ or at a place $q$: at every member $y$, or at every member of the component at $q$, that has $s$ or $x$, the chosen alternative is in $W$, or the count is in $W$ if the component splits by $x$.
@@ -186,11 +186,17 @@ Let $\mu$ be a non-removed merged selection.
 (c) If every derived definition has $\mathrm{Red}=\texttt{*}$, then $(y,x)\in\mathrm{Cand}(\mu)$ if and only if no member is below $y$, so only the most specific members contribute candidates (the override reading).
 \end{proposition}
 
-Parts (a) and (b) restate Definition~\ref{def:cand}; part (c) uses (W6'): every member below $y$ is derived and covers everything. We state the proposition because it is the precise sense in which the notation spans the two readings; every document in between mixes them per definition. Hiding only removes candidates, so in every merged selection the inherit reading has at least the decidable candidates of the same document with added hiding clauses. This does not imply that it has at least as many variants: a stuck component under the override reading can become splittable, and constraints can exclude the additional variants.
+Parts (a) and (b) restate Definition~\ref{def:cand}; part (c) uses (W6'): every member below $y$ is derived and covers everything. We state the proposition because it is the precise sense in which the notation spans the two readings; every document in between mixes them per definition. 
+
+\begin{proposition}[Hiding does not add variants]\label{prop:monotone}
+Let $D'$ be obtained from $D$ by adding hiding clauses or by adding names to them, let both satisfy the conditions of Definition~\ref{def:document}, and let no constraint contain a selection atom. Then $|\mathrm{Var}(D')|\leq|\mathrm{Var}(D)|$.
+\end{proposition}
+
+Two limits of this statement matter in practice. With a selection atom in a constraint the inequality can fail: a constraint that forbids the inherited decomposition can leave no variant of $D$ but one of $D'$, where the decomposition is hidden. And the statement does not hold for well-formed variants. If a base has one decomposition with a rule that is false for some variable value, an alternative that hides it is an atom and can be executed, while an alternative that inherits it is stuck for that value. So hiding can remove a defect as well as an option.
 
 \begin{theorem}[Representation with markers]\label{thm:markers}
-For every document there is an SES tree $T(D)$ with a propositional constraint $\Psi(D)$, constructed from the definition table, and a bijection $\nu$ between $\mathrm{Var}(D)$ and the selections of $T(D)$ that satisfy $\Psi(D)$. Under every member node $u$ that has decompositions, $T(D)$ has, besides the decomposition nodes, up to four marker aspect nodes, and, writing $y$ for the definition labelling $u$, in $\nu(\sigma,\kappa)$ exactly one aspect child of $u$ is selected:
-a decomposition node $u/x$ iff the state of the component is split$(y,x,\dots)$;
+For every document there is an SES tree $T(D)$ with a propositional constraint $\Psi(D)$, constructed from the definition table, and a bijection $\nu$ between $\mathrm{Var}(D)$ and the selections of $T(D)$ that satisfy $\Psi(D)$. A \emph{member node} is a node that stands for a definition which can be a member of a component. Under every member node $u$ that has decompositions, $T(D)$ has, besides the decomposition nodes, up to four marker aspect nodes. For every such $u$ in $\nu(\sigma,\kappa)$, writing $y$ for the definition labelling $u$ and speaking of the component to which $u$ belongs, exactly one aspect child of $u$ is in $\nu(\sigma,\kappa)$:
+a decomposition node of $x$ iff the state of the component is a split by $(y,x)$;
 \texttt{-} iff the component is gone;
 \texttt{\^{}} iff it is not gone and all decompositions of $y$ are hidden;
 \texttt{\~{}} iff another member's decomposition was chosen and $y$ has a candidate;
@@ -201,8 +207,8 @@ A variant is well formed iff its image selects no \texttt{?} and the root is not
 The tree is the classical unfolded SES; the marker nodes encode, as structure, why a member contributes nothing. In an earlier version a single marker covered both ``pushed aside'' and ``undecidable'', so a tool reading the unfolded tree could not tell from one member whether its component was well formed. With four kinds, skeleton views, decision checking and diagnostics read the state directly. The proof shows that every selection of $T(D)$ that satisfies $\Psi(D)$ decodes to exactly one component selection, component by component.
 
 \begin{theorem}[Family-level analysis without enumeration]\label{thm:folded}
-(a) The number of variants and of well-formed variants, the set of options (alternatives, decompositions, counts, variable values) that occur in some variant and in some well-formed variant, and the variable values for which a component is stuck, can be computed by evaluating one expression per definition in a commutative semiring, where the merged selections of a definition are not enumerated but grouped by a key: whether they are removed, their set of candidates, and the union of their hiding clauses.
-(b) Without selection constraints that mention choices, the number of semiring operations for one assignment is polynomial in the size of the document, the number of distinct keys per definition and the number of admissible counts; a fixed count $n$ costs $O(\log n)$ multiplications.
+(a) The number of variants and of well-formed variants, the set of options (alternatives, decompositions, counts, variable values) that occur in some variant and in some well-formed variant, and the variable values for which a component is stuck, can be computed, for each assignment, by evaluating one expression per definition, and one per prefix of a place that a constraint or a decision mentions, in a commutative semiring. The merged selections of a definition are not enumerated but grouped by a \emph{key}: whether they are removed, their set of candidates, and the union of their hiding clauses.
+(b) Without selection constraints that mention choices, the number of semiring operations for one assignment is polynomial in the size of the document, the number of admissible counts and the largest number of distinct keys that occurs at a definition, partial products over its specializations included; a fixed count $n$ costs $O(\log n)$ multiplications.
 (c) Deciding whether $\mathrm{Var}(D)$ is nonempty is NP-hard, by reduction from 3-SAT with constraints that are conjunctions of selection atoms.
 (d) The same computation, with zero weights for excluded choices, counts and analyses the variants that follow a decision set.
 \end{theorem}
@@ -334,7 +340,7 @@ Documents with a stuck component & \EfiveRandCFStuck{} & \EfiveRandAStuck{} & \E
 \end{tabular}
 \end{table}
 
-In these documents the override reading never had more variants; this is an observation, not a consequence of Proposition~\ref{thm:readings} (see the remark after it). The cost of the inherit reading is the number of open points, roughly twice as many: every one is a place where a modeller must either add a rule, add a hiding clause or fix a decision. The benefit is that nothing is lost silently. Ambiguity under rules is nearly the same in both readings, because a component is stuck only if all candidates have false rules, and hiding rarely changes that.
+That the override reading never has more variants on the random documents is what Proposition~\ref{prop:monotone} says, since these documents have no constraints; the measurement tells how large the difference is. The cost of the inherit reading is the number of open points, roughly twice as many: every one is a place where a modeller must either add a rule, add a hiding clause or fix a decision. The benefit is that nothing is lost silently. Ambiguity under rules is nearly the same in both readings, because a component is stuck only if all candidates have false rules, and hiding rarely changes that.
 
 \section{Related work}\label{sec:related}
 
