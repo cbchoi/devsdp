@@ -27,5 +27,15 @@
   "variants": 28,
   "tree_nodes": 486,
   "entity_nodes": 304
+ },
+ "selections": {
+  "processing": {
+   "variants": 28,
+   "selections": 18
+  },
+  "tandem": {
+   "variants": 13824,
+   "selections": 1000
+  }
  }
 }

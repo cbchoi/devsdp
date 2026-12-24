@@ -37,7 +37,8 @@ def scale_figure() -> None:
     """여섯 모양에서 크기에 따른 시간. 멈춘 방법은 처음 멈춘 크기에, 한도의 선 위에 빈 표식을 단다."""
     data = json.load(open(os.path.join(RES, "e3_counters.json")))
     fig, axes = plt.subplots(2, 3, figsize=(6.6, 4.6), sharey=True)
-    series = (("family", "definition table (this work)", BLUE, "o", "-"), ("ganak", "Ganak", ORANGE, "s", "--"),
+    series = (("family", "definition table (this work)", BLUE, "o", "-"), ("modular", "Ganak, by definition", ORANGE, "P", "-"),
+              ("ganak", "Ganak, whole formula", ORANGE, "s", "--"),
               ("bdd", "BDD, automatic order", AQUA, "^", "-."), ("bdd_order", "BDD, order by place", AQUA, "D", ":"),
               ("direct", "enumeration", MUTED, "v", "-"))
     limit = data["limit_s"]
@@ -49,9 +50,9 @@ def scale_figure() -> None:
             done = [(r["size"], r[m]["prepare"] + r[m]["count"]) for r in rows if isinstance(r[m], dict) and "count" in r[m]]
             ax.plot([x for x, _ in done], [t for _, t in done], color=color, marker=marker, markersize=4, linewidth=1.6,
                     linestyle=style, label=label)
-            stop = [r["size"] for r in rows if isinstance(r[m], dict) and "stopped" in r[m]]
+            stop = [r["size"] for r in rows if isinstance(r[m], dict) and r[m].get("stopped") in ("time", "memory")]
             if stop:
-                halted(ax, done[-1], stop[0], limit * 1.7 ** (k + 1), color, marker, style)
+                halted(ax, done[-1], stop[0], limit * 1.6 ** (k + 1), color, marker, style)
         ax.axhline(limit, color=MUTED, linewidth=0.6)
         ax.set_yscale("log")
         if shape in ("pool", "chain"):

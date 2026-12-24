@@ -4397,5 +4397,12 @@
     ]
    }
   ]
+ },
+ "ties": {
+  "none": 2449,
+  "no_effect": 16,
+  "as_recursion": 17,
+  "reversed": 18,
+  "neither": 0
  }
 }

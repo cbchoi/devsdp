@@ -75,7 +75,9 @@ def macros() -> dict:
     b = load("e1_bounded.json")
     t = b["total"]
     out.update({
+        "EoneProducts": thousands(sum(b["products"].values())),
         "EoneGenerated": thousands(sum(b["sizes"].values())),
+        "EoneSameMeaning": thousands(t["documents"] - b["different_when_respelled"]),
         "EoneDocs": thousands(t["documents"]),
         "EoneRejected": thousands(t["rejected_by_rule"]),
         "EoneVariants": thousands(t["variants"]),
@@ -129,7 +131,7 @@ def macros() -> dict:
             out[f"Ethree{key}FamAtEnumLast"] = f"{done[-1]['family']['seconds']:.3f}"
     e3c = load("e3_counters.json")
     if e3c:
-        names = (("family", "Fam"), ("ganak", "Ganak"), ("bdd", "Bdd"), ("bdd_order", "BddOrder"), ("direct", "Enum"))
+        names = (("family", "Fam"), ("ganak", "Ganak"), ("bdd", "Bdd"), ("bdd_order", "BddOrder"), ("direct", "Enum"), ("modular", "Mod"))
         spent = lambda c: c["prepare"] + c["count"]                                     # noqa: E731
         rows = [dict(r, bdd=faster(r["bdd"], r["bdd_sched"])) for r in e3c["rows"]]
         for shape in ("pool", "chain", "twin", "wide", "variables", "linked"):
@@ -137,6 +139,9 @@ def macros() -> dict:
             for m, name in names:                    # 한도 안에 끝난 가장 큰 크기, 그때의 시간, 그다음 크기와 거기서 멈춘 까닭
                 done = [r for r in mine if isinstance(r[m], dict) and "count" in r[m]]
                 key = f"Ethreec{shape.capitalize()}{name}"
+                if not done:                         # selected 를 가진 제약이 있는 문서에는 쓸 수 없는 방법
+                    assert (shape, m) == ("linked", "modular")
+                    continue
                 out[key + "Max"] = thousands(done[-1]["size"])
                 out[key + "Seconds"] = seconds(spent(done[-1][m]))
                 stop = [r for r in mine if isinstance(r[m], dict) and "stopped" in r[m]]
@@ -158,10 +163,12 @@ def macros() -> dict:
         rows = t["rows"]
         k = len(rows)
         differ = t["differs_from_recursion"]
+        assert e6["ties"]["neither"] == 0 and e6["ties"]["reversed"] == len(differ) and sum(e6["ties"].values()) == k * e6["reps"]
         assert all(c["ties"] and c["level"] == "D" for c in differ)     # 어긋난 실행에는 모두 같은 눈금에 나간 일감이 있다
         out.update({"EsixReps": str(e6["reps"]), "EsixJobs": thousands(t["jobs"]), "EsixWarm": thousands(t["warmup"]),
                     "EsixLoad": str(t["load"]), "EsixDesigns": str(k), "EsixRuns": thousands(t["runs"]),
-                    "EsixDiffers": str(len(differ)), "EsixSame": thousands(t["runs"] - len(differ)), "EsixTies": str(t["runs_with_ties"]),
+                    "EsixDiffers": str(len(differ)), "EsixSame": thousands(t["runs"] - len(differ)), "EsixTies": str(sum(v for c, v in e6["ties"].items() if c != "none")), "EsixTiesFree": str(e6["ties"]["no_effect"]),
+                    "EsixTiesSame": str(e6["ties"]["as_recursion"]), "EsixTiesOther": str(e6["ties"]["reversed"]),
                     "EsixDifferMax": f"{max(100 * abs(c['mean'] - c['mean_recursion']) / c['mean'] for c in differ):.4f}",
                     "EsixVariants": thousands(t["variants"][0]),
                     "EsixLimit": str(quantile(k, 0.05, 0.99)), "EsixEvents": thousands(sum(t["events"].values())),
@@ -204,6 +211,10 @@ def macros() -> dict:
     base = load("e4_baseline.json")
     if e4 and e4e and base:
         out["EfourVariants"] = str(e4["variants"])
+        for case, name in (("processing", "Efour"), ("tandem", "Esix")):
+            out[name + "Selections"] = thousands(e4e["selections"][case]["selections"])
+        assert str(e4e["selections"]["processing"]["variants"]) == out["EfourVariants"]
+        assert thousands(e4e["selections"]["tandem"]["variants"]) == out["EsixVariants"]
         out["EfourRuns"] = str(len(e4["runs"]))
         out["EfourHorizon"] = f"{e4['horizon']:.0f}"
         oo, flat, pv = e4e["OO"], e4e["no_inheritance"], e4e["per_variant"]

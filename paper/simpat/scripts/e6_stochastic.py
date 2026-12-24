@@ -6,8 +6,8 @@
 2. 센서장(packs/wsn). 사건이 센서장에 고르게 떨어진다. 정답은 감지 거리 안에 센서가 있는 격자점의 비율이다.
 변이는 결정 집합으로 고르고 열거 없이 조립한다. 시뮬레이터는 도구의 참조 병렬 DEVS 시뮬레이터(ses_core.devs)다.
 
-쓰는 법: python paper/simpat/scripts/e6_stochastic.py [tandem|wsn]    (4 코어에서 직렬 공정 1시간 반, 센서장 3분)
-결과: results/e6_stochastic.json. 두 부분을 따로 써 넣는다. 하나만 다시 돌릴 수 있다.
+쓰는 법: python paper/simpat/scripts/e6_stochastic.py [tandem|wsn|ties]    (4 코어에서 직렬 공정 1시간 반, 센서장 3분, 갈래 5분)
+결과: results/e6_stochastic.json. 세 부분을 따로 써 넣는다. 하나만 다시 돌릴 수 있다. ties 는 아래의 경우를 갈라 센다.
 
 직렬 공정의 재귀식과 시뮬레이터가 어긋날 수 있는 경우가 하나 있다. 일감 둘이 같은 눈금에 한 단을 나가면 다음 단의
 줄에 서는 순서를 모델이 정하지 않는다. 재귀식은 일감의 번호 순으로 세운다. 어긋난 실행마다 그런 일감이 있는지 적는다.
@@ -92,6 +92,34 @@ def tandem_run(job: tuple) -> tuple:
     check = {"design": d, "rep": r, "level": level, "jobs_that_differ": int((left != again).sum()), "ties": ties(w, design, level),
              "mean": mean_time(left, w), "mean_recursion": mean_time(again, w)}
     return d, r, level, check["mean"], events, cpu, check
+
+
+def reversed_recursion(w: line.Workload, design) -> np.ndarray:
+    """정밀한 종류의 재귀식에서, 같은 눈금에 앞 단을 나간 일감들을 번호의 거꾸로 줄 세운 것."""
+    t = w.arrivals
+    for i in range(3):
+        flip = slice(None, None, -1) if i else slice(None)         # 첫 단의 순서는 도착의 차례가 정한다
+        t = line._station(t[:, flip], w.sizes[:, flip, i], "D", design[i], LOAD * line.WORK[i])[:, flip]
+    return t[0]
+
+
+def tie_run(job: tuple) -> str:
+    """정밀한 종류의 실행 하나의 갈래: none, no_effect, as_recursion, reversed, neither."""
+    d, r = job
+    design, w = line.candidates(LOAD)[d], exponential(1_000_000 + 1000 * d + r)
+    if not ties(w, design, "D"):
+        return "none"
+    forward, backward = line.recursion(w, design, "DDD", LOAD)[0], reversed_recursion(w, design)
+    if (forward == backward).all():
+        return "no_effect"
+    left = engines.run_devs(design, "DDD", LOAD, w)[0]
+    return "as_recursion" if (left == forward).all() else "reversed" if (left == backward).all() else "neither"
+
+
+def tie_section(pool) -> dict:
+    """앞의 두 단에서 일감 둘이 같은 눈금에 나간 정밀한 종류의 실행을, 시뮬레이터가 어느 순서로 세웠는가로 가른다."""
+    found = list(pool.imap_unordered(tie_run, [(d, r) for d in range(len(line.candidates(LOAD))) for r in range(REPS)]))
+    return {k: found.count(k) for k in ("none", "no_effect", "as_recursion", "reversed", "neither")}
 
 
 # 센서장 ---------------------------------------------------------------------
@@ -186,7 +214,7 @@ def save(part: str, section: dict) -> None:
 
 
 def main(argv: list) -> int:
-    parts = {"tandem": tandem, "wsn": sensor_field}
+    parts = {"tandem": tandem, "wsn": sensor_field, "ties": tie_section}
     with multiprocessing.Pool() as pool:
         for part in argv or parts:
             began = time.time()

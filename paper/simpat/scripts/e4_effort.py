@@ -5,6 +5,9 @@
   SES 도구에서 같은 족을 적으려면 이만큼 써야 한다. 기계적으로 만든다. 세기 위한 것이고 이 도구가 읽는 문서는 아니다.
 - 변이마다 따로: 변이 28개의 구조(정의 8)를 저마다 따로 적은 것. 변이 모델링이 없을 때다.
 
+변이는 변수 값과 구성요소 선택의 쌍이므로 쓰이지 않는 변수의 값만 다른 변이도 따로 센다. 그래서 서로 다른 구성요소 선택의
+수도 함께 적는다(E6의 직렬 공정도).
+
 세는 것: 정의 수, 선언 수(포트, 속성, 분해, 부분, 결합), 비어 있지 않은 YAML 줄 수, 두 번 이상 나오는 줄 수.
 결과: results/e4_effort.json
 """
@@ -25,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from e4_case import configurations  # noqa: E402
 
-from ses_core import direct, load_ses_dict  # noqa: E402
+from ses_core import direct, folded, load_ses, load_ses_dict  # noqa: E402
 
 CASE = os.path.join(ROOT, "paper", "simpat", "cases", "processing_oo.ses.yaml")
 OUT = os.path.join(ROOT, "paper", "simpat", "results")
@@ -102,6 +105,12 @@ def per_variant(d: dict) -> dict:
     return {"variants": len(list(configurations())), "tree_nodes": nodes, "entity_nodes": comps}
 
 
+def selections(name: str) -> dict:
+    """족의 변이의 수와 서로 다른 구성요소 선택의 수."""
+    found = [kappa for _, kappa in folded.Semantics(load_ses(os.path.join(os.path.dirname(CASE), name))).variants()]
+    return {"variants": len(found), "selections": len(set(found))}
+
+
 def main() -> int:
     d = yaml.safe_load(open(CASE))
     flat = without_inheritance(d)
@@ -111,6 +120,7 @@ def main() -> int:
         n, dup = lines(doc)
         rows[name] = dict(c, yaml_lines=n, duplicated_lines=dup)
     rows["per_variant"] = per_variant(d)
+    rows["selections"] = {"processing": selections("processing_oo.ses.yaml"), "tandem": selections("tandem_oo.ses.yaml")}
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "e4_effort.json"), "w") as f:
         json.dump(rows, f, indent=1)

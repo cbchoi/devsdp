@@ -10,8 +10,8 @@
    "shape": "processing",
    "size": null,
    "family": {
-    "prepare": 0.0006141039993963204,
-    "count": 0.000588590000916156,
+    "prepare": 0.0007572499998786952,
+    "count": 0.0004998629992769565,
     "cnf": null,
     "got": [
      "28",
@@ -21,8 +21,8 @@
     "digits": 2
    },
    "ganak": {
-    "prepare": 0.0003746329985006014,
-    "count": 0.005785504999948898,
+    "prepare": 0.0009739960005390458,
+    "count": 0.005419864999566926,
     "cnf": [
      37,
      85
@@ -35,8 +35,8 @@
     "digits": 2
    },
    "bdd": {
-    "prepare": 0.00027272400075162295,
-    "count": 0.010721701000875328,
+    "prepare": 0.000255642999036354,
+    "count": 0.009480853001150535,
     "cnf": [
      37,
      85
@@ -49,8 +49,8 @@
     "digits": 2
    },
    "bdd_sched": {
-    "prepare": 0.00027949700051976833,
-    "count": 0.009246259000065038,
+    "prepare": 0.00025141700098174624,
+    "count": 0.008927720999054145,
     "cnf": [
      37,
      85
@@ -63,8 +63,8 @@
     "digits": 2
    },
    "bdd_order": {
-    "prepare": 0.000361166999937268,
-    "count": 0.008818607000648626,
+    "prepare": 0.00025856499996734783,
+    "count": 0.008617397999842069,
     "cnf": [
      37,
      85
@@ -77,9 +77,20 @@
     "digits": 2
    },
    "direct": {
-    "prepare": 0.0006207269998412812,
-    "count": 0.0008523050000803778,
+    "prepare": 0.0006828250006947201,
+    "count": 0.0006849609999335371,
     "cnf": null,
+    "got": [
+     "28",
+     "28"
+    ],
+    "runs": 3,
+    "digits": 2
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.014654784999947879,
+    "cnf": 24,
     "got": [
      "28",
      "28"
@@ -92,8 +103,8 @@
    "shape": "wsn",
    "size": null,
    "family": {
-    "prepare": 0.000507070000821841,
-    "count": 0.2657578869984718,
+    "prepare": 0.0006255830012378283,
+    "count": 0.2699936669996532,
     "cnf": null,
     "got": [
      "9000",
@@ -103,8 +114,8 @@
     "digits": 4
    },
    "ganak": {
-    "prepare": 0.013710299999729614,
-    "count": 21.137164222000138,
+    "prepare": 0.01596391500061145,
+    "count": 21.184343430999434,
     "cnf": [
      5014,
      12020
@@ -126,9 +137,20 @@
     "stopped": "time"
    },
    "direct": {
-    "prepare": 0.0005154930004209746,
-    "count": 2.3336095189988555,
+    "prepare": 0.0007284989987965673,
+    "count": 2.242035028000828,
     "cnf": null,
+    "got": [
+     "9000",
+     "9000"
+    ],
+    "runs": 3,
+    "digits": 4
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.17229331999988062,
+    "cnf": 28,
     "got": [
      "9000",
      "9000"
@@ -217,6 +239,17 @@
     ],
     "runs": 3,
     "digits": 5
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.035992728000564966,
+    "cnf": 55,
+    "got": [
+     "13824",
+     "13824"
+    ],
+    "runs": 3,
+    "digits": 5
    }
   },
   {
@@ -299,6 +332,17 @@
     ],
     "runs": 3,
     "digits": 1
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.02415215899964096,
+    "cnf": 45,
+    "got": [
+     "2",
+     "2"
+    ],
+    "runs": 3,
+    "digits": 1
    }
   },
   {
@@ -342,6 +386,17 @@
     "prepare": 7.643900062248576e-05,
     "count": 0.0047466500000155065,
     "cnf": null,
+    "got": [
+     "1000",
+     "1000"
+    ],
+    "runs": 3,
+    "digits": 4
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.002438915000311681,
+    "cnf": 3,
     "got": [
      "1000",
      "1000"
@@ -430,6 +485,17 @@
     ],
     "runs": 3,
     "digits": 1
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.012437294000847032,
+    "cnf": 20,
+    "got": [
+     "7",
+     "6"
+    ],
+    "runs": 3,
+    "digits": 1
    }
   },
   {
@@ -506,6 +572,17 @@
     "prepare": 0.00029373500001383945,
     "count": 0.0004184600002190564,
     "cnf": null,
+    "got": [
+     "123",
+     "98"
+    ],
+    "runs": 3,
+    "digits": 3
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.012525330999778816,
+    "cnf": 20,
     "got": [
      "123",
      "98"
@@ -594,6 +671,17 @@
     ],
     "runs": 3,
     "digits": 7
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.012535313000626047,
+    "cnf": 20,
+    "got": [
+     "1486672",
+     "1400146"
+    ],
+    "runs": 3,
+    "digits": 7
    }
   },
   {
@@ -668,6 +756,17 @@
    },
    "direct": {
     "stopped": "memory"
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.0125535930001206,
+    "cnf": 20,
+    "got": [
+     "1537537509507271272",
+     "1537228674956612946"
+    ],
+    "runs": 3,
+    "digits": 19
    }
   },
   {
@@ -718,7 +817,18 @@
     "runs": 3,
     "digits": 61
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.012482628000725526,
+    "cnf": 20,
+    "got": [
+     "214258...(61 digits)",
+     "214258...(61 digits)"
+    ],
+    "runs": 3,
+    "digits": 61
+   }
   },
   {
    "shape": "pool",
@@ -764,7 +874,18 @@
     "runs": 3,
     "digits": 181
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.01258500699987053,
+    "cnf": 20,
+    "got": [
+     "553268...(181 digits)",
+     "553268...(181 digits)"
+    ],
+    "runs": 3,
+    "digits": 181
+   }
   },
   {
    "shape": "pool",
@@ -810,7 +931,18 @@
     "runs": 1,
     "digits": 603
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.01289437800005544,
+    "cnf": 20,
+    "got": [
+     "153084...(603 digits)",
+     "153084...(603 digits)"
+    ],
+    "runs": 3,
+    "digits": 603
+   }
   },
   {
    "shape": "pool",
@@ -834,7 +966,18 @@
    "bdd_order": {
     "stopped": "time"
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.014638679998824955,
+    "cnf": 20,
+    "got": [
+     "201796...(1807 digits)",
+     "201796...(1807 digits)"
+    ],
+    "runs": 3,
+    "digits": 1807
+   }
   },
   {
    "shape": "pool",
@@ -854,7 +997,18 @@
    "bdd": "skipped",
    "bdd_sched": "skipped",
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.03281286299898056,
+    "cnf": 20,
+    "got": [
+     "530703...(6021 digits)",
+     "530703...(6021 digits)"
+    ],
+    "runs": 3,
+    "digits": 6021
+   }
   },
   {
    "shape": "chain",
@@ -930,6 +1084,17 @@
     "prepare": 0.0002701499997783685,
     "count": 0.00010443400060466956,
     "cnf": null,
+    "got": [
+     "3",
+     "3"
+    ],
+    "runs": 3,
+    "digits": 1
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.007389746000626474,
+    "cnf": 11,
     "got": [
      "3",
      "3"
@@ -1018,6 +1183,17 @@
     ],
     "runs": 3,
     "digits": 2
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.019484632999592577,
+    "cnf": 31,
+    "got": [
+     "63",
+     "63"
+    ],
+    "runs": 3,
+    "digits": 2
    }
   },
   {
@@ -1100,6 +1276,17 @@
     ],
     "runs": 3,
     "digits": 4
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.03473599000062677,
+    "cnf": 56,
+    "got": [
+     "2047",
+     "2047"
+    ],
+    "runs": 3,
+    "digits": 4
    }
   },
   {
@@ -1171,6 +1358,17 @@
     ],
     "runs": 1,
     "digits": 7
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.06467103700015286,
+    "cnf": 106,
+    "got": [
+     "2097151",
+     "2097151"
+    ],
+    "runs": 3,
+    "digits": 7
    }
   },
   {
@@ -1232,6 +1430,17 @@
    "bdd_order": "skipped",
    "direct": {
     "stopped": "memory"
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.12445274899982905,
+    "cnf": 206,
+    "got": [
+     "2199023255551",
+     "2199023255551"
+    ],
+    "runs": 3,
+    "digits": 13
    }
   },
   {
@@ -1291,7 +1500,18 @@
     "digits": 25
    },
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.2422282030001952,
+    "cnf": 406,
+    "got": [
+     "2417851639229258349412351",
+     "2417851639229258349412351"
+    ],
+    "runs": 3,
+    "digits": 25
+   }
   },
   {
    "shape": "chain",
@@ -1350,7 +1570,18 @@
     "digits": 49
    },
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.4812350089996471,
+    "cnf": 806,
+    "got": [
+     "2923003274661805836407369665432566039311865085951",
+     "2923003274661805836407369665432566039311865085951"
+    ],
+    "runs": 3,
+    "digits": 49
+   }
   },
   {
    "shape": "chain",
@@ -1409,7 +1640,18 @@
     "digits": 97
    },
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.9541587490002712,
+    "cnf": 1606,
+    "got": [
+     "427197...(97 digits)",
+     "427197...(97 digits)"
+    ],
+    "runs": 3,
+    "digits": 97
+   }
   },
   {
    "shape": "twin",
@@ -1485,6 +1727,17 @@
     "prepare": 0.00017203999959747307,
     "count": 8.123000043269712e-05,
     "cnf": null,
+    "got": [
+     "2",
+     "2"
+    ],
+    "runs": 3,
+    "digits": 1
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.004993526001271675,
+    "cnf": 7,
     "got": [
      "2",
      "2"
@@ -1573,6 +1826,17 @@
     ],
     "runs": 3,
     "digits": 1
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.007476827000573394,
+    "cnf": 11,
+    "got": [
+     "5",
+     "5"
+    ],
+    "runs": 3,
+    "digits": 1
    }
   },
   {
@@ -1649,6 +1913,17 @@
     "prepare": 0.00030682200122100767,
     "count": 0.00019289699957880657,
     "cnf": null,
+    "got": [
+     "26",
+     "26"
+    ],
+    "runs": 3,
+    "digits": 2
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.009725829000672093,
+    "cnf": 15,
     "got": [
      "26",
      "26"
@@ -1737,6 +2012,17 @@
     ],
     "runs": 3,
     "digits": 3
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.01231182199990144,
+    "cnf": 19,
+    "got": [
+     "677",
+     "677"
+    ],
+    "runs": 3,
+    "digits": 3
    }
   },
   {
@@ -1819,6 +2105,17 @@
     ],
     "runs": 3,
     "digits": 6
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.014760653000848833,
+    "cnf": 23,
+    "got": [
+     "458330",
+     "458330"
+    ],
+    "runs": 3,
+    "digits": 6
    }
   },
   {
@@ -1882,6 +2179,17 @@
    },
    "direct": {
     "stopped": "memory"
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.01708481599962397,
+    "cnf": 27,
+    "got": [
+     "210066388901",
+     "210066388901"
+    ],
+    "runs": 3,
+    "digits": 12
    }
   },
   {
@@ -1930,7 +2238,18 @@
     "runs": 3,
     "digits": 23
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.019311737998577883,
+    "cnf": 31,
+    "got": [
+     "44127887745906175987802",
+     "44127887745906175987802"
+    ],
+    "runs": 3,
+    "digits": 23
+   }
   },
   {
    "shape": "twin",
@@ -1976,7 +2295,18 @@
     "runs": 3,
     "digits": 46
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.021880217000216362,
+    "cnf": 35,
+    "got": [
+     "1947270476915296449559703445493848930452791205",
+     "1947270476915296449559703445493848930452791205"
+    ],
+    "runs": 3,
+    "digits": 46
+   }
   },
   {
    "shape": "twin",
@@ -2022,7 +2352,18 @@
     "runs": 3,
     "digits": 91
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.024458723000861937,
+    "cnf": 39,
+    "got": [
+     "379186...(91 digits)",
+     "379186...(91 digits)"
+    ],
+    "runs": 3,
+    "digits": 91
+   }
   },
   {
    "shape": "twin",
@@ -2068,7 +2409,18 @@
     "runs": 3,
     "digits": 182
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.02689836299941817,
+    "cnf": 43,
+    "got": [
+     "143782...(182 digits)",
+     "143782...(182 digits)"
+    ],
+    "runs": 3,
+    "digits": 182
+   }
   },
   {
    "shape": "twin",
@@ -2114,7 +2466,18 @@
     "runs": 3,
     "digits": 363
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.02908133199889562,
+    "cnf": 47,
+    "got": [
+     "206733...(363 digits)",
+     "206733...(363 digits)"
+    ],
+    "runs": 3,
+    "digits": 363
+   }
   },
   {
    "shape": "twin",
@@ -2160,7 +2523,18 @@
     "runs": 3,
     "digits": 725
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.03159811399928003,
+    "cnf": 51,
+    "got": [
+     "427386...(725 digits)",
+     "427386...(725 digits)"
+    ],
+    "runs": 3,
+    "digits": 725
+   }
   },
   {
    "shape": "twin",
@@ -2195,7 +2569,18 @@
     "runs": 3,
     "digits": 1450
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.033773286999348784,
+    "cnf": 55,
+    "got": [
+     "182658...(1450 digits)",
+     "182658...(1450 digits)"
+    ],
+    "runs": 3,
+    "digits": 1450
+   }
   },
   {
    "shape": "twin",
@@ -2228,7 +2613,18 @@
     "runs": 3,
     "digits": 2899
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.03651875400100835,
+    "cnf": 59,
+    "got": [
+     "333642...(2899 digits)",
+     "333642...(2899 digits)"
+    ],
+    "runs": 3,
+    "digits": 2899
+   }
   },
   {
    "shape": "twin",
@@ -2250,7 +2646,18 @@
    "bdd_order": {
     "stopped": "memory"
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.038743855999200605,
+    "cnf": 63,
+    "got": [
+     "111317...(5798 digits)",
+     "111317...(5798 digits)"
+    ],
+    "runs": 3,
+    "digits": 5798
+   }
   },
   {
    "shape": "twin",
@@ -2270,7 +2677,18 @@
    "bdd": "skipped",
    "bdd_sched": "skipped",
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.04129960699901858,
+    "cnf": 67,
+    "got": [
+     "123916...(11595 digits)",
+     "123916...(11595 digits)"
+    ],
+    "runs": 3,
+    "digits": 11595
+   }
   },
   {
    "shape": "twin",
@@ -2290,7 +2708,18 @@
    "bdd": "skipped",
    "bdd_sched": "skipped",
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.044452471998738474,
+    "cnf": 71,
+    "got": [
+     "153551...(23189 digits)",
+     "153551...(23189 digits)"
+    ],
+    "runs": 3,
+    "digits": 23189
+   }
   },
   {
    "shape": "twin",
@@ -2310,7 +2739,18 @@
    "bdd": "skipped",
    "bdd_sched": "skipped",
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.048473844999534776,
+    "cnf": 75,
+    "got": [
+     "235781...(46377 digits)",
+     "235781...(46377 digits)"
+    ],
+    "runs": 3,
+    "digits": 46377
+   }
   },
   {
    "shape": "twin",
@@ -2330,7 +2770,18 @@
    "bdd": "skipped",
    "bdd_sched": "skipped",
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.05692127799920854,
+    "cnf": 79,
+    "got": [
+     "555930...(92753 digits)",
+     "555930...(92753 digits)"
+    ],
+    "runs": 3,
+    "digits": 92753
+   }
   },
   {
    "shape": "twin",
@@ -2350,7 +2801,18 @@
    "bdd": "skipped",
    "bdd_sched": "skipped",
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.07742271999995864,
+    "cnf": 83,
+    "got": [
+     "309058...(185506 digits)",
+     "309058...(185506 digits)"
+    ],
+    "runs": 3,
+    "digits": 185506
+   }
   },
   {
    "shape": "twin",
@@ -2370,7 +2832,18 @@
    "bdd": "skipped",
    "bdd_sched": "skipped",
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.13535573500121245,
+    "cnf": 87,
+    "got": [
+     "955171...(371011 digits)",
+     "955171...(371011 digits)"
+    ],
+    "runs": 3,
+    "digits": 371011
+   }
   },
   {
    "shape": "twin",
@@ -2390,7 +2863,18 @@
    "bdd": "skipped",
    "bdd_sched": "skipped",
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.3027648939987557,
+    "cnf": 91,
+    "got": [
+     "912352...(742022 digits)",
+     "912352...(742022 digits)"
+    ],
+    "runs": 3,
+    "digits": 742022
+   }
   },
   {
    "shape": "wide",
@@ -2466,6 +2950,17 @@
     "prepare": 0.0002275949991599191,
     "count": 0.00019933899966417812,
     "cnf": null,
+    "got": [
+     "5",
+     "5"
+    ],
+    "runs": 3,
+    "digits": 1
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.005819676000101026,
+    "cnf": 8,
     "got": [
      "5",
      "5"
@@ -2554,6 +3049,17 @@
     ],
     "runs": 3,
     "digits": 2
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.007646375999684096,
+    "cnf": 10,
+    "got": [
+     "33",
+     "33"
+    ],
+    "runs": 3,
+    "digits": 2
    }
   },
   {
@@ -2630,6 +3136,17 @@
     "prepare": 0.00047535900012007914,
     "count": 0.0017676749994279817,
     "cnf": null,
+    "got": [
+     "193",
+     "193"
+    ],
+    "runs": 3,
+    "digits": 3
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.009528280999802519,
+    "cnf": 12,
     "got": [
      "193",
      "193"
@@ -2718,6 +3235,17 @@
     ],
     "runs": 3,
     "digits": 4
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.01181352200001129,
+    "cnf": 14,
+    "got": [
+     "1025",
+     "1025"
+    ],
+    "runs": 3,
+    "digits": 4
    }
   },
   {
@@ -2794,6 +3322,17 @@
     "prepare": 0.0007023540001682704,
     "count": 0.04190469499917526,
     "cnf": null,
+    "got": [
+     "5121",
+     "5121"
+    ],
+    "runs": 3,
+    "digits": 4
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.013967169001261937,
+    "cnf": 16,
     "got": [
      "5121",
      "5121"
@@ -2882,6 +3421,17 @@
     ],
     "runs": 3,
     "digits": 5
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.01610427099876688,
+    "cnf": 18,
+    "got": [
+     "24577",
+     "24577"
+    ],
+    "runs": 3,
+    "digits": 5
    }
   },
   {
@@ -2958,6 +3508,17 @@
     "prepare": 0.0012788000003638444,
     "count": 0.9408085240011133,
     "cnf": null,
+    "got": [
+     "114689",
+     "114689"
+    ],
+    "runs": 3,
+    "digits": 6
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.018537678999564378,
+    "cnf": 20,
     "got": [
      "114689",
      "114689"
@@ -3046,6 +3607,17 @@
     ],
     "runs": 3,
     "digits": 6
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.021318006000001333,
+    "cnf": 22,
+    "got": [
+     "524289",
+     "524289"
+    ],
+    "runs": 3,
+    "digits": 6
    }
   },
   {
@@ -3128,6 +3700,17 @@
     ],
     "runs": 1,
     "digits": 7
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.024000221001188038,
+    "cnf": 24,
+    "got": [
+     "2359297",
+     "2359297"
+    ],
+    "runs": 3,
+    "digits": 7
    }
   },
   {
@@ -3202,6 +3785,17 @@
    },
    "direct": {
     "stopped": "time"
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.026989938000042457,
+    "cnf": 26,
+    "got": [
+     "10485761",
+     "10485761"
+    ],
+    "runs": 3,
+    "digits": 8
    }
   },
   {
@@ -3255,7 +3849,18 @@
    "bdd_order": {
     "stopped": "memory"
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.06417893700017885,
+    "cnf": 46,
+    "got": [
+     "21990232555521",
+     "21990232555521"
+    ],
+    "runs": 3,
+    "digits": 14
+   }
   },
   {
    "shape": "wide",
@@ -3304,7 +3909,18 @@
     "digits": 26
    },
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.1945046930013632,
+    "cnf": 86,
+    "got": [
+     "48357032784585166988247041",
+     "48357032784585166988247041"
+    ],
+    "runs": 3,
+    "digits": 26
+   }
   },
   {
    "shape": "variables",
@@ -3380,6 +3996,17 @@
     "prepare": 0.00022050699953979347,
     "count": 0.00019955899915657938,
     "cnf": null,
+    "got": [
+     "4",
+     "1"
+    ],
+    "runs": 3,
+    "digits": 1
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.010796090000440017,
+    "cnf": 23,
     "got": [
      "4",
      "1"
@@ -3468,6 +4095,17 @@
     ],
     "runs": 3,
     "digits": 2
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.01728007100064133,
+    "cnf": 39,
+    "got": [
+     "16",
+     "1"
+    ],
+    "runs": 3,
+    "digits": 2
    }
   },
   {
@@ -3544,6 +4182,17 @@
     "prepare": 0.00030989900005806703,
     "count": 0.00402637700062769,
     "cnf": null,
+    "got": [
+     "64",
+     "1"
+    ],
+    "runs": 3,
+    "digits": 2
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.024258052000732278,
+    "cnf": 55,
     "got": [
      "64",
      "1"
@@ -3632,6 +4281,17 @@
     ],
     "runs": 3,
     "digits": 3
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.03275130400106718,
+    "cnf": 71,
+    "got": [
+     "256",
+     "1"
+    ],
+    "runs": 3,
+    "digits": 3
    }
   },
   {
@@ -3708,6 +4368,17 @@
     "prepare": 0.0003520049995131558,
     "count": 0.08790334100012842,
     "cnf": null,
+    "got": [
+     "1024",
+     "1"
+    ],
+    "runs": 3,
+    "digits": 4
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.04700940800103126,
+    "cnf": 87,
     "got": [
      "1024",
      "1"
@@ -3796,6 +4467,17 @@
     ],
     "runs": 3,
     "digits": 4
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.09090130499862425,
+    "cnf": 103,
+    "got": [
+     "4096",
+     "1"
+    ],
+    "runs": 3,
+    "digits": 4
    }
   },
   {
@@ -3872,6 +4554,17 @@
     "prepare": 0.0004490119990805397,
     "count": 1.9079880440003762,
     "cnf": null,
+    "got": [
+     "16384",
+     "1"
+    ],
+    "runs": 3,
+    "digits": 5
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.25817805900078383,
+    "cnf": 119,
     "got": [
      "16384",
      "1"
@@ -3960,6 +4653,17 @@
     ],
     "runs": 3,
     "digits": 5
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 0.9608859510008187,
+    "cnf": 135,
+    "got": [
+     "65536",
+     "1"
+    ],
+    "runs": 3,
+    "digits": 5
    }
   },
   {
@@ -4042,6 +4746,17 @@
     ],
     "runs": 1,
     "digits": 6
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 4.041104492998784,
+    "cnf": 151,
+    "got": [
+     "262144",
+     "1"
+    ],
+    "runs": 3,
+    "digits": 6
    }
   },
   {
@@ -4097,6 +4812,17 @@
    },
    "direct": {
     "stopped": "time"
+   },
+   "modular": {
+    "prepare": 0.0,
+    "count": 17.527002238999557,
+    "cnf": 167,
+    "got": [
+     "1048576",
+     "1"
+    ],
+    "runs": 3,
+    "digits": 7
    }
   },
   {
@@ -4146,7 +4872,10 @@
     "digits": 13
    },
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": {
+    "stopped": "time"
+   }
   },
   {
    "shape": "variables",
@@ -4173,7 +4902,8 @@
     "stopped": "time"
    },
    "bdd_order": "skipped",
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": "skipped"
   },
   {
    "shape": "linked",
@@ -4255,6 +4985,9 @@
     ],
     "runs": 3,
     "digits": 1
+   },
+   "modular": {
+    "stopped": "constraint"
    }
   },
   {
@@ -4337,7 +5070,8 @@
     ],
     "runs": 3,
     "digits": 1
-   }
+   },
+   "modular": "skipped"
   },
   {
    "shape": "linked",
@@ -4419,7 +5153,8 @@
     ],
     "runs": 3,
     "digits": 1
-   }
+   },
+   "modular": "skipped"
   },
   {
    "shape": "linked",
@@ -4501,7 +5236,8 @@
     ],
     "runs": 3,
     "digits": 1
-   }
+   },
+   "modular": "skipped"
   },
   {
    "shape": "linked",
@@ -4583,7 +5319,8 @@
     ],
     "runs": 3,
     "digits": 2
-   }
+   },
+   "modular": "skipped"
   },
   {
    "shape": "linked",
@@ -4665,7 +5402,8 @@
     ],
     "runs": 3,
     "digits": 2
-   }
+   },
+   "modular": "skipped"
   },
   {
    "shape": "linked",
@@ -4747,7 +5485,8 @@
     ],
     "runs": 3,
     "digits": 2
-   }
+   },
+   "modular": "skipped"
   },
   {
    "shape": "linked",
@@ -4829,7 +5568,8 @@
     ],
     "runs": 3,
     "digits": 2
-   }
+   },
+   "modular": "skipped"
   },
   {
    "shape": "linked",
@@ -4911,7 +5651,8 @@
     ],
     "runs": 3,
     "digits": 2
-   }
+   },
+   "modular": "skipped"
   },
   {
    "shape": "linked",
@@ -4993,7 +5734,8 @@
     ],
     "runs": 1,
     "digits": 2
-   }
+   },
+   "modular": "skipped"
   },
   {
    "shape": "linked",
@@ -5059,7 +5801,8 @@
    },
    "direct": {
     "stopped": "memory"
-   }
+   },
+   "modular": "skipped"
   },
   {
    "shape": "linked",
@@ -5121,7 +5864,13 @@
     "runs": 3,
     "digits": 2
    },
-   "direct": "skipped"
+   "direct": "skipped",
+   "modular": "skipped"
   }
+ ],
+ "measured_again": [
+  "modular",
+  "processing",
+  "wsn"
  ]
 }
