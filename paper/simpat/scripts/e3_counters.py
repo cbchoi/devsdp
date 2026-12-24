@@ -11,11 +11,15 @@
   순서 때문에 느린 것인지 보려고 결과를 일부 본 뒤에 더했다(revision_plan.md 3절). 비교 대상에 유리한 것이다.
 - direct: 정의 표에서 변이를 하나씩 늘어놓으며 센다(folded.Semantics.variants). 열거의 기준선이다. 펼친 나무의 선택을 모두
   만든 뒤 거르는 것(e3_scale.py)은 변이가 수십 개인 문서에서도 멈추므로 기준선으로 쓰지 않는다. 검토에서 받은 지적이다.
+- modular: 정의마다 그 병합체만 부호화해 Ganak 으로 세고 곱과 거듭제곱으로 잇는다(by_definition.py). selected 를 가진 제약이
+  있는 문서에는 쓸 수 없다. 우리 이득이 정의 단위로 나누는 데서 나오는지 가르려고 셋째 검토 뒤에 더했다.
 준비(문서를 읽거나 부호화하는 일)와 세는 일의 시간을 따로 잰다. 점 하나는 따로 띄운 프로세스에서 LIMIT 초와 MEMORY 바이트
 안에서 돈다. 한도를 넘긴 방법은 그 모양의 더 큰 크기를 돌리지 않는다.
 
 준비: pip install pyganak==2.11.0 dd==0.6.0
 쓰는 법: python paper/simpat/scripts/e3_counters.py         (결과: results/e3_counters.json. 다른 일이 없는 기계에서 돌린다)
+         python paper/simpat/scripts/e3_counters.py --add modular processing wsn
+                                                          (그 방법과 그 사례만 다시 재어 결과 파일에 더한다)
 """
 
 from __future__ import annotations
@@ -35,12 +39,13 @@ sys.path[:0] = [ROOT, os.path.dirname(os.path.abspath(__file__))]
 
 import yaml  # noqa: E402
 
+import by_definition  # noqa: E402
 import place_cnf  # noqa: E402
 from e3_scale import chain, pool  # noqa: E402
 
 OUT = os.path.join(ROOT, "paper", "simpat", "results")
 LIMIT, MEMORY, ONCE = 60.0, 3 * 2 ** 30, 20.0
-METHODS = ("family", "ganak", "bdd", "bdd_sched", "bdd_order", "direct")
+METHODS = ("family", "ganak", "bdd", "bdd_sched", "bdd_order", "direct", "modular")
 
 
 def twin(depth: int) -> dict:
@@ -190,6 +195,11 @@ def _run(method: str, d: dict, q) -> None:
             for _, kappa in meaning.variants():
                 total, good = total + 1, good + meaning.well_formed(kappa)
             got, size = (total, good), None
+        elif method == "modular":
+            importlib.import_module("pyganak")
+            t0 = t1 = time.perf_counter()
+            m = by_definition.ByDefinition(d, ganak)
+            got, size = m.count(), m.calls
         else:
             if method == "ganak":
                 importlib.import_module("pyganak")
@@ -205,6 +215,8 @@ def _run(method: str, d: dict, q) -> None:
         q.put({"prepare": t1 - t0, "count": t2 - t1, "cnf": size, "got": [str(x) for x in got]})
     except MemoryError:
         q.put({"stopped": "memory"})
+    except by_definition.NotApplicable:
+        q.put({"stopped": "constraint"})
 
 
 def once(method: str, d: dict) -> dict:
@@ -240,9 +252,9 @@ def measure(method: str, d: dict) -> dict:
     return dict(runs[len(runs) // 2], runs=len(runs))
 
 
-def point(d: dict, alive: set) -> dict:
+def point(d: dict, alive: set, methods=METHODS) -> dict:
     row, got = {}, set()
-    for method in METHODS:
+    for method in methods:
         if method not in alive:
             row[method] = "skipped"
             continue
@@ -256,6 +268,39 @@ def point(d: dict, alive: set) -> dict:
         row[method] = r
     assert len(got) <= 1, "세는 방법마다 수가 다르다"
     return row
+
+
+def add(names: list) -> int:
+    """결과 파일의 행에 방법이나 사례를 다시 재어 넣는다. 앞에 잰 방법들과 수가 같아야 한다."""
+    path = os.path.join(OUT, "e3_counters.json")
+    with open(path) as f:
+        out = json.load(f)
+    methods, alive = [m for m in METHODS if m in names], {}
+    for row in out["rows"]:
+        shape, size = row["shape"], row["size"]
+        if shape in names:                                   # 그 사례를 모든 방법으로 다시 잰다
+            with open(os.path.join(ROOT, CASES[shape])) as f:
+                row.update(point(yaml.safe_load(f), set(METHODS)))
+        else:
+            left = alive.setdefault(shape, set(methods))
+            if shape in SHAPES:
+                d = SHAPES[shape][0](size)
+            elif shape == "onevar":
+                d = ONEVAR
+            else:
+                with open(os.path.join(ROOT, CASES[shape])) as f:
+                    d = yaml.safe_load(f)
+            fresh = point(d, left, methods)
+            for m in methods:
+                theirs = next((row[k] for k in METHODS if k != m and isinstance(row.get(k), dict) and "got" in row[k]), None)
+                assert theirs is None or "got" not in fresh[m] or theirs["got"] == fresh[m]["got"], (shape, size)
+                row[m] = fresh[m]
+        print(shape, size, {m: row[m] if isinstance(row[m], str) else row[m].get("stopped") or round(row[m]["prepare"] + row[m]["count"], 4)
+                            for m in (METHODS if shape in names else methods)}, flush=True)
+    out["measured_again"] = names
+    with open(path, "w") as f:
+        json.dump(out, f, indent=1)
+    return 0
 
 
 def main() -> int:
@@ -283,4 +328,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(add(sys.argv[2:]) if sys.argv[1:2] == ["--add"] else main())

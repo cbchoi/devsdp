@@ -207,12 +207,12 @@ def outcome(run):
 
 @pytest.mark.parametrize("family", list(bounded_docs.FAMILIES))
 def test_every_single_decision_of_small_documents(family):
-    """작은 문서의 전수 검사(bounded_docs.py)의 97번째 문서마다, 그 문서가 내는 결정 하나하나를 견준다.
+    """작은 문서의 전수 검사(bounded_docs.py)의 53번째 문서마다, 그 문서가 내는 결정 하나하나를 견준다.
 
     결정마다 남은 변이의 수, 핵 적격인 수, 선택 지점 표가 가지치기한 SES 에서 본 것과 같다.
     """
     for i, d in enumerate(bounded_docs.FAMILIES[family]()):
-        if i % 97:
+        if i % 53:
             continue
         try:
             doc = load_ses_dict(d)

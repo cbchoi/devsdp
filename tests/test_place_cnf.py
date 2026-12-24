@@ -51,3 +51,24 @@ def test_the_comparison_notices_when_hiding_is_ignored():
     e = NoHiding(d)
     assert both(d) == folded.count(load_ses_dict(d)) == (3, 3)       # X 에서 a 나 b, Y 에서 c
     assert place_cnf.counted(e.clauses, len(e.names) - 1) == 4       # 가림이 없으면 Y 에서 a 도 된다
+
+
+def test_counting_definition_by_definition_gives_the_same_numbers():
+    """정의마다 따로 부호화해 센 뒤 곱과 거듭제곱으로 이은 것(실험 E3의 기준선)이 도구와 같은 수를 낸다."""
+    import by_definition
+    seen = refused = 0
+    for i, (_, _, d) in enumerate(bounded_docs.documents()):
+        if i % 101:
+            continue
+        try:
+            doc = load_ses_dict(d)
+        except LoadError:
+            continue
+        try:
+            got = by_definition.count(d, place_cnf.counted)
+        except by_definition.NotApplicable:                  # selected 를 가진 제약은 정의마다 나누어 셀 수 없다
+            refused += 1
+            continue
+        seen += 1
+        assert got == folded.count(doc), d
+    assert seen > 150 and refused > 50

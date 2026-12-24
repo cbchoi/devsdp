@@ -1010,3 +1010,14 @@ def test_a_failed_write_of_the_records_keeps_the_old_ones(line, monkeypatch):
     assert P.check(line, record=True).ok                     # 다시 적으면 된다
     with open(path, encoding="utf-8") as f:
         assert f.read() != before
+
+
+def test_loading_the_model_base_leaves_no_bytecode(line, monkeypatch):
+    """묶음을 직접 실을 때도(연산을 거치지 않고) 묶음의 디렉터리에 바이트코드 파일이 남지 않는다."""
+    monkeypatch.setattr(sys, "dont_write_bytecode", False)
+    with open(os.path.join(line, "helper.py"), "w", encoding="utf-8") as f:
+        f.write("BASE = 1\n")
+    edit(line, "model_base.py", "from ses_core.devs import", "import helper\nfrom ses_core.devs import")
+    assert P.module(P.load(line)).helper.BASE == 1
+    assert not [d for _, ds, _ in os.walk(line) for d in ds if d == "__pycache__"]
+    assert sys.dont_write_bytecode is False                  # 싣고 나면 앞의 설정으로 돌아온다

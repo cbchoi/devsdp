@@ -1012,12 +1012,13 @@ class Evaluator:
     # 뿌리 --------------------------------------------------------------------
 
     def roots(self):
-        """제약(변수만 보는 것)을 통과한 변수 값마다, 제약을 만족하는 항들: (변수 값, [(본 것, 개수, 일들)])."""
+        """제약(변수만 보는 것)을 통과한 변수 값마다, 제약을 만족하는 항들: (변수 값, [(본 것, 개수, 일들)]).
+
+        변수의 결정은 space 를 만들 때 이미 걸렀다.
+        """
         sem = self.sem
         for sigma in self.assignments():
             if not all(sem.satisfied(c, sigma, set()) for c in self.early):
-                continue
-            if self.rest and not self.rest.value_ok(sigma):
                 continue
             yield sigma, [(seen, n, live) for seen, (n, live) in self.comp(sem.root, (sem.root,), sigma, {}).items()
                           if all(self._satisfied(c, sigma, seen) for c in self.late)]

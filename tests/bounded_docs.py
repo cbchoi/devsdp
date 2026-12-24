@@ -1,4 +1,4 @@
-"""작은 SES 문서를 빠짐없이 내는 열거기. 열한 묶음이고 저마다 적힌 차원들의 곱 전체다.
+"""작은 SES 문서를 빠짐없이 내는 열거기. 열두 묶음이고 저마다 적힌 차원들의 곱 전체에서 되풀이된 문서를 뺀 것이다.
 
 무작위가 아니다. 순서가 고정되어 있으므로 문서 하나는 (묶음, 번호)로 정해진다. 한도는 이 파일의 상수다.
 theory.md 의 독립된 검토(작은 문서의 전수 검사)에서 만든 것을 저장소로 옮겼다. 검사는 bounded_check.py 가 한다.
@@ -48,7 +48,11 @@ theory.md 의 독립된 검토(작은 문서의 전수 검사)에서 만든 것�
                    우선순위 {없음,1,2} x D {보통, 없음} x {제약 없음, C 에 대한 selected 여섯 가운데 하나를
                    forbid}. 놓는 자리는 ma02.                                             3*3*3*2*7 = 378
 
-합계: 문서 73693개.
+  F12 이름         같은 이름의 분해를 덮는 것. X 의 분해 다섯 꼴 x (A 의 분해의 이름 네 꼴 x redefines 네 꼴) x
+                   (C 도 같다) x D {보통, 없음} x 놓는 자리 {root, ma02}.                 5*16*16*2*2 = 5120
+
+위의 수는 차원들의 곱이다. 판 0.6에서는 우선순위의 값을 redefines 로 옮기므로(Builder.done) 값이 달라도 같은 글이 되는
+문서가 있다. FAMILIES 는 앞에 나온 것과 글이 같은 문서를 뺀 것이다. 곱의 합은 78813, 서로 다른 문서는 44241 이다.
 
 쓰는 법
   python tests/bounded_docs.py                 묶음마다의 크기
@@ -57,6 +61,7 @@ theory.md 의 독립된 검토(작은 문서의 전수 검사)에서 만든 것�
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from itertools import combinations, combinations_with_replacement, product
@@ -833,13 +838,42 @@ def f12():
         yield b.done()
 
 
-FAMILIES = {"F1": f1, "F2": f2, "F3": f3, "F4": f4, "F5": f5, "F6": f6, "F7": f7, "F8": f8, "F9": f9, "F10": f10,
-            "F11": f11, "F12": f12}
-# 묶음의 크기와, 판 0.6의 조건이 거부하는 문서의 수. 적재기가 더 많이 또는 더 적게 거부하면 드러나게 적어 둔다.
-# 묶음 F4, F7, F8 은 W8, F9 는 5-R, F11 은 W6', F12 는 W8 과 redefines 의 가리킴이다
-SIZES = {"F1": 15125, "F2": 10206, "F3": 10800, "F4": 5120, "F5": 6912, "F6": 1120, "F7": 5465, "F8": 15768,
-         "F9": 1071, "F10": 1728, "F11": 378, "F12": 5120}
-REJECTED = {"F4": 1536, "F7": 1265, "F8": 4536, "F9": 126, "F11": 378, "F12": 3184}
+RAW = {"F1": f1, "F2": f2, "F3": f3, "F4": f4, "F5": f5, "F6": f6, "F7": f7, "F8": f8, "F9": f9, "F10": f10,
+       "F11": f11, "F12": f12}
+_FIRST: dict = {}                 # 문서의 글에서, 그 문서가 처음 나오는 (묶음, 차원의 곱에서의 차례)로
+
+
+def text_of(d: dict) -> bytes:
+    return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).digest()
+
+
+def _first() -> dict:
+    if not _FIRST:
+        for name, gen in RAW.items():
+            for i, d in enumerate(gen()):
+                _FIRST.setdefault(text_of(d), (name, i))
+    return _FIRST
+
+
+def _distinct(name: str):
+    """묶음의 문서에서 앞에 나온 것과 글이 같은 문서를 뺀 것. 번호는 남은 문서에 매긴다.
+
+    판 0.6에서 우선순위 자리를 redefines 로 옮기면서(done) 차원의 값이 달라도 같은 글이 되는 문서가 생겼다.
+    """
+    def family():
+        first = _first()
+        for i, d in enumerate(RAW[name]()):
+            if first[text_of(d)] == (name, i):
+                yield d
+    return family
+
+
+FAMILIES = {name: _distinct(name) for name in RAW}
+# 묶음의 크기(서로 다른 문서의 수)와, 판 0.6의 조건이 거부하는 문서의 수. 적재기가 더 많이 또는 더 적게 거부하면
+# 드러나게 적어 둔다. 묶음 F4, F7, F8 은 W8, F9 는 5-R, F11 은 W6', F12 는 W8 과 redefines 의 가리킴이다
+SIZES = {"F1": 2140, "F2": 1504, "F3": 5384, "F4": 3840, "F5": 2664, "F6": 784, "F7": 5464, "F8": 15570, "F9": 1071,
+         "F10": 576, "F11": 126, "F12": 5118}
+REJECTED = {"F4": 1152, "F7": 1265, "F8": 4482, "F9": 126, "F11": 126, "F12": 3184}
 
 
 def documents(families=None):
