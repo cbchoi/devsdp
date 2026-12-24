@@ -44,9 +44,36 @@
 | ddcudd | dd 0.6.0 (CUDD) | 설치된 묶음 | CUDD 자체의 인용 형식은 확인하지 못했다 |
 | zeigler1984multifacetted | Zeigler (1984). Academic Press | 열지 못함 | SES 공리의 원전. 본문에 열지 못했다고 적었다. 투고 전에 읽어야 한다 |
 | zeigler2007data | Zeigler, Hammonds (2007). Academic Press | 열지 못함 | SES의 집합론 정의가 있다고 한다. 새로움의 판단을 바꿀 수 있다. 투고 전에 읽어야 한다 |
-| park1997rases | Park et al. (1997). Simulation Practice and Theory 5 | 초록 | 관계 대수 정식화. 위와 같다. 저자의 이름은 머리글자만 확인했다 |
+| park1997rases | Park et al. (1997). Simulation Practice and Theory 5 | 초록 | 관계 대수 정식화. 위와 같다. 저자의 이름은 Hyu Chan Park, Wan Bok Lee, Tag Gon Kim이다(Crossref) |
 | batory2005grammars | Batory (2005). SPLC | 초록 | 명제식 부호화의 표준 문헌 |
 | benavides2010automated | Benavides et al. (2010). Information Systems 35(6) | 초록 | 특징 모델 분석의 표준 조사 |
 | fernandez2009inferring | Fernández-Amorós et al. (2009). SPLC | 초록 | 특징 도표 위에서 세는 방법 |
 | fernandez2014scalable | Fernández-Amorós et al. (2014). IEEE TSE 40(9) | 초록 | 위와 같다 |
 | sundermann2026pseudo | Sundermann et al. (2026). IEEE TSE | 원문 | 권과 쪽을 확인하지 못했다. 저자의 이름(Vill)은 머리글자 S.만 확인했다 |
+
+## 열지 못한 원전 넷의 접근 위치 (2026년 12월 24일 확인)
+
+"확인" 칸에서 "열었다"는 그 페이지나 기록을 직접 열었다는 뜻이고, "검색"은 검색 결과로만 보았다는 뜻이다. 허가 없이 올린 전문이 있는 사이트는 적지 않았다.
+
+| 원전 | 볼 곳 | 얻는 것 | 확인 |
+|---|---|---|---|
+| Zeigler, Sarjoughian (2013) 7장 "Managing Inheritance in Pruning", 87쪽에서 92쪽 | https://doi.org/10.1007/978-0-85729-865-2_7 | 기관 구독 또는 장 구매 | DOI, 장 이름, 쪽은 Crossref에서 열었다. SpringerLink는 503을 돌려주어 열지 못했다 |
+| 같은 책 2판 (2017) 7장, 99쪽에서 105쪽 | https://doi.org/10.1007/978-3-319-64134-8_7 | 위와 같다 | 위와 같다 |
+| 같은 이름의 User's Reference (2013) 3장 "Pruning SES List", 29쪽에서 37쪽 | https://doi.org/10.1007/978-1-4471-4570-7_3 | 가지치기 명령의 목록. 위의 책과 다른 책이다 | DOI와 쪽은 Crossref에서 열었다 |
+| Park et al. (1997) | https://doi.org/10.1016/S0928-4869(96)00012-2 | ScienceDirect 구독 또는 구매 | 서지는 Crossref에서 열었다. ScienceDirect는 검색 |
+| Zeigler, Hammonds (2007) 5장(공리의 관계적 명세와 상속), 9장(제약이 있는 가지치기) | https://books.google.com/books?id=vq21S6re9ygC | 일부 미리보기. 5장이 보이는지는 모른다 | 검색 |
+| 같은 책 | EBSCO, ProQuest Ebook Central(ISBN 978-0-08-055054-1) | 구독하는 도서관의 전자책 | 검색 |
+| Zeigler (1984) | https://archive.org/details/multifacettedmod0000zeig | Internet Archive의 대출용 스캔. 로그인이 필요하다 | 항목은 열었다(대출 묶음 inlibrary에 있다). 지금 빌릴 수 있는지는 확인하지 못했다 |
+
+## 무료로 열어 읽은 가까운 문헌 (같은 날)
+
+초안은 아래 넷을 아직 인용하지 않는다.
+
+| 문헌 | 위치 | 읽은 범위와 내용 |
+|---|---|---|
+| Park, Lee, Kim (1994). A Relational Algebraic Framework for Models Management. WSC 1994, 649쪽에서 656쪽 | https://informs-sim.org/wsc94papers/1994_0095.pdf | 모두 읽었다. RASES의 앞선 판이다. SES를 집합의 순서쌍(항목, 관계, 속성, 선택 제약)으로 정의하고, 여섯 표와 관계 대수의 가지치기 알고리즘을 준다. 선택된 자식은 부모의 부분 구조, 변수, 결합을 모두 물려받는다. 부모와 선택된 자식이 둘 다 분해를 가진 경우는 다루지 않는다. 그림 3과 5를 옮겨 돌리면 그 경우에 자식에게 분해가 둘 남는다. 이것은 가지친 구조에는 분해가 하나뿐이라는 그 논문의 정의에 어긋난다 |
+| Pawletta et al. (2014). Ontology-Assisted System Modeling and Simulation within MATLAB/Simulink. SNE 24(2), 59쪽에서 68쪽 | https://www.sne-journal.org/fileadmin/user_upload_sne/SNE_Issues_OA/SNE_24_2/articles/sne.24.2.10241.tn.OA.pdf | 상속과 가지치기의 단락을 읽었다. 공리를 모두 지켜도 부모와 자식의 부분 나무를 합치면 정할 수 없는 분해 마디가 생길 수 있다고 쓰고, 우선순위로 푼다. 초안의 문제 제기와 같은 문제다 |
+| Kim (1988). University of Arizona 박사학위논문 | https://repository.arizona.edu/handle/10150/184380 | 6.1절과 6.2절을 읽었다. Zeigler (1984)를 들어 공리 다섯을 적는다. 상속은 그 안에 없다 |
+| Rozenblit, Zeigler (1993). WSC 1993, 604쪽부터 | https://informs-sim.org/wsc93papers/1993_0084.pdf | 604쪽에서 607쪽을 읽었다. Zeigler (1984)를 들어 공리 여섯을 적는다. 상속이 그 안에 있다 |
+
+상속이 1984년 책의 공리인지는 위의 문헌들이 서로 어긋난다. Kim (1988)과 Park et al. (1994)은 다섯, Rozenblit, Zeigler (1993)은 여섯이다. 책을 열어 확인해야 한다.
