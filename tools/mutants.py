@@ -116,7 +116,7 @@ MUTANTS = [
     # 정의 4. 구성요소 선택 --------------------------------------------------
     m("F6 정할 수 없는 조합이 있어도 stuck 을 두지 않음", FO,
       "            if ambiguous:\n                out.append(Comp(mu, STUCK))",
-      "            if ambiguous and not dec:\n                out.append(Comp(mu, STUCK))"),
+      "            if ambiguous and dec:\n                out.append(Comp(mu, STUCK))"),
     # 정의 6. 핵 적격 --------------------------------------------------------
     m("F7 뿌리가 빠져도 적격으로 봄", FO,
       "        return kappa.state != GONE and all(c.state != STUCK for _, c in kappa.walk((self.root,)))",

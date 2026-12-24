@@ -13,6 +13,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
+from make_numbers import faster, own_exact  # noqa: E402
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(HERE, "results")
 FIG = os.path.join(HERE, "figures")
@@ -25,30 +27,31 @@ plt.rcParams.update({"font.size": 8, "axes.edgecolor": MUTED, "axes.labelcolor":
                      "legend.frameon": False, "pdf.fonttype": 42})
 
 
+def halted(ax, last: tuple, size: float, top: float, color: str, marker: str, style: str) -> None:
+    """멈춘 크기의 빈 표식. 같은 크기에서 멈춘 방법들이 겹치지 않게 한도의 선 위에 층(top)을 둔다."""
+    ax.plot([last[0], size], [last[1], top], color=color, linewidth=0.8, linestyle=style)
+    ax.plot([size], [top], color=color, marker=marker, markersize=5, markerfacecolor="white", linestyle="none")
+
+
 def scale_figure() -> None:
-    """네 모양에서 크기에 따른 시간. 멈춘 방법은 처음 멈춘 크기에, 한도의 선 위에 빈 표식을 단다."""
-    data, old = json.load(open(os.path.join(RES, "e3_counters.json"))), json.load(open(os.path.join(RES, "e3_scale.json")))
-    fig, axes = plt.subplots(2, 2, figsize=(6.6, 4.9), sharey=True)
+    """여섯 모양에서 크기에 따른 시간. 멈춘 방법은 처음 멈춘 크기에, 한도의 선 위에 빈 표식을 단다."""
+    data = json.load(open(os.path.join(RES, "e3_counters.json")))
+    fig, axes = plt.subplots(2, 3, figsize=(6.6, 4.6), sharey=True)
     series = (("family", "definition table (this work)", BLUE, "o", "-"), ("ganak", "Ganak", ORANGE, "s", "--"),
-              ("bdd", "BDD, automatic order", AQUA, "^", "-."), ("bdd_order", "BDD, order by place", AQUA, "D", ":"))
+              ("bdd", "BDD, automatic order", AQUA, "^", "-."), ("bdd_order", "BDD, order by place", AQUA, "D", ":"),
+              ("direct", "enumeration", MUTED, "v", "-"))
     limit = data["limit_s"]
-    for ax, shape, xlabel in zip(axes.flat, ("pool", "chain", "twin", "wide"),
-                                 ("largest replica count n", "depth d", "depth d ($2^d$ places)", "independent specializations k")):
-        rows = [r for r in data["rows"] if r["shape"] == shape]
+    for ax, shape, xlabel in zip(axes.flat, ("pool", "chain", "twin", "wide", "variables", "linked"),
+                                 ("largest replica count n", "depth d", "depth d ($2^d$ places)", "specializations k", "variables m",
+                                  "linked specializations k")):
+        rows = [dict(r, bdd=faster(r["bdd"], r["bdd_sched"])) for r in data["rows"] if r["shape"] == shape]
         for k, (m, label, color, marker, style) in enumerate(series):
             done = [(r["size"], r[m]["prepare"] + r[m]["count"]) for r in rows if isinstance(r[m], dict) and "count" in r[m]]
             ax.plot([x for x, _ in done], [t for _, t in done], color=color, marker=marker, markersize=4, linewidth=1.6,
                     linestyle=style, label=label)
             stop = [r["size"] for r in rows if isinstance(r[m], dict) and "stopped" in r[m]]
             if stop:
-                top = limit * 1.7 ** (k + 1)             # 같은 크기에서 멈춘 방법들이 겹치지 않게 한도의 선 위에 층을 둔다
-                ax.plot([done[-1][0], stop[0]], [done[-1][1], top], color=color, linewidth=0.8, linestyle=style)
-                ax.plot(stop[:1], [top], color=color, marker=marker, markersize=5, markerfacecolor="white", linestyle="none")
-        en = [(r["size"], r["enumeration"]["seconds"]) for r in old["rows"] if r["shape"] == shape
-              and isinstance(r["enumeration"], dict) and "seconds" in r["enumeration"]]
-        if en:
-            ax.plot([x for x, _ in en], [t for _, t in en], color=MUTED, marker="v", markersize=4, linewidth=1.6,
-                    label="unfold and enumerate")
+                halted(ax, done[-1], stop[0], limit * 1.7 ** (k + 1), color, marker, style)
         ax.axhline(limit, color=MUTED, linewidth=0.6)
         ax.set_yscale("log")
         if shape in ("pool", "chain"):
@@ -65,19 +68,26 @@ def scale_figure() -> None:
 
 
 def tandem_figure() -> None:
-    """E6: 설계마다 정답과, 종류마다의 모의 결과의 상대 오차."""
-    rows = json.load(open(os.path.join(RES, "e6_stochastic.json")))["tandem"]["rows"]
-    fig, axes = plt.subplots(1, 3, figsize=(6.6, 2.3), sharey=True)
-    for ax, level, title, color, marker in zip(axes, "DSP", ("detailed (queue and servers)", "pooled server", "fixed delay"),
-                                               (BLUE, ORANGE, AQUA), "os^"):
-        x = [r["exact"] for r in rows]
-        y = [100 * (r[level][0] / r["exact"] - 1) for r in rows]
-        e = [100 * r[level][1] / r["exact"] for r in rows]
-        ax.axhline(0, color=MUTED, linewidth=0.8)
-        ax.errorbar(x, y, yerr=e, color=color, marker=marker, markersize=3, linestyle="none", elinewidth=0.7)
+    """E6: 정밀과 묶음의 모의 결과가 자기 정답에서 벗어난 정도와, 접은 두 종류의 정답이 정밀의 정답에서 벗어난 정도."""
+    t = json.load(open(os.path.join(RES, "e6_stochastic.json")))["tandem"]
+    rows = t["rows"]
+    x = [r["exact"] for r in rows]
+    own = {level: [own_exact(r["design"], level, t["load"]) for r in rows] for level in "SP"}
+    fig, axes = plt.subplots(1, 3, figsize=(6.6, 2.5), sharey=True)
+    for ax, level, truth, title, color, marker in ((axes[0], "D", x, "detailed: run against exact", BLUE, "o"),
+                                                   (axes[1], "S", own["S"], "pooled: run against its exact", ORANGE, "s")):
+        ax.errorbar(x, [100 * (r[level][0] / v - 1) for r, v in zip(rows, truth)], yerr=[100 * r[level][1] / v for r, v in zip(rows, truth)],
+                    color=color, marker=marker, markersize=3, linestyle="none", elinewidth=0.7)
         ax.set_title(title, color=INK, fontsize=8, loc="left")
-        ax.set_xlabel("exact mean sojourn time")
-    axes[0].set_ylabel("deviation of the run (%)")
+    for level, name, color, marker in (("S", "pooled", ORANGE, "s"), ("P", "delay", AQUA, "^")):
+        axes[2].plot(x, [100 * (v / e - 1) for v, e in zip(own[level], x)], color=color, marker=marker, markersize=3.5,
+                     linestyle="none", label=name)
+    axes[2].set_title("exact, against detailed", color=INK, fontsize=8, loc="left")
+    axes[2].legend(fontsize=7, loc="upper right")
+    for ax in axes:
+        ax.axhline(0, color=MUTED, linewidth=0.8)
+        ax.set_xlabel("exact mean time, detailed")
+    axes[0].set_ylabel("deviation (%)")
     fig.tight_layout()
     fig.savefig(os.path.join(FIG, "e6_tandem.pdf"))
     plt.close(fig)

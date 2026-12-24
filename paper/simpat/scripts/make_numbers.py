@@ -36,8 +36,21 @@ def quantile(n: int, p: float, q: float) -> int:
     return n
 
 
+def tail(n: int, p: float, k: int) -> float:
+    """이항분포 Bin(n, p) 에서 P(X >= k)."""
+    return sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k, n + 1))
+
+
 def seconds(x: float) -> str:
     return f"{x:.3f}" if x < 0.1 else f"{x:.2f}" if x < 10 else f"{x:.0f}"
+
+
+def faster(a, b):
+    """자동 순서의 BDD 를 만드는 두 방법 가운데 빠른 쪽. 둘 다 끝내지 못했으면 먼저 멈춘 것을 말하는 쪽을 낸다."""
+    done = [c for c in (a, b) if isinstance(c, dict) and "count" in c]
+    if done:
+        return min(done, key=lambda c: c["prepare"] + c["count"])
+    return next((c for c in (a, b) if isinstance(c, dict)), a)
 
 
 def own_exact(design: list, level: str, load: float, lam: float = 1.0) -> float:
@@ -82,6 +95,7 @@ def macros() -> dict:
         "EoneRejWsix": thousands(t["rejected_W6'"]),
         "EoneRejFiveR": thousands(t["rejected_5-R"]),
         "EoneRejRedef": thousands(t["rejected_redefines"]),
+        "EoneRejSeveral": thousands(t["rejected_by_several"]),
     })
     c = load("e1_counter.json")
     if c:
@@ -115,20 +129,24 @@ def macros() -> dict:
             out[f"Ethree{key}FamAtEnumLast"] = f"{done[-1]['family']['seconds']:.3f}"
     e3c = load("e3_counters.json")
     if e3c:
-        names = (("family", "Fam"), ("ganak", "Ganak"), ("bdd", "Bdd"), ("bdd_order", "BddOrder"))
+        names = (("family", "Fam"), ("ganak", "Ganak"), ("bdd", "Bdd"), ("bdd_order", "BddOrder"), ("direct", "Enum"))
         spent = lambda c: c["prepare"] + c["count"]                                     # noqa: E731
-        for shape in ("pool", "chain", "twin", "wide"):
-            rows = [r for r in e3c["rows"] if r["shape"] == shape]
-            for m, name in names:                    # 한도 안에 끝난 가장 큰 크기, 그때의 시간, 그다음 크기에서 멈춘 까닭
-                done = [r for r in rows if isinstance(r[m], dict) and "count" in r[m]]
+        rows = [dict(r, bdd=faster(r["bdd"], r["bdd_sched"])) for r in e3c["rows"]]
+        for shape in ("pool", "chain", "twin", "wide", "variables", "linked"):
+            mine = [r for r in rows if r["shape"] == shape]
+            for m, name in names:                    # 한도 안에 끝난 가장 큰 크기, 그때의 시간, 그다음 크기와 거기서 멈춘 까닭
+                done = [r for r in mine if isinstance(r[m], dict) and "count" in r[m]]
                 key = f"Ethreec{shape.capitalize()}{name}"
                 out[key + "Max"] = thousands(done[-1]["size"])
                 out[key + "Seconds"] = seconds(spent(done[-1][m]))
-                stop = [r for r in rows if isinstance(r[m], dict) and "stopped" in r[m]]
+                stop = [r for r in mine if isinstance(r[m], dict) and "stopped" in r[m]]
                 out[key + "Why"] = stop[0][m]["stopped"] if stop else "none"
-            out[f"Ethreec{shape.capitalize()}Largest"] = thousands(rows[-1]["size"])
-        for case in ("processing", "wsn", "tandem", "feedback"):
-            row = next(r for r in e3c["rows"] if r["shape"] == case)
+                out[key + "Next"] = thousands(stop[0]["size"]) if stop else "none"
+            out[f"Ethreec{shape.capitalize()}Largest"] = thousands(mine[-1]["size"])
+            last = [r for r in mine if isinstance(r["direct"], dict) and "count" in r["direct"]][-1]
+            out[f"Ethreec{shape.capitalize()}EnumVariants"] = thousands(last["direct"]["got"][0])
+        for case in ("processing", "wsn", "tandem", "feedback", "onevar"):
+            row = next(r for r in rows if r["shape"] == case)
             for m, name in names:
                 c = row[m]
                 out[f"Ethreec{case.capitalize()}{name}"] = seconds(spent(c)) if "count" in c else c["stopped"]
@@ -139,9 +157,13 @@ def macros() -> dict:
         t, w = e6["tandem"], e6["wsn"]
         rows = t["rows"]
         k = len(rows)
+        differ = t["differs_from_recursion"]
+        assert all(c["ties"] and c["level"] == "D" for c in differ)     # 어긋난 실행에는 모두 같은 눈금에 나간 일감이 있다
         out.update({"EsixReps": str(e6["reps"]), "EsixJobs": thousands(t["jobs"]), "EsixWarm": thousands(t["warmup"]),
                     "EsixLoad": str(t["load"]), "EsixDesigns": str(k), "EsixRuns": thousands(t["runs"]),
-                    "EsixDiffers": str(t["differs_from_recursion"]), "EsixVariants": thousands(t["variants"][0]),
+                    "EsixDiffers": str(len(differ)), "EsixSame": thousands(t["runs"] - len(differ)), "EsixTies": str(t["runs_with_ties"]),
+                    "EsixDifferMax": f"{max(100 * abs(c['mean'] - c['mean_recursion']) / c['mean'] for c in differ):.4f}",
+                    "EsixVariants": thousands(t["variants"][0]),
                     "EsixLimit": str(quantile(k, 0.05, 0.99)), "EsixEvents": thousands(sum(t["events"].values())),
                     "EsixWsnRuns": thousands(w["runs"]), "EsixWsnEvents": str(w["events"]),
                     "EsixWsnFewest": thousands(min(r["sensors"] for r in w["rows"])), "EsixWsnMost": thousands(max(r["sensors"] for r in w["rows"])),
@@ -159,14 +181,22 @@ def macros() -> dict:
             out[f"Esix{level}Rank"] = str(1 + sum(r["exact"] < rows[pick]["exact"] for r in rows))
             if level != "P":                             # 지연은 모든 일감이 같은 시간을 머물러 구간의 폭이 0이다
                 out[f"Esix{level}Miss"] = str(sum(abs(r[level][0] - x) > r[level][1] for x, r in zip(own[level], rows)))
+                out[f"Esix{level}MissLow"] = str(sum(r[level][0] < x - r[level][1] for x, r in zip(own[level], rows)))
+                out[f"Esix{level}MissProb"] = f"{tail(k, 0.05, int(out[f'Esix{level}Miss'])):.2f}"
+                signed = [100 * (r[level][0] - x) / x for x, r in zip(own[level], rows)]        # 부호를 살린 차이. 설계마다 난수가 달라 서로 독립이다
+                bias = sum(signed) / k
+                out[f"Esix{level}Bias"] = f"{bias:.2f}"
+                out[f"Esix{level}BiasWidth"] = f"{1.96 * math.sqrt(sum((v - bias) ** 2 for v in signed) / (k - 1) / k):.2f}"
+                out[f"Esix{level}WidthMean"] = f"{100 * sum(r[level][1] / x for x, r in zip(own[level], rows)) / k:.1f}"
                 out[f"Esix{level}WidthMax"] = f"{100 * max(r[level][1] / x for x, r in zip(own[level], rows)):.1f}"
         assert max(abs(r["P"][0] - x) / x for x, r in zip(own["P"], rows)) < 1e-6
         out["EsixMissBoth"] = str(sum(all(abs(r[v][0] - own[v][i]) > r[v][1] for v in "DS") for i, r in enumerate(rows)))
         out["EsixUtilMax"] = f"{max(r['utilisation'] for r in rows):.2f}"
         inner = [r for r in w["rows"] if 0.0 < r["exact"] < 1.0]
         edge = [r for r in w["rows"] if not 0.0 < r["exact"] < 1.0]
+        missed = sum(abs(r["sim"][0] - r["exact"]) > r["sim"][1] for r in inner)
         out.update({"EsixWsnInner": str(len(inner)), "EsixWsnLimit": str(quantile(len(inner), 0.05, 0.99)),
-                    "EsixWsnMiss": str(sum(abs(r["sim"][0] - r["exact"]) > r["sim"][1] for r in inner)),
+                    "EsixWsnMiss": str(missed), "EsixWsnMissProb": f"{tail(len(inner), 0.05, missed):.2f}",
                     "EsixWsnEdge": str(len(edge)), "EsixWsnEdgeEqual": str(sum(r["sim"][0] == r["exact"] for r in edge)),
                     "EsixWsnMaxErr": f"{max(abs(r['sim'][0] - r['exact']) for r in inner):.3f}"})
     e4 = load("e4_runs.json")
@@ -179,18 +209,27 @@ def macros() -> dict:
         oo, flat, pv = e4e["OO"], e4e["no_inheritance"], e4e["per_variant"]
         for k, name in (("total", "Decl"), ("ports", "Ports"), ("yaml_lines", "Lines"),
                         ("duplicated_lines", "Dup"), ("couplings", "Coup"), ("definitions", "Defs"),
-                        ("specializations", "Specs")):
+                        ("specializations", "Specs"), ("attributes", "Attrs"), ("decompositions", "Decs"), ("parts", "Parts")):
             out[f"Efour{name}OO"] = str(oo[k])
             out[f"Efour{name}Flat"] = str(flat[k])
             out[f"Efour{name}Classic"] = str(base["classic"][k])
+        for c, name in ((oo, "OO"), (flat, "Flat"), (base["classic"], "Classic")):      # 정의까지 세면
+            out["EfourSum" + name] = str(c["total"] + c["definitions"])
         out["EfourChangeAddOO"] = str(base["change"]["OO"]["lines_added"])
         out["EfourChangeAddClassic"] = str(base["change"]["classic"]["lines_added"])
+        tool = base["tool_format"]
+        out["EfourToolLinesClassic"] = str(tool["classic_yaml_lines"])
+        out["EfourToolChangeAddClassic"] = str(tool["classic_change"]["lines_added"])
         out["EfourPerVariantNodes"] = thousands(pv["tree_nodes"])
         out["EfourPerVariantEntities"] = thousands(pv["entity_nodes"])
         agg = {(r["num_servers"], r["service_time"]): r["completed"] for r in e4["runs"]
                if r["pool"] == "Aggregated" and r["policy"] == "fifo"}
         rep = {(r["num_servers"], r["service_time"]): r["completed"] for r in e4["runs"]
                if r["pool"] == "Replicated" and r["policy"] == "fifo"}
+        assert all(r["completed"] == same["completed"] for r in e4["runs"] for same in e4["runs"]        # 정책은 처리량을 바꾸지 않는다
+                   if (r["num_servers"], r["service_time"], r["pool"]) == (same["num_servers"], same["service_time"], same["pool"]))
+        out["EfourCombos"] = str(len(rep))
+        out["EfourOverloaded"] = str(sum(c < s for c, s in rep))                # 도착이 단위 시간에 하나이므로 서버가 처리 시간보다 적으면 넘친다
         out["EfourAggThreeFour"] = str(agg[(3, 4.0)])
         out["EfourRepThreeFour"] = str(rep[(3, 4.0)])
         out["EfourAggTwoThree"] = str(agg[(2, 3.0)])
@@ -208,8 +247,19 @@ def macros() -> dict:
             out[f"Efive{key}AMore"] = str(s[f"{g}|A_more_variants"])
             out[f"Efive{key}CFStuck"] = str(s.get(f"{g}|CF|docs_with_stuck", 0))
             out[f"Efive{key}AStuck"] = str(s.get(f"{g}|A|docs_with_stuck", 0))
+            out[f"Efive{key}OVariants"] = thousands(s[f"{g}|O|variants"])
+            out[f"Efive{key}OOpen"] = str(s[f"{g}|O|open_points"])
+            out[f"Efive{key}OStuck"] = str(s[f"{g}|O|docs_with_stuck"])
+        out["EfiveOpenRatioOwn"], out["EfiveOpenRatioAll"] = (f"{s['random|CF|open_points'] / s[f'random|{k}|open_points']:.1f}" for k in "OA")
+        out["EfiveDerived"], out["EfiveInherits"] = str(s["random|derived"]), str(s["random|inherits"])
+        out["EfiveStuckBoth"] = str(s["random_ruled|stuck_in_both"])
+        out["EfiveStuckOnlyCF"], out["EfiveStuckOnlyA"] = str(s["random_ruled|stuck_only_CF"]), str(s["random_ruled|stuck_only_A"])
+        assert s["E4 processing_oo|A|variants"] == s["E4 processing_oo|O|variants"] and s["E4 processing_oo|O|open_points"] == 0
+        out["EfiveOldVariants"] = " and ".join(str(s[f"{g}|CF|variants"]) for g in ("processing_system", "sensor_node"))
+        assert all(s[f"{g}|CF|variants"] == s[f"{g}|{k}|variants"] for g in ("processing_system", "sensor_node") for k in "AO")
         out["EfiveCaseCF"] = str(s["E4 processing_oo|CF|variants"])
         out["EfiveCaseA"] = str(s["E4 processing_oo|A|variants"])
+        out["EfiveCaseAOpen"] = str(s["E4 processing_oo|A|open_points"])
         out["EfiveCaseCFOpen"] = str(s["E4 processing_oo|CF|open_points"])
     e2 = load("e2_import.json")
     if e2:

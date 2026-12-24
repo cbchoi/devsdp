@@ -22,12 +22,9 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 import bounded_check  # noqa: E402
 import bounded_docs  # noqa: E402
+from bounded_docs import REJECTED, SIZES  # noqa: E402
 
 STEP = 1 if os.environ.get("SES_BOUNDED") == "all" else 23
-SIZES = {"F1": 15125, "F2": 10206, "F3": 10800, "F4": 5120, "F5": 6912, "F6": 1120, "F7": 5465, "F8": 15768,
-         "F9": 1071, "F10": 1728, "F11": 378, "F12": 5120}
-# 판 0.6의 조건이 거부하는 문서의 수. 묶음 F4, F7, F8 은 W8, F9 는 5-R, F11 은 W6', F12 는 W8 과 redefines 의 가리킴이다
-REJECTED = {"F4": 1536, "F7": 1265, "F8": 4536, "F9": 126, "F11": 378, "F12": 3184}
 STATS: collections.Counter = collections.Counter()
 
 

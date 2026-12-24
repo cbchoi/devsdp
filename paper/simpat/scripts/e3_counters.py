@@ -95,6 +95,10 @@ CASES = {"processing": "paper/simpat/cases/processing_oo.ses.yaml", "wsn": "pack
          "feedback": "packs/feedback_control/feedback_control.ses.yaml"}
 
 
+# 센서장의 시간이 복제본 때문인지 값이 1,000개인 변수 때문인지 가르는 문서. 그런 변수 하나뿐이다
+ONEVAR = {"ses": "1.0", "name": "R", "entities": {"R": {"root": True}}, "variables": {"n": {"type": "int", "range": [1, 1000]}}}
+
+
 def ganak(clauses: list, nvars: int) -> int:
     from pyganak import Counter
     c = Counter()
@@ -266,6 +270,7 @@ def main() -> int:
     for name, path in CASES.items():
         with open(os.path.join(ROOT, path)) as f:
             report(name, None, point(yaml.safe_load(f), set(METHODS)))
+    report("onevar", None, point(ONEVAR, set(METHODS)))
     for shape, (make, sizes) in SHAPES.items():
         alive = set(METHODS)
         for n in sizes:

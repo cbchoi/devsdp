@@ -67,6 +67,10 @@ def main() -> int:
             per_family[family].update(stats)
             largest[family] = max(largest[family], most)
             failures += fails
+    for f in () if args.limit else args.families:            # 거부한 문서의 수가 적어 둔 것과 다르면 적재기가 달라진 것이다
+        got, want = per_family[f]["rejected_by_rule"], bounded_docs.REJECTED.get(f, 0)
+        if got != want:
+            failures.append({"family": f, "index": -1, "check": "rejected", "message": f"거부한 문서 {got}개, 적어 둔 수 {want}개"})
     failures.sort(key=lambda x: (x["family"], x["index"], x["check"]))
     total: collections.Counter = collections.Counter()
     for f in args.families:

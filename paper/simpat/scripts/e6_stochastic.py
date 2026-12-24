@@ -6,8 +6,11 @@
 2. 센서장(packs/wsn). 사건이 센서장에 고르게 떨어진다. 정답은 감지 거리 안에 센서가 있는 격자점의 비율이다.
 변이는 결정 집합으로 고르고 열거 없이 조립한다. 시뮬레이터는 도구의 참조 병렬 DEVS 시뮬레이터(ses_core.devs)다.
 
-쓰는 법: python paper/simpat/scripts/e6_stochastic.py    (4 코어에서 1시간 안팎)
-결과: results/e6_stochastic.json
+쓰는 법: python paper/simpat/scripts/e6_stochastic.py [tandem|wsn]    (4 코어에서 직렬 공정 1시간 반, 센서장 3분)
+결과: results/e6_stochastic.json. 두 부분을 따로 써 넣는다. 하나만 다시 돌릴 수 있다.
+
+직렬 공정의 재귀식과 시뮬레이터가 어긋날 수 있는 경우가 하나 있다. 일감 둘이 같은 눈금에 한 단을 나가면 다음 단의
+줄에 서는 순서를 모델이 정하지 않는다. 재귀식은 일감의 번호 순으로 세운다. 어긋난 실행마다 그런 일감이 있는지 적는다.
 """
 
 from __future__ import annotations
@@ -66,13 +69,29 @@ def exponential(seed: int) -> line.Workload:
                          np.maximum(1, np.rint(sizes * line.TICK)).astype(np.int64))
 
 
+def mean_time(left, w: line.Workload) -> float:
+    return float((left - w.arrivals[0])[WARM:].mean() / line.TICK)
+
+
+def ties(w: line.Workload, design, level: str) -> int:
+    """앞의 두 단에서 다른 일감과 같은 눈금에 나가는 일감의 수. 재귀식으로 센다."""
+    t, n = w.arrivals, 0
+    for i in range(2):
+        t = line._station(t, w.sizes[:, :, i], level, design[i], LOAD * line.WORK[i])
+        n += int((np.diff(np.sort(t[0])) == 0).sum())
+    return n
+
+
 def tandem_run(job: tuple) -> tuple:
+    """(설계, 반복, 종류, 평균 체류 시간, 전이의 수, CPU 시간, 재귀식과 견준 것)."""
     d, r, level = job
     design = line.candidates(LOAD)[d]
     w = exponential(1_000_000 + 1000 * d + r)
     left, events, cpu = engines.run_devs(design, level * 3, LOAD, w)
-    same = bool((left == line.recursion(w, design, level * 3, LOAD)[0]).all())
-    return d, r, level, float((left - w.arrivals[0])[WARM:].mean() / line.TICK), events, cpu, same
+    again = line.recursion(w, design, level * 3, LOAD)[0]
+    check = {"design": d, "rep": r, "level": level, "jobs_that_differ": int((left != again).sum()), "ties": ties(w, design, level),
+             "mean": mean_time(left, w), "mean_recursion": mean_time(again, w)}
+    return d, r, level, check["mean"], events, cpu, check
 
 
 # 센서장 ---------------------------------------------------------------------
@@ -116,44 +135,65 @@ def wsn_run(job: tuple) -> tuple:
 WSN_POINTS = [(n, s, f) for n in SENSORS for s in REACH for f in FIELD]
 
 
-def main() -> int:
-    began = time.time()
+def tandem_section(means: dict, events: dict, cpu: dict, checks: list) -> dict:
+    """means[설계, 종류] 는 반복마다의 평균 체류 시간이다. 더하는 순서가 결과의 끝자리를 바꾸지 않게 정렬한다."""
     designs = line.candidates(LOAD)
-    truth = [exact(d) for d in designs]
-    tandem = {(d, level): [] for d in range(len(designs)) for level in line.LEVELS}
-    events = {level: 0 for level in line.LEVELS}
-    cpu = {level: 0.0 for level in line.LEVELS}
-    differs = 0
-    field = {k: [] for k in range(len(WSN_POINTS))}
-    field_cpu = 0.0
-    with multiprocessing.Pool() as pool:
-        jobs = [(d, r, level) for d in range(len(designs)) for r in range(REPS) for level in line.LEVELS]
-        for d, r, level, mean, ev, c, same in pool.imap_unordered(tandem_run, jobs):
-            tandem[d, level].append(mean)
-            events[level] += ev
-            cpu[level] += c
-            differs += not same
-        print("tandem", round(time.time() - began), flush=True)
-        for k, r, share, c in pool.imap_unordered(wsn_run, [(k, r) for k in range(len(WSN_POINTS)) for r in range(REPS)]):
-            field[k].append(share)
-            field_cpu += c
+    runs = sum(map(len, means.values()))
+    assert runs == len(checks)
+    return {"jobs": JOBS, "warmup": WARM, "load": LOAD, "runs": runs, "events": events, "cpu_s": cpu,
+            "runs_with_ties": sum(c["ties"] > 0 for c in checks),
+            "differs_from_recursion": sorted((c for c in checks if c["jobs_that_differ"]), key=lambda c: (c["design"], c["rep"], c["level"])),
+            "variants": list(folded.count(engines.DOC)),
+            "rows": [dict({"design": [[s.n, s.kind] for s in d], "exact": exact(d), "utilisation": max(line.utilisation(d, LOAD))},
+                          **{level: interval(sorted(means[i, level])) for level in line.LEVELS}) for i, d in enumerate(designs)]}
+
+
+def tandem(pool) -> dict:
+    designs = line.candidates(LOAD)
+    means = {(d, level): [] for d in range(len(designs)) for level in line.LEVELS}
+    events, cpu, checks = dict.fromkeys(line.LEVELS, 0), dict.fromkeys(line.LEVELS, 0.0), []
+    jobs = [(d, r, level) for d in range(len(designs)) for r in range(REPS) for level in line.LEVELS]
+    for d, r, level, mean, ev, c, check in pool.imap_unordered(tandem_run, jobs):
+        means[d, level].append(mean)
+        events[level] += ev
+        cpu[level] += c
+        checks.append(check)
+    return tandem_section(means, events, cpu, checks)
+
+
+def sensor_field(pool) -> dict:
+    share, cpu = {k: [] for k in range(len(WSN_POINTS))}, 0.0
+    for k, r, x, c in pool.imap_unordered(wsn_run, [(k, r) for k in range(len(WSN_POINTS)) for r in range(REPS)]):
+        share[k].append(x)
+        cpu += c
     base = wsn()
     doc = load_ses(os.path.join(ROOT, "packs", "wsn", "wsn.ses.yaml"))
-    out = {"reps": REPS, "tandem": {
-        "jobs": JOBS, "warmup": WARM, "load": LOAD, "runs": len(jobs), "differs_from_recursion": differs, "events": events,
-        "cpu_s": cpu, "variants": list(folded.count(engines.DOC)),
-        "rows": [dict({"design": [[s.n, s.kind] for s in d], "exact": truth[i], "utilisation": max(line.utilisation(d, LOAD))},
-                      **{level: interval(tandem[i, level]) for level in line.LEVELS}) for i, d in enumerate(designs)]},
-        "wsn": {"events": EVENTS, "runs": len(WSN_POINTS) * REPS, "cpu_s": field_cpu,
-                "variants": list(folded.count(doc, base.FUNCTIONS)),
-                "rows": [{"sensors": n, "reach": s, "field": f, "exact": covered(base, n, s, f), "sim": interval(field[k])}
-                         for k, (n, s, f) in enumerate(WSN_POINTS)]},
-        "seconds": round(time.time() - began)}
-    with open(os.path.join(OUT, "e6_stochastic.json"), "w") as f:
+    return {"events": EVENTS, "runs": len(WSN_POINTS) * REPS, "cpu_s": cpu, "variants": list(folded.count(doc, base.FUNCTIONS)),
+            "rows": [{"sensors": n, "reach": s, "field": f, "exact": covered(base, n, s, f), "sim": interval(sorted(share[k]))}
+                     for k, (n, s, f) in enumerate(WSN_POINTS)]}
+
+
+def save(part: str, section: dict) -> None:
+    path = os.path.join(OUT, "e6_stochastic.json")
+    out = {"reps": REPS}
+    if os.path.exists(path):
+        with open(path) as f:
+            out = json.load(f)
+    assert out["reps"] == REPS
+    out[part] = section
+    with open(path, "w") as f:
         json.dump(out, f, indent=1)
-    print("done", out["seconds"], differs)
+
+
+def main(argv: list) -> int:
+    parts = {"tandem": tandem, "wsn": sensor_field}
+    with multiprocessing.Pool() as pool:
+        for part in argv or parts:
+            began = time.time()
+            save(part, parts[part](pool))
+            print(part, round(time.time() - began), "s", flush=True)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

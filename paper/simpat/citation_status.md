@@ -16,7 +16,7 @@
 | sestopy | SESToPy 저장소, 커밋 28ec67d | 소스를 읽음 | 실행하지 않았다 |
 | normative | 저장소의 theory.md 판 0.6 | 원문 | 공개 위치는 사용 허가를 정한 뒤 |
 | thum2014classification | Thüm et al. (2014). ACM CSUR 47(1) | 원문 | |
-| modelica38 | Modelica 언어 명세, 3.8 개발판(커밋 c6640db) | 원문(7.1절에서 7.4절) | 발행판이 아니다. 선택적 모델 확장은 3.6판에 들어갔다고 검색 결과가 말한다. 투고 전에 발행판으로 바꾼다 |
+| modelica38 | Modelica 언어 명세, 3.8 개발판(커밋 c6640db) | 원문(4.4.5절, 7.1절에서 7.4절) | 발행판이 아니다. 선택적 모델 확장은 3.6판에 들어갔다고 검색 결과가 말한다. 투고 전에 발행판으로 바꾼다 |
 | zeigler2000theory | Zeigler et al. (2000). Theory of M&S, 2판 | 열지 못함 | 표준 교재. 서지 사항은 기억에 의한 것 |
 | zeigler2013guide | Zeigler, Sarjoughian (2013). Springer | 열지 못함 | 장 제목만 확인 |
 | schobbens2007generic | Schobbens et al. (2007) | 초록 | |
@@ -42,3 +42,11 @@
 | kleinrock1975queueing | Kleinrock (1975). Queueing Systems 1 | 서지만(검색 결과) | M/M/c의 표준 식. 쓴 식은 E6의 검토에서 따로 확인한다 |
 | pyevsim | pyevsim 1.1.7 | 설치된 묶음 | 저자 표기를 책임자가 정한다 |
 | ddcudd | dd 0.6.0 (CUDD) | 설치된 묶음 | CUDD 자체의 인용 형식은 확인하지 못했다 |
+| zeigler1984multifacetted | Zeigler (1984). Academic Press | 열지 못함 | SES 공리의 원전. 본문에 열지 못했다고 적었다. 투고 전에 읽어야 한다 |
+| zeigler2007data | Zeigler, Hammonds (2007). Academic Press | 열지 못함 | SES의 집합론 정의가 있다고 한다. 새로움의 판단을 바꿀 수 있다. 투고 전에 읽어야 한다 |
+| park1997rases | Park et al. (1997). Simulation Practice and Theory 5 | 초록 | 관계 대수 정식화. 위와 같다. 저자의 이름은 머리글자만 확인했다 |
+| batory2005grammars | Batory (2005). SPLC | 초록 | 명제식 부호화의 표준 문헌 |
+| benavides2010automated | Benavides et al. (2010). Information Systems 35(6) | 초록 | 특징 모델 분석의 표준 조사 |
+| fernandez2009inferring | Fernández-Amorós et al. (2009). SPLC | 초록 | 특징 도표 위에서 세는 방법 |
+| fernandez2014scalable | Fernández-Amorós et al. (2014). IEEE TSE 40(9) | 초록 | 위와 같다 |
+| sundermann2026pseudo | Sundermann et al. (2026). IEEE TSE | 원문 | 권과 쪽을 확인하지 못했다. 저자의 이름(Vill)은 머리글자 S.만 확인했다 |
