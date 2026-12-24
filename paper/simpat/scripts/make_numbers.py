@@ -129,6 +129,14 @@ def macros() -> dict:
                 out[f"Ethree{key}EnumCutVariants"] = thousands(cut[0]["family"]["variants"])
             out[f"Ethree{key}EnumLastStructural"] = thousands(done[-1]["enumeration"]["structural"])
             out[f"Ethree{key}FamAtEnumLast"] = f"{done[-1]['family']['seconds']:.3f}"
+    mu = load("e1_mutants.json")
+    if mu:
+        first, last = (r["results"] for r in mu["runs"])
+        left = [k for k, r in last.items() if r[0] != "caught"]
+        assert left == mu["equivalent"]                          # 남은 것은 돌리기 전에 결과가 같다고 적어 둔 변이뿐이다
+        core = {f"ses_core/{f}.py" for f in ("folded", "loader", "unfold", "direct", "local", "diagnose", "decisions")}
+        out.update({"EoneMutants": str(len(last)), "EoneMutantsFirst": str(sum(r[0] == "caught" for r in first.values())),
+                    "EoneMutantsCaught": str(len(last) - len(left)), "EoneMutantsCore": str(sum(m in core for m in mu["module"].values()))})
     e3c = load("e3_counters.json")
     if e3c:
         names = (("family", "Fam"), ("ganak", "Ganak"), ("bdd", "Bdd"), ("bdd_order", "BddOrder"), ("direct", "Enum"), ("modular", "Mod"))

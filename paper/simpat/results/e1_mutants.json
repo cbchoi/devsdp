@@ -1,0 +1,1811 @@
+{
+"note": "tools/mutants.py 의 변이마다 빠른 묶음을 돌리고 살아남으면 전체 시험을 돌린 결과. 결과는 [caught 또는 survived, 잡은 묶음]",
+"runs": [
+{
+"commit": "17e4644",
+"results": {
+"F2": [
+"caught",
+"fast"
+],
+"F1": [
+"caught",
+"fast"
+],
+"F4": [
+"caught",
+"fast"
+],
+"F5": [
+"caught",
+"fast"
+],
+"F11": [
+"caught",
+"fast"
+],
+"F18": [
+"caught",
+"fast"
+],
+"F19": [
+"caught",
+"fast"
+],
+"F20": [
+"caught",
+"fast"
+],
+"F21": [
+"caught",
+"fast"
+],
+"F24": [
+"caught",
+"fast"
+],
+"F23": [
+"caught",
+"fast"
+],
+"A5": [
+"caught",
+"fast"
+],
+"R2": [
+"caught",
+"fast"
+],
+"R6": [
+"caught",
+"fast"
+],
+"R16": [
+"caught",
+"fast"
+],
+"R17": [
+"caught",
+"fast"
+],
+"U1": [
+"caught",
+"fast"
+],
+"U2": [
+"caught",
+"fast"
+],
+"U7": [
+"caught",
+"fast"
+],
+"U9": [
+"caught",
+"fast"
+],
+"U10": [
+"caught",
+"fast"
+],
+"U11": [
+"caught",
+"fast"
+],
+"U12": [
+"caught",
+"fast"
+],
+"U13": [
+"caught",
+"fast"
+],
+"U15": [
+"caught",
+"fast"
+],
+"U14": [
+"caught",
+"fast"
+],
+"L7": [
+"caught",
+"fast"
+],
+"K1": [
+"caught",
+"fast"
+],
+"L30": [
+"caught",
+"fast"
+],
+"L31": [
+"caught",
+"fast"
+],
+"L32": [
+"caught",
+"fast"
+],
+"L33": [
+"caught",
+"fast"
+],
+"L34": [
+"caught",
+"fast"
+],
+"F3": [
+"caught",
+"fast"
+],
+"L35": [
+"caught",
+"fast"
+],
+"F7": [
+"caught",
+"fast"
+],
+"F8": [
+"caught",
+"fast"
+],
+"F9": [
+"caught",
+"fast"
+],
+"F10": [
+"caught",
+"fast"
+],
+"F12": [
+"caught",
+"fast"
+],
+"F16": [
+"caught",
+"fast"
+],
+"F17": [
+"caught",
+"fast"
+],
+"F13": [
+"caught",
+"fast"
+],
+"F14": [
+"caught",
+"fast"
+],
+"F15": [
+"caught",
+"fast"
+],
+"A1": [
+"caught",
+"fast"
+],
+"A2": [
+"caught",
+"fast"
+],
+"A3": [
+"caught",
+"fast"
+],
+"A4": [
+"caught",
+"fast"
+],
+"F6": [
+"survived",
+"full"
+],
+"D1": [
+"caught",
+"fast"
+],
+"D2": [
+"caught",
+"fast"
+],
+"D3": [
+"caught",
+"fast"
+],
+"C2": [
+"caught",
+"fast"
+],
+"C1": [
+"caught",
+"fast"
+],
+"C3": [
+"caught",
+"fast"
+],
+"C4": [
+"caught",
+"fast"
+],
+"C5": [
+"caught",
+"fast"
+],
+"C6": [
+"caught",
+"fast"
+],
+"U3": [
+"caught",
+"fast"
+],
+"D4": [
+"caught",
+"fast"
+],
+"U4": [
+"caught",
+"fast"
+],
+"U5": [
+"caught",
+"fast"
+],
+"U6": [
+"caught",
+"fast"
+],
+"U8": [
+"caught",
+"fast"
+],
+"K2": [
+"caught",
+"fast"
+],
+"L1": [
+"caught",
+"fast"
+],
+"L4": [
+"caught",
+"fast"
+],
+"L5": [
+"caught",
+"fast"
+],
+"L6": [
+"caught",
+"fast"
+],
+"L8": [
+"caught",
+"fast"
+],
+"V2": [
+"caught",
+"fast"
+],
+"F22": [
+"caught",
+"fast"
+],
+"V4": [
+"caught",
+"fast"
+],
+"U16": [
+"caught",
+"fast"
+],
+"R3": [
+"caught",
+"fast"
+],
+"V3": [
+"caught",
+"fast"
+],
+"R1": [
+"caught",
+"fast"
+],
+"R7": [
+"caught",
+"fast"
+],
+"R4": [
+"caught",
+"fast"
+],
+"R8": [
+"caught",
+"fast"
+],
+"R10": [
+"caught",
+"fast"
+],
+"R11": [
+"caught",
+"fast"
+],
+"R9": [
+"caught",
+"fast"
+],
+"R12": [
+"caught",
+"fast"
+],
+"R14": [
+"caught",
+"fast"
+],
+"R13": [
+"caught",
+"fast"
+],
+"L9": [
+"caught",
+"fast"
+],
+"R15": [
+"caught",
+"fast"
+],
+"V1": [
+"survived",
+"full"
+],
+"R5": [
+"survived",
+"full"
+],
+"L2": [
+"caught",
+"fast"
+],
+"L3": [
+"caught",
+"fast"
+],
+"L10": [
+"caught",
+"fast"
+],
+"PK1": [
+"caught",
+"fast"
+],
+"V5": [
+"caught",
+"fast"
+],
+"V6": [
+"caught",
+"fast"
+],
+"PK2": [
+"caught",
+"fast"
+],
+"PK4": [
+"caught",
+"fast"
+],
+"PK3": [
+"caught",
+"fast"
+],
+"PK5": [
+"caught",
+"fast"
+],
+"L11": [
+"caught",
+"fast"
+],
+"PK7": [
+"caught",
+"fast"
+],
+"PK8": [
+"caught",
+"fast"
+],
+"PK9": [
+"caught",
+"fast"
+],
+"PK6": [
+"caught",
+"fast"
+],
+"PK12": [
+"caught",
+"fast"
+],
+"PK13": [
+"caught",
+"fast"
+],
+"PK11": [
+"caught",
+"fast"
+],
+"PK14": [
+"caught",
+"fast"
+],
+"PK21": [
+"caught",
+"fast"
+],
+"PK10": [
+"caught",
+"fast"
+],
+"PK22": [
+"caught",
+"fast"
+],
+"PK23": [
+"caught",
+"fast"
+],
+"PK24": [
+"caught",
+"fast"
+],
+"PK25": [
+"caught",
+"fast"
+],
+"PK16": [
+"caught",
+"fast"
+],
+"PK26": [
+"caught",
+"fast"
+],
+"PK15": [
+"caught",
+"fast"
+],
+"PK17": [
+"caught",
+"fast"
+],
+"PK18": [
+"caught",
+"fast"
+],
+"PK20": [
+"caught",
+"fast"
+],
+"O1": [
+"caught",
+"fast"
+],
+"O2": [
+"caught",
+"fast"
+],
+"O3": [
+"caught",
+"fast"
+],
+"O5": [
+"caught",
+"fast"
+],
+"O4": [
+"caught",
+"fast"
+],
+"O6": [
+"caught",
+"fast"
+],
+"O8": [
+"caught",
+"fast"
+],
+"O7": [
+"caught",
+"fast"
+],
+"O9": [
+"caught",
+"fast"
+],
+"SIM1": [
+"caught",
+"fast"
+],
+"O10": [
+"caught",
+"fast"
+],
+"SIM2": [
+"caught",
+"fast"
+],
+"O11": [
+"caught",
+"fast"
+],
+"SIM3": [
+"caught",
+"fast"
+],
+"INF3": [
+"caught",
+"fast"
+],
+"PK27": [
+"caught",
+"fast"
+],
+"PK28": [
+"caught",
+"fast"
+],
+"PK29": [
+"caught",
+"fast"
+],
+"PK30": [
+"caught",
+"fast"
+],
+"PK31": [
+"caught",
+"fast"
+],
+"Q1": [
+"caught",
+"fast"
+],
+"Q2": [
+"caught",
+"fast"
+],
+"L12": [
+"caught",
+"fast"
+],
+"L13": [
+"caught",
+"fast"
+],
+"O12": [
+"caught",
+"fast"
+],
+"PK40": [
+"caught",
+"fast"
+],
+"PK41": [
+"caught",
+"fast"
+],
+"PK42": [
+"caught",
+"fast"
+],
+"PK66": [
+"caught",
+"fast"
+],
+"PK43": [
+"caught",
+"fast"
+],
+"PK44": [
+"caught",
+"fast"
+],
+"PK45": [
+"caught",
+"fast"
+],
+"PK46": [
+"caught",
+"fast"
+],
+"PK47": [
+"caught",
+"fast"
+],
+"PK48": [
+"caught",
+"fast"
+],
+"SIM4": [
+"caught",
+"fast"
+],
+"L20": [
+"caught",
+"fast"
+],
+"L21": [
+"caught",
+"fast"
+],
+"INF1": [
+"caught",
+"full"
+],
+"Y1": [
+"caught",
+"fast"
+],
+"Y2": [
+"caught",
+"fast"
+],
+"INF2": [
+"caught",
+"full"
+],
+"D21": [
+"caught",
+"fast"
+],
+"L22": [
+"caught",
+"fast"
+],
+"D20": [
+"caught",
+"fast"
+],
+"O20": [
+"caught",
+"fast"
+],
+"O21": [
+"caught",
+"fast"
+],
+"O22": [
+"caught",
+"fast"
+],
+"O23": [
+"caught",
+"fast"
+],
+"O24": [
+"caught",
+"fast"
+],
+"PK49": [
+"caught",
+"fast"
+],
+"PK50": [
+"caught",
+"fast"
+],
+"PK19": [
+"survived",
+"full"
+],
+"PK51": [
+"caught",
+"fast"
+],
+"PK52": [
+"caught",
+"fast"
+],
+"O25": [
+"caught",
+"fast"
+],
+"O26": [
+"caught",
+"fast"
+],
+"Y3": [
+"caught",
+"fast"
+],
+"O27": [
+"caught",
+"fast"
+],
+"DS1": [
+"caught",
+"fast"
+],
+"D22": [
+"caught",
+"fast"
+],
+"SIM5": [
+"caught",
+"fast"
+],
+"PK60": [
+"caught",
+"fast"
+],
+"PK61": [
+"caught",
+"fast"
+],
+"PK62": [
+"caught",
+"fast"
+],
+"PK63": [
+"caught",
+"fast"
+],
+"PK65": [
+"caught",
+"fast"
+],
+"PK64": [
+"caught",
+"fast"
+],
+"L23": [
+"caught",
+"fast"
+],
+"Y4": [
+"caught",
+"fast"
+],
+"X1": [
+"caught",
+"fast"
+],
+"O30": [
+"caught",
+"fast"
+],
+"O31": [
+"caught",
+"fast"
+],
+"O32": [
+"caught",
+"fast"
+],
+"D23": [
+"caught",
+"fast"
+],
+"G1": [
+"caught",
+"full"
+],
+"PF1": [
+"caught",
+"full"
+]
+}
+},
+{
+"commit": "b6ea4d3",
+"results": {
+"F1": [
+"caught",
+"fast"
+],
+"F4": [
+"caught",
+"fast"
+],
+"F2": [
+"caught",
+"fast"
+],
+"F18": [
+"caught",
+"fast"
+],
+"F5": [
+"caught",
+"fast"
+],
+"F11": [
+"caught",
+"fast"
+],
+"F21": [
+"caught",
+"fast"
+],
+"F19": [
+"caught",
+"fast"
+],
+"F20": [
+"caught",
+"fast"
+],
+"F24": [
+"caught",
+"fast"
+],
+"F23": [
+"caught",
+"fast"
+],
+"A5": [
+"caught",
+"fast"
+],
+"R2": [
+"caught",
+"fast"
+],
+"R6": [
+"caught",
+"fast"
+],
+"R16": [
+"caught",
+"fast"
+],
+"U1": [
+"caught",
+"fast"
+],
+"U2": [
+"caught",
+"fast"
+],
+"U9": [
+"caught",
+"fast"
+],
+"U7": [
+"caught",
+"fast"
+],
+"U10": [
+"caught",
+"fast"
+],
+"U11": [
+"caught",
+"fast"
+],
+"R17": [
+"caught",
+"fast"
+],
+"U12": [
+"caught",
+"fast"
+],
+"U13": [
+"caught",
+"fast"
+],
+"U14": [
+"caught",
+"fast"
+],
+"U15": [
+"caught",
+"fast"
+],
+"K1": [
+"caught",
+"fast"
+],
+"L7": [
+"caught",
+"fast"
+],
+"L30": [
+"caught",
+"fast"
+],
+"L31": [
+"caught",
+"fast"
+],
+"L32": [
+"caught",
+"fast"
+],
+"L33": [
+"caught",
+"fast"
+],
+"L34": [
+"caught",
+"fast"
+],
+"F3": [
+"caught",
+"fast"
+],
+"F6": [
+"caught",
+"fast"
+],
+"L35": [
+"caught",
+"fast"
+],
+"F7": [
+"caught",
+"fast"
+],
+"F8": [
+"caught",
+"fast"
+],
+"F9": [
+"caught",
+"fast"
+],
+"F10": [
+"caught",
+"fast"
+],
+"F12": [
+"caught",
+"fast"
+],
+"F16": [
+"caught",
+"fast"
+],
+"F17": [
+"caught",
+"fast"
+],
+"F13": [
+"caught",
+"fast"
+],
+"F14": [
+"caught",
+"fast"
+],
+"F15": [
+"caught",
+"fast"
+],
+"A1": [
+"caught",
+"fast"
+],
+"A2": [
+"caught",
+"fast"
+],
+"A3": [
+"caught",
+"fast"
+],
+"A4": [
+"caught",
+"fast"
+],
+"D1": [
+"caught",
+"fast"
+],
+"D2": [
+"caught",
+"fast"
+],
+"D3": [
+"caught",
+"fast"
+],
+"C1": [
+"caught",
+"fast"
+],
+"C2": [
+"caught",
+"fast"
+],
+"C3": [
+"caught",
+"fast"
+],
+"C4": [
+"caught",
+"fast"
+],
+"C5": [
+"caught",
+"fast"
+],
+"C6": [
+"caught",
+"fast"
+],
+"U3": [
+"caught",
+"fast"
+],
+"D4": [
+"caught",
+"fast"
+],
+"U4": [
+"caught",
+"fast"
+],
+"U5": [
+"caught",
+"fast"
+],
+"U6": [
+"caught",
+"fast"
+],
+"U8": [
+"caught",
+"fast"
+],
+"K2": [
+"caught",
+"fast"
+],
+"L1": [
+"caught",
+"fast"
+],
+"L4": [
+"caught",
+"fast"
+],
+"L5": [
+"caught",
+"fast"
+],
+"L6": [
+"caught",
+"fast"
+],
+"L8": [
+"caught",
+"fast"
+],
+"V2": [
+"caught",
+"fast"
+],
+"V4": [
+"caught",
+"fast"
+],
+"F22": [
+"caught",
+"fast"
+],
+"U16": [
+"caught",
+"fast"
+],
+"V3": [
+"caught",
+"fast"
+],
+"R3": [
+"caught",
+"fast"
+],
+"R1": [
+"caught",
+"fast"
+],
+"R5": [
+"caught",
+"fast"
+],
+"R7": [
+"caught",
+"fast"
+],
+"R4": [
+"caught",
+"fast"
+],
+"R8": [
+"caught",
+"fast"
+],
+"R10": [
+"caught",
+"fast"
+],
+"R11": [
+"caught",
+"fast"
+],
+"R12": [
+"caught",
+"fast"
+],
+"R9": [
+"caught",
+"fast"
+],
+"R14": [
+"caught",
+"fast"
+],
+"R13": [
+"caught",
+"fast"
+],
+"L9": [
+"caught",
+"fast"
+],
+"R15": [
+"caught",
+"fast"
+],
+"V5": [
+"caught",
+"fast"
+],
+"V6": [
+"caught",
+"fast"
+],
+"L2": [
+"caught",
+"fast"
+],
+"L10": [
+"caught",
+"fast"
+],
+"L3": [
+"caught",
+"fast"
+],
+"PK1": [
+"caught",
+"fast"
+],
+"V1": [
+"survived",
+"full"
+],
+"PK2": [
+"caught",
+"fast"
+],
+"L11": [
+"caught",
+"fast"
+],
+"PK4": [
+"caught",
+"fast"
+],
+"PK3": [
+"caught",
+"fast"
+],
+"PK7": [
+"caught",
+"fast"
+],
+"PK5": [
+"caught",
+"fast"
+],
+"PK6": [
+"caught",
+"fast"
+],
+"PK8": [
+"caught",
+"fast"
+],
+"PK9": [
+"caught",
+"fast"
+],
+"PK12": [
+"caught",
+"fast"
+],
+"PK11": [
+"caught",
+"fast"
+],
+"PK13": [
+"caught",
+"fast"
+],
+"PK14": [
+"caught",
+"fast"
+],
+"PK10": [
+"caught",
+"fast"
+],
+"PK21": [
+"caught",
+"fast"
+],
+"PK22": [
+"caught",
+"fast"
+],
+"PK23": [
+"caught",
+"fast"
+],
+"PK24": [
+"caught",
+"fast"
+],
+"PK25": [
+"caught",
+"fast"
+],
+"PK26": [
+"caught",
+"fast"
+],
+"PK15": [
+"caught",
+"fast"
+],
+"PK16": [
+"caught",
+"fast"
+],
+"PK17": [
+"caught",
+"fast"
+],
+"PK18": [
+"caught",
+"fast"
+],
+"PK19": [
+"caught",
+"fast"
+],
+"PK20": [
+"caught",
+"fast"
+],
+"O2": [
+"caught",
+"fast"
+],
+"O1": [
+"caught",
+"fast"
+],
+"O3": [
+"caught",
+"fast"
+],
+"O4": [
+"caught",
+"fast"
+],
+"O5": [
+"caught",
+"fast"
+],
+"O6": [
+"caught",
+"fast"
+],
+"O7": [
+"caught",
+"fast"
+],
+"O8": [
+"caught",
+"fast"
+],
+"O9": [
+"caught",
+"fast"
+],
+"SIM1": [
+"caught",
+"fast"
+],
+"O10": [
+"caught",
+"fast"
+],
+"SIM2": [
+"caught",
+"fast"
+],
+"SIM3": [
+"caught",
+"fast"
+],
+"O11": [
+"caught",
+"fast"
+],
+"INF3": [
+"caught",
+"fast"
+],
+"PK27": [
+"caught",
+"fast"
+],
+"PK28": [
+"caught",
+"fast"
+],
+"PK29": [
+"caught",
+"fast"
+],
+"PK30": [
+"caught",
+"fast"
+],
+"PK31": [
+"caught",
+"fast"
+],
+"Q1": [
+"caught",
+"fast"
+],
+"Q2": [
+"caught",
+"fast"
+],
+"L12": [
+"caught",
+"fast"
+],
+"L13": [
+"caught",
+"fast"
+],
+"O12": [
+"caught",
+"fast"
+],
+"PK40": [
+"caught",
+"fast"
+],
+"PK41": [
+"caught",
+"fast"
+],
+"PK42": [
+"caught",
+"fast"
+],
+"PK66": [
+"caught",
+"fast"
+],
+"PK43": [
+"caught",
+"fast"
+],
+"PK44": [
+"caught",
+"fast"
+],
+"PK45": [
+"caught",
+"fast"
+],
+"PK46": [
+"caught",
+"fast"
+],
+"PK47": [
+"caught",
+"fast"
+],
+"PK48": [
+"caught",
+"fast"
+],
+"SIM4": [
+"caught",
+"fast"
+],
+"L20": [
+"caught",
+"fast"
+],
+"L21": [
+"caught",
+"fast"
+],
+"L22": [
+"caught",
+"fast"
+],
+"Y1": [
+"caught",
+"fast"
+],
+"Y2": [
+"caught",
+"fast"
+],
+"D20": [
+"caught",
+"fast"
+],
+"D21": [
+"caught",
+"fast"
+],
+"INF1": [
+"caught",
+"full"
+],
+"O20": [
+"caught",
+"fast"
+],
+"INF2": [
+"caught",
+"full"
+],
+"O21": [
+"caught",
+"fast"
+],
+"O22": [
+"caught",
+"fast"
+],
+"O24": [
+"caught",
+"fast"
+],
+"O23": [
+"caught",
+"fast"
+],
+"PK49": [
+"caught",
+"fast"
+],
+"PK50": [
+"caught",
+"fast"
+],
+"PK51": [
+"caught",
+"fast"
+],
+"PK52": [
+"caught",
+"fast"
+],
+"O25": [
+"caught",
+"fast"
+],
+"O26": [
+"caught",
+"fast"
+],
+"O27": [
+"caught",
+"fast"
+],
+"Y3": [
+"caught",
+"fast"
+],
+"D22": [
+"caught",
+"fast"
+],
+"DS1": [
+"caught",
+"fast"
+],
+"SIM5": [
+"caught",
+"fast"
+],
+"PK60": [
+"caught",
+"fast"
+],
+"PK61": [
+"caught",
+"fast"
+],
+"PK62": [
+"caught",
+"fast"
+],
+"PK63": [
+"caught",
+"fast"
+],
+"PK64": [
+"caught",
+"fast"
+],
+"PK65": [
+"caught",
+"fast"
+],
+"L23": [
+"caught",
+"fast"
+],
+"G1": [
+"caught",
+"full"
+],
+"Y4": [
+"caught",
+"fast"
+],
+"X1": [
+"caught",
+"fast"
+],
+"O30": [
+"caught",
+"fast"
+],
+"O31": [
+"caught",
+"fast"
+],
+"O32": [
+"caught",
+"fast"
+],
+"D23": [
+"caught",
+"fast"
+],
+"PF1": [
+"caught",
+"full"
+]
+}
+}
+],
+"module": {
+"F1": "ses_core/folded.py",
+"F2": "ses_core/folded.py",
+"F4": "ses_core/folded.py",
+"F5": "ses_core/folded.py",
+"F11": "ses_core/folded.py",
+"F18": "ses_core/folded.py",
+"F19": "ses_core/folded.py",
+"F20": "ses_core/folded.py",
+"F21": "ses_core/folded.py",
+"F23": "ses_core/folded.py",
+"F24": "ses_core/folded.py",
+"A5": "ses_core/folded.py",
+"R2": "ses_core/folded.py",
+"R6": "ses_core/folded.py",
+"R16": "ses_core/folded.py",
+"R17": "ses_core/folded.py",
+"U1": "ses_core/unfold.py",
+"U2": "ses_core/unfold.py",
+"U7": "ses_core/unfold.py",
+"U9": "ses_core/unfold.py",
+"U10": "ses_core/unfold.py",
+"U11": "ses_core/unfold.py",
+"U12": "ses_core/unfold.py",
+"U13": "ses_core/unfold.py",
+"U14": "ses_core/unfold.py",
+"U15": "ses_core/unfold.py",
+"K1": "ses_core/skeleton.py",
+"L7": "ses_core/loader.py",
+"L30": "ses_core/loader.py",
+"L31": "ses_core/loader.py",
+"L32": "ses_core/loader.py",
+"L33": "ses_core/loader.py",
+"L34": "ses_core/loader.py",
+"L35": "ses_core/loader.py",
+"F3": "ses_core/folded.py",
+"F6": "ses_core/folded.py",
+"F7": "ses_core/folded.py",
+"F8": "ses_core/folded.py",
+"F9": "ses_core/folded.py",
+"F10": "ses_core/folded.py",
+"F12": "ses_core/folded.py",
+"F16": "ses_core/folded.py",
+"F17": "ses_core/folded.py",
+"F13": "ses_core/folded.py",
+"F14": "ses_core/folded.py",
+"F15": "ses_core/folded.py",
+"A1": "ses_core/folded.py",
+"A2": "ses_core/folded.py",
+"A3": "ses_core/folded.py",
+"A4": "ses_core/folded.py",
+"D1": "ses_core/diagnose.py",
+"D2": "ses_core/diagnose.py",
+"D3": "ses_core/diagnose.py",
+"C1": "ses_core/local.py",
+"C2": "ses_core/local.py",
+"C3": "ses_core/local.py",
+"C4": "ses_core/local.py",
+"C5": "ses_core/local.py",
+"C6": "ses_core/local.py",
+"D4": "ses_core/diagnose.py",
+"U3": "ses_core/unfold.py",
+"U4": "ses_core/unfold.py",
+"U5": "ses_core/unfold.py",
+"U6": "ses_core/unfold.py",
+"U8": "ses_core/unfold.py",
+"K2": "ses_core/skeleton.py",
+"L1": "ses_core/loader.py",
+"L4": "ses_core/loader.py",
+"L5": "ses_core/loader.py",
+"L6": "ses_core/loader.py",
+"L8": "ses_core/loader.py",
+"V1": "ses_core/folded.py",
+"V2": "ses_core/folded.py",
+"V4": "ses_core/folded.py",
+"U16": "ses_core/unfold.py",
+"F22": "ses_core/folded.py",
+"V3": "ses_core/folded.py",
+"R1": "ses_core/folded.py",
+"R3": "ses_core/folded.py",
+"R4": "ses_core/folded.py",
+"R5": "ses_core/folded.py",
+"R7": "ses_core/folded.py",
+"R8": "ses_core/folded.py",
+"R9": "ses_core/folded.py",
+"R10": "ses_core/folded.py",
+"R11": "ses_core/folded.py",
+"R12": "ses_core/folded.py",
+"R13": "ses_core/folded.py",
+"R14": "ses_core/folded.py",
+"R15": "ses_core/folded.py",
+"L9": "ses_core/loader.py",
+"V5": "ses_core/folded.py",
+"V6": "ses_core/folded.py",
+"L2": "ses_core/loader.py",
+"L3": "ses_core/loader.py",
+"L10": "ses_core/loader.py",
+"L11": "ses_core/loader.py",
+"PK1": "ses_core/pack.py",
+"PK2": "ses_core/pack.py",
+"PK3": "ses_core/pack.py",
+"PK4": "ses_core/pack.py",
+"PK5": "ses_core/pack.py",
+"PK6": "ses_core/pack.py",
+"PK7": "ses_core/pack.py",
+"PK8": "ses_core/pack.py",
+"PK9": "ses_core/pack.py",
+"PK10": "ses_core/pack.py",
+"PK11": "ses_core/pack.py",
+"PK12": "ses_core/pack.py",
+"PK13": "ses_core/pack.py",
+"PK14": "ses_core/pack.py",
+"PK21": "ses_core/pack.py",
+"PK22": "ses_core/pack.py",
+"PK23": "ses_core/pack.py",
+"PK24": "ses_core/pack.py",
+"PK25": "ses_core/pack.py",
+"PK26": "ses_core/pack.py",
+"PK15": "ses_core/pack.py",
+"PK16": "ses_core/pack.py",
+"PK17": "ses_core/pack.py",
+"PK18": "ses_core/pack.py",
+"PK19": "ses_core/pack.py",
+"PK20": "ses_core/pack.py",
+"O1": "ses_core/ops.py",
+"O2": "ses_core/ops.py",
+"O3": "ses_core/ops.py",
+"O4": "ses_core/ops.py",
+"O5": "ses_core/ops.py",
+"O6": "ses_core/ops.py",
+"O7": "ses_core/ops.py",
+"O8": "ses_core/ops.py",
+"O9": "ses_core/ops.py",
+"O10": "ses_core/ops.py",
+"O11": "ses_core/ops.py",
+"SIM1": "ses_core/devs.py",
+"SIM2": "ses_core/devs.py",
+"SIM3": "ses_core/devs.py",
+"INF1": "ses_core/direct.py",
+"INF2": "ses_core/direct.py",
+"INF3": "ses_core/direct.py",
+"PK27": "ses_core/pack.py",
+"PK28": "ses_core/pack.py",
+"PK29": "ses_core/pack.py",
+"PK30": "ses_core/pack.py",
+"PK31": "ses_core/pack.py",
+"Q1": "ses_core/decisions.py",
+"Q2": "ses_core/decisions.py",
+"L12": "ses_core/loader.py",
+"L13": "ses_core/loader.py",
+"O12": "ses_core/ops.py",
+"PK40": "ses_core/pack.py",
+"PK41": "ses_core/pack.py",
+"PK42": "ses_core/pack.py",
+"PK66": "ses_core/pack.py",
+"PK43": "ses_core/pack.py",
+"PK44": "ses_core/pack.py",
+"PK45": "ses_core/pack.py",
+"PK46": "ses_core/pack.py",
+"PK47": "ses_core/pack.py",
+"PK48": "ses_core/pack.py",
+"SIM4": "ses_core/devs.py",
+"L20": "ses_core/loader.py",
+"L21": "ses_core/loader.py",
+"L22": "ses_core/loader.py",
+"Y1": "ses_core/safeyaml.py",
+"Y2": "ses_core/safeyaml.py",
+"D20": "ses_core/direct.py",
+"D21": "ses_core/direct.py",
+"G1": "ses_core/diagnose.py",
+"O20": "ses_core/ops.py",
+"O21": "ses_core/ops.py",
+"O22": "ses_core/ops.py",
+"O23": "ses_core/ops.py",
+"O24": "ses_core/ops.py",
+"PK49": "ses_core/pack.py",
+"PK50": "ses_core/pack.py",
+"PK51": "ses_core/pack.py",
+"PK52": "ses_core/pack.py",
+"O25": "ses_core/ops.py",
+"O26": "ses_core/ops.py",
+"O27": "ses_core/ops.py",
+"D22": "ses_core/direct.py",
+"Y3": "ses_core/safeyaml.py",
+"DS1": "ses_core/decisions.py",
+"SIM5": "ses_core/devs.py",
+"PK60": "ses_core/pack.py",
+"PK61": "ses_core/pack.py",
+"PK62": "ses_core/pack.py",
+"PK63": "ses_core/pack.py",
+"PK64": "ses_core/pack.py",
+"PK65": "ses_core/pack.py",
+"L23": "ses_core/loader.py",
+"Y4": "ses_core/safeyaml.py",
+"PF1": "ses_core/profile.py",
+"X1": "ses_core/executor.py",
+"O30": "ses_core/ops.py",
+"O31": "ses_core/ops.py",
+"O32": "ses_core/ops.py",
+"D23": "ses_core/direct.py"
+},
+"equivalent": [
+"V1"
+]
+}
