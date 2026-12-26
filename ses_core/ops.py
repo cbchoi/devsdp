@@ -82,7 +82,7 @@ NEXT = {
                    "물려받지 않으려던 것이면 data.inherited 가 참일 때 data.member 의 redefines 에 data.others 의 aspect 를 적는다",
     "family_violation": "사례가 그 변이를 고르지 않으면 두어도 된다. 족 전체를 맞추려면 문서의 결합이나 규칙을 고친다",
     "family_unbounded": "족의 검사를 받으려면 문서의 cardinality 에 max 를 적는다",
-    "no_wellformed_variant": "문서의 결합이나 규칙을 고친다. family_violation 의 줄이 어긋난 곳을 알린다",
+    "no_wellformed_variant": "문서의 결합이나 규칙을 고친다. family_violation 의 줄이 어긋난 곳을 알린다. 글이 제약의 이름을 적었으면 그 제약을 고친다",
     "profile_load": "프로파일 파일을 고친다",
     "too_many_replicas": "문서의 그 multi-aspect 의 개수(cardinality 나 개수 변수의 범위)를 data.limit 이하로 줄인다",
     "model_base_load": "모델 베이스 파일을 고친다. data.line 이 줄이다",

@@ -178,14 +178,20 @@ def inferred(doc, functions, L, ds) -> None:
     except Contradiction as e:
         assert not any(mergeable(L, W) for W in left)            # 변이가 없거나, 남은 것이 모두 합칠 수 없다
         if not left and (found := re.search(r"다음 결정.*다\. (.*)", str(e))):
-            least, unsure = direct._least(doc, ds, functions)    # 함께 따를 수 없는 것들. 그것들만으로 변이가 없고 하나라도 빼면 있다
-            assert apply(L.ses, least) is None and not unsure
+            named, lean = direct._constraints_that_leave_none(doc, ds, functions)
+            least, unsure = direct._least(lean, ds, functions)   # 함께 따를 수 없는 것들. 적은 제약과 함께 두면 변이가 없고 하나라도 빼면 있다
+            S = unfold_layered(lean, functions=functions).ses
+            assert named in str(e) and apply(S, least) is None and not unsure
             for less in [replace(least, choose=tuple(c for c in least.choose if c is not one)) for one in least.choose] + \
                         [replace(least, variables={k: v for k, v in least.variables.items() if k != one}) for one in least.variables]:
-                assert apply(L.ses, less) is not None, str(e)
+                assert apply(S, less) is not None, str(e)
+            for one in lean.constraints:
+                less = replace(lean, constraints=tuple(c for c in lean.constraints if c is not one))
+                assert apply(unfold_layered(less, functions=functions).ses, least) is not None, str(e)
             assert all(f"{direct._place(c)} (" in found[1] for c in least.choose) and all(f"변수 {k} = " in found[1] for k in least.variables)
             assert found[1].count("(") + found[1].count("변수 ") == len(least.choose) + len(least.variables)
             STATS["least"] += 1
+            STATS["least_with_constraints"] += bool(lean.constraints)
             STATS["least_fewer"] += len(least.choose) + len(least.variables) < len(ds.choose) + len(ds.variables)
         STATS["infer_contradiction"] += 1
         STATS["infer_empty"] += not left
@@ -699,7 +705,7 @@ def ints(**tops) -> dict:
 def constraint_told(constraints: list, variables: dict, functions=None) -> str:
     """P 에서 D 를 고르라는 결정을 따를 때, 변이를 모두 지우는 제약들의 글."""
     doc = load_ses_dict({"ses": "1.0", "name": "R", "entities": {"X": {}, **TWO}, "constraints": constraints, "variables": variables})
-    return direct._constraints_that_leave_none(doc, DecisionSet(choose=(Choice(**RIVAL[0]),)), functions)
+    return direct._constraints_that_leave_none(doc, DecisionSet(choose=(Choice(**RIVAL[0]),)), functions)[0]
 
 
 @pytest.mark.parametrize("constraints, variables, says", [
@@ -735,41 +741,100 @@ def test_a_constraint_that_was_not_checked_to_be_a_cause_is_said_so(monkeypatch)
     seen = {"when": {"call": "f", "args": [{"var": "a"}]}, "forbid": AT_D}
     fails = [{"name": "guard", "forbid": {"var": "a", "eq": 7}}, {"name": "asks", **seen}]
     assert constraint_told(fails, ints(a=30000), {"f": lambda a: {7: None}.get(a, True)}) == WITHIN.format("['guard', 'asks']")
-    assert constraint_told(fails, ints(a=30000), {"f": lambda a: 1 / (a - 7) != 0}) == WITHIN.format("['guard', 'asks']") + unsure.format("['guard']")
+    assert constraint_told(fails, ints(a=30000), {"f": lambda a: 1 / (a - 7) != 0}) == WITHIN.format("['asks', 'guard']") + unsure.format("['guard']")
     # g 를 빼면 a 가 2 일 때 f 를 셈해야 한다. 그때 f 가 실패하므로 g 가 까닭인지는 알 수 없다
     a = {"var": "a", "eq": 2}, {"var": "a", "eq": 3}
-    late = [{"name": "g", "forbid": a[0]}, {"name": "z", "when": {"not": {"any": list(a)}}, "forbid": AT_D}, {"name": "asks", **seen}, {"name": "e", "forbid": a[1]}]
-    assert constraint_told(late, ints(a=30000), {"f": lambda a: 1 / (a - 2) == 1}) == WITHIN.format("['g', 'z', 'asks']") + unsure.format("['g']")
+    late = [{"name": "g", "forbid": a[0]}, {"name": "z", "when": {"not": {"any": list(a)}}, "forbid": AT_D}, {"name": "asks", **seen}]
+    assert constraint_told(late, ints(a=30000), {"f": lambda a: 1 / (a - 2) == 1}) == WITHIN.format("['z', 'asks', 'g']") + unsure.format("['g']")
+    # a 가 3 인 변이를 지우는 다른 제약이 있으면 f 를 묻지 않아도 되므로 모두 확인한다
+    assert constraint_told([*late, {"name": "e", "forbid": a[1]}], ints(a=30000), {"f": lambda a: 1 / (a - 2) == 1}) == WITHIN.format("['g', 'z', 'e']")
     monkeypatch.setattr(direct, "CAUSE_WORK", 0)
     monkeypatch.setattr(direct, "CAUSE_TIMES", 0)
-    assert constraint_told(odd, ints(v=3)) == WITHIN.format("['odd', 'one']") + unsure.format("['odd']")
+    assert constraint_told(odd, ints(v=3)) == WITHIN.format("['one', 'odd']") + unsure.format("['odd']")
     assert constraint_told([{"name": f"n{i}", "forbid": {"var": "v", "eq": i}} for i in (1, 2)], ints(v=2)) == ""       # 제약이 없으면 변이가 있는지도 모른다
 
 
+def spy_on_work(monkeypatch) -> list:
+    """제약을 찾으며 만든 셈마다 (받은 한도, 셈)"""
+    made, real = [], folded.Evaluator
+
+    class Spy(real):
+        def __init__(self, *a, work=None, **k):
+            super().__init__(*a, work=work, **k)
+            if work is not None:
+                made.append((work, self))
+    monkeypatch.setattr(folded, "Evaluator", Spy)
+    return made
+
+
 def test_the_search_for_the_constraints_stops_at_a_limit(monkeypatch):
-    """변수만 보는 제약이 지운 변수 값마다 다른 제약이 까닭이면 여러 번 센다. 셈은 모두 더해 한도를 넘지 않는다."""
-    n, spent, seek, breaks = 40, [], direct._seek, folded.Evaluator.breaks
+    """변수만 보는 제약이 지운 변수 값마다 다른 제약이 까닭이어도 변수 값을 한 번만 돌아본다. 셈은 모두 더해 한도를 넘지 않는다."""
+    n = 40
     cons = [{"name": f"n{i}", "forbid": {"all": [AT_D, {"var": "v", "eq": i}]}} for i in range(1, n + 1)]
     doc = load_ses_dict({"ses": "1.0", "name": "R", "entities": {"X": {}, **TWO}, "variables": ints(v=n), "constraints": [
         *cons, *({"name": f"e{i}", "forbid": {"var": "v", "eq": i}} for i in range(1, n + 1))]})
     ds = DecisionSet(choose=(Choice(**RIVAL[0]),))
-
-    def looked(self, sigma):
-        had = self.work
-        try:
-            return breaks(self, sigma)
-        finally:
-            spent.append(had - max(self.work, 0))
-
-    monkeypatch.setattr(direct, "_seek", lambda *a: spent.append(seek(*a)[1]) or seek(*a))
-    monkeypatch.setattr(folded.Evaluator, "breaks", looked)
-    assert direct._least_constraints(doc, ds, None) == (list(range(n)), []) and len(spent) >= 2 * n
+    made = spy_on_work(monkeypatch)
+    assert direct._least_constraints(doc, ds, None) == (list(range(n, 2 * n)), []) and len(made) <= n + 4       # 하나로 되는 것이 있는지 하나씩 본다
     monkeypatch.setattr(direct, "CAUSE_TIMES", 0)
-    for work in (50, 500, 5000):
+    for work in (50, 500, 2000):
         monkeypatch.setattr(direct, "CAUSE_WORK", work)
-        spent.clear()
+        made.clear()
         keep, unsure = direct._least_constraints(doc, ds, None)
-        assert sum(spent) <= work and set(range(n, 2 * n)) == set(keep) and set(unsure) <= set(keep) and len(unsure) >= n - len(spent) / 2
+        assert sum(most - max(ev.work, 0) for most, ev in made if most <= work) <= work
+        assert keep == list(range(n, 2 * n)) and 0 < len(unsure) < n
+
+
+def test_choices_that_are_not_the_cause_are_not_multiplied_out():
+    """변수만 보는 제약이 까닭이면, 서로 이어진 선택이 많아도 늘어놓지 않고 가린다. 앞에 적힌 상관없는 제약을 대신 적지 않는다."""
+    d = linked(16)
+    fine = [{"name": f"w{i}", "require": {"var": "w", "le": 2 + i}} for i in range(12)]
+    clash = [{"name": "need", "require": {"var": "power", "ge": 30}}, {"name": "budget", "require": {"var": "power", "le": 20}}]
+    how = dict(build=False, variables=ints(power=40, w=20))
+    assert told_by(d["entities"], RIVAL[:1], constraints=fine + d["constraints"] + clash, **how)[2] == (
+        WITHIN.format("['need', 'budget']") + ". " + direct.NOT_THE_DECISIONS)
+    never = {"name": "never", "require": {"var": "power", "gt": 40}}
+    assert told_by(d["entities"], RIVAL[:1], constraints=[*fine, *d["constraints"], never], **how)[2] == ALONE.format("never") + ". " + direct.NOT_THE_DECISIONS
+    # 결정을 모두 빼면 셀 것이 아주 많은 문서이다. 까닭인 제약만 두면 셀 수 있어, 결정이 없어도 변이가 없다는 것을 안다
+    d = linked(30, [{"name": f"no{x}", "forbid": {"selected": f"Q/k={x}"}} for x in "AB"])
+    chosen = RIVAL[:1] + [dict(at=f"M{i}", specialization="t", alternative=(f"M{i}x",)) for i in range(30)]
+    assert told_by(d["entities"], chosen, build=False, constraints=d["constraints"])[2] == WITHIN.format("['noA', 'noB']") + ". " + direct.NOT_THE_DECISIONS
+
+
+def test_values_that_a_constraint_already_forbids_are_not_tried_one_by_one():
+    """어긴 제약이 묻지 않는 변수와 아무도 묻지 않는 변수의 값은 바꾸어 보지 않는다. 그래서 값이 많아도 다 확인한다."""
+    each = [{"name": f"n{i}", "forbid": {"var": "v", "eq": i}} for i in range(1, 301)]
+    names = WITHIN.format(str([f"n{i}" for i in range(1, 13)]) + " 등 300개")
+    assert constraint_told([*each, {"name": "size", "require": {"var": "size", "eq": 7}}], ints(v=300, size=1000)) == names
+    last = [{"name": f"s{op}", "when": {"var": "v", "eq": 300}, "require": {"var": "size", op: 7}} for op in ("le", "gt")]
+    assert constraint_told([*last, *each[:-1]], ints(v=300, size=1000)) == WITHIN.format(str(["sle", "sgt", *(f"n{i}" for i in range(1, 11))]) + " 등 301개")
+
+
+def test_the_named_constraints_and_decisions_leave_no_variant_together():
+    """제약과 결정을 따로 줄이면 서로 다른 까닭에서 하나씩 적을 수 있다. 그러면 둘을 다 고쳐도, 하나만 고쳐도 글이 말한 대로 되지 않는다."""
+    q, p = {"name": "noA", "forbid": {"selected": "Q/k=A"}}, {"name": "noD", "forbid": AT_D}
+    both = [RIVAL[0], dict(at="Q", specialization="k", alternative=("A",))]
+    ents = dict(TWO)
+    assert told_by(ents, both, build=False, constraints=[q, p])[2] == ALONE.format("noA") + ". 다음 결정을 따르는 변이가 없다. at/Q (k: ['A'])"
+    # 결정이 없어도 변이가 없으면 제약도 결정 없이 가린다. noD 하나는 결정을 따를 때만 까닭이다
+    no_e = {"name": "noE", "forbid": {"selected": "P/k=E"}}
+    assert told_by(ents, both[:1], build=False, constraints=[p, no_e])[2] == WITHIN.format("['noD', 'noE']") + ". " + direct.NOT_THE_DECISIONS
+    # 결정끼리 어긋났으면 제약은 까닭이 아니다. 제약에 걸린 결정을 제약 없이 적지 않는다
+    ents["R"] = {"root": True, "aspects": {"m": {"parts": ["Q", "P"]}}}
+    assert told_by(ents, RIVAL, build=False, constraints=[p])[2] == TOGETHER + "at/P (k: ['D']), at/D (분해: ['b']), at/P (분해: ['own'])"
+
+
+@pytest.mark.parametrize("n, says", [(400, [0, 1]), (1000, [])])
+def test_constraints_are_named_when_few_values_have_a_variant(n, says):
+    """규칙 때문에 변이가 있는 변수 값이 드물어도, 돌아볼 조합이 20만 이하이면 찾는다. 넘으면 제약이 없을 때 변이가 있는지 모르므로 적지 않는다."""
+    last = {"all": [{"var": "y", "eq": n}, {"var": "z", "eq": n}]}
+    doc = load_ses_dict({"ses": "1.0", "name": "R", "variables": ints(x=2, y=n, z=n), "entities": {
+        "R": {"root": True, "specializations": {"s": {"alternatives": ["A", "B"], "select": {"when": last, "then": "A", "else": "B"}}}}, "A": {"extends": "R"}, "B": {"extends": "R"}},
+        "constraints": [{"name": "c1", "require": {"var": "x", "eq": 1}}, {"name": "c2", "require": {"var": "x", "eq": 2}}, {"name": "other", "forbid": {"selected": "R/s=B"}}]})
+    ds = DecisionSet(choose=(Choice(at="R", specialization="s", alternative=("A",)),))
+    assert direct._least_constraints(doc, ds, None) == (says, [])
+    # 결정이 없으면 변이가 있는 값이 흔하다. 그래서 문서의 탓이라는 것과 그 제약은 값이 많아도 안다
+    assert direct.why_none(doc, ds) == WITHIN.format("['c1', 'c2']") + ". " + direct.NOT_THE_DECISIONS
 
 
 def test_the_constraints_of_a_document_that_cannot_be_counted_are_not_named():
@@ -777,7 +842,7 @@ def test_the_constraints_of_a_document_that_cannot_be_counted_are_not_named():
     doc = load_ses_dict({"ses": "1.0", "name": "R", "entities": {"X": {}, **{k: v for k, v in endless.items() if k not in "AB"}},
                          "constraints": [{"name": "one", "forbid": AT_D}]})
     ds = DecisionSet(choose=(Choice(**RIVAL[0]),))
-    assert direct._constraints_that_leave_none(doc, ds, None) == "" == direct.why_none(doc, DecisionSet(choose=(Choice(node=("R",), aspect=("m",)),)))
+    assert direct._constraints_that_leave_none(doc, ds, None)[0] == "" == direct.why_none(doc, DecisionSet(choose=(Choice(node=("R",), aspect=("m",)),)))
 
 
 def test_a_variable_that_only_gives_a_count_is_looked_at():
@@ -846,6 +911,7 @@ def test_everything_that_takes_time_is_counted():
     asks = [{"name": f"l{i}", "forbid": {"selected": "P/k=D"}} for i in range(30)]
     assert worked(CLASH, RIVAL, variables=v)[0] < 50 <= worked(CLASH, RIVAL, variables=v, constraints=never[:1])[0]     # 아무도 묻지 않는 변수의 값은 돌아보지 않는다
     assert worked(CLASH, RIVAL, variables=v, constraints=never)[0] >= 50 * 20
+    assert worked(CLASH, RIVAL, variables=v, constraints=[{"name": "one", "require": {"var": "v", "eq": 1}}])[0] >= 50                    # 변수 하나만 보는 제약으로 값을 줄이는 일
     assert worked(CLASH, RIVAL[:1], variables=v, constraints=asks + never[:1])[0] >= 50 * 30
     wide = {**CLASH, "P": {"specializations": {"k": {"alternatives": ["D", "E", *(f"A{i}" for i in range(80))]}}}, **{f"A{i}": {"extends": "P"} for i in range(80)}}
     assert worked(wide, RIVAL[:1], variables=v, constraints=asks[:1] + never[:1])[0] >= 50 * 80
@@ -1589,7 +1655,7 @@ def test_direct_samples_are_not_vacuous():
     assert STATS["causes"] >= 400 and STATS["causes_fewer"] >= 100 and STATS["causes_found"] >= 50, STATS
     assert STATS["advice_path"] >= 20 and STATS["advice_loose"] >= 50, STATS
     assert STATS["constraints"] >= 200 and STATS["constraints_several"] >= 100 and STATS["constraints_fewer"] >= 200, STATS
-    assert STATS["least"] >= 20 and STATS["least_fewer"] >= 10, STATS
+    assert STATS["least"] >= 20 and STATS["least_fewer"] >= 10 and STATS["least_with_constraints"] >= 20, STATS
     assert min(STATS["causes_" + k] for k in ("conflict", "alone", "rules", "counts", "rules_counts")) >= 5, STATS
 
 

@@ -396,6 +396,12 @@ def expressions(doc: m.SesDocument) -> list:
     return out
 
 
+def asked_variables(doc: m.SesDocument) -> set:
+    """제약과 규칙이 묻거나 개수를 주는 변수들. 변이가 있는지는 다른 변수의 값에 달려 있지 않다."""
+    return ({v for e in expressions(doc) for v in variables_of(e)}
+            | {ma.cardinality.var for e in doc.entities.values() for ma in e.multi_aspects.values() if isinstance(ma.cardinality, m.VarCard)})
+
+
 def validate(doc: m.SesDocument, functions=None) -> None:
     """뜻을 정할 수 있는 문서인가. 아니면 AlgebraError 를 낸다. 적재기가 보지 못하는 두 가지다.
 
@@ -907,8 +913,9 @@ class Evaluator:
     """정의 표 위에서 변이에 대한 합을 구한다. 변이를 열거하지 않는다.
 
     live 가 참이면 변이들에서 일어난 일(어떤 선택지가 쓰였는가, 어디서 분해를 정할 수 없는가)도 함께 모은다.
-    work 는 변이가 있는지만 물을 때(witness) 준다. 셈의 양이 work 를 넘으면 TooMuchWork 를 낸다. 제약이 묻는 선택이 많으면
-    변수 값의 조합이 하나여도 항이 아주 많을 수 있다. 그때 항의 개수는 변이의 수가 아니다. 0 이 아닌지만 맞다.
+    work 는 변이가 있는지만 물을 때(witness, direct._Search) 준다. 셈의 양이 work 를 넘으면 TooMuchWork 를 낸다. 제약이 묻는 선택이 많으면
+    변수 값의 조합이 하나여도 항이 아주 많을 수 있다. 그때 항의 개수는 변이의 수가 아니다. 0 이 아닌지만 맞다. 아무도 묻지 않는
+    변수의 값도 하나만 남긴다.
     """
 
     def __init__(self, doc: m.SesDocument, functions=None, live: bool = False, decisions=None, work: Optional[int] = None,
@@ -943,11 +950,12 @@ class Evaluator:
                 values = [v for v in values if str(v) in keep]
             for c in self.early:
                 if all(variables_of(x) in ([], [name]) for x in (c.when, c.require, c.forbid) if x is not None):
+                    if work is not None:
+                        self.work -= len(values)
                     values = [v for v in values if self.sem.satisfied(c, {name: v}, set())]
             self.space[name] = values
-        if work is not None and self.assignment_count() > 1:       # 변이가 있는지는 아무도 묻지 않는 변수의 값에 달려 있지 않다
-            asked = {v for e in expressions(doc) for v in variables_of(e)}
-            asked |= {ma.cardinality.var for e in doc.entities.values() for ma in e.multi_aspects.values() if isinstance(ma.cardinality, m.VarCard)}
+        if work is not None and self.assignment_count() > 1:
+            asked = asked_variables(doc)
             self.space = {name: values if name in asked else values[:1] for name, values in self.space.items()}
         self.focus = prefixes(self.sites)         # 따로 계산해야 하는 자리들
         self.contested = False                    # 서로 다른 구성원의 분해가 함께 Dec 에 든 구성요소를 만났는가. live 일 때만 본다
@@ -1133,21 +1141,6 @@ class Evaluator:
                     if all(self._satisfied(c, sigma, seen) for c in self.late):
                         return [sigma]
         return []
-
-    def breaks(self, sigma: dict) -> set:
-        """그 변수 값의 변이마다 (지키지 않는 제약들, 셈하지 못한 제약들). 제약은 문서에서의 순서로 적는다. work 를 준 셈에서 쓴다."""
-        out = set()
-        for seen in self.comp(self.sem.root, (self.sem.root,), sigma, {}):
-            self.spend(1 + len(self.doc.constraints))
-            broken, unknown = set(), set()
-            for i, c in enumerate(self.doc.constraints):
-                try:
-                    if not self._satisfied(c, sigma, seen):
-                        broken.add(i)
-                except AlgebraError:                     # 함수가 실패했다. 변수의 값이 아주 많으면 validate 가 미리 보지 못한다
-                    unknown.add(i)
-            out.add((frozenset(broken), frozenset(unknown)))
-        return out
 
     def assignments(self) -> Iterator[dict]:
         """돌아볼 변수 값들. 결정과, 변수 하나만 보는 제약으로 줄인 값들의 조합이다."""
