@@ -609,6 +609,22 @@ def test_decisions_are_sorted_out_at_a_value_that_has_a_variant():
     assert text == TOGETHER + "at/D (분해: ['b']), at/P (분해: ['own'])"
 
 
+def test_a_document_without_variants_is_not_blamed_on_the_decisions():
+    """선택 규칙이 어느 값에서도 아무것도 남기지 않거나 제약이 모두 지우면, 결정이 없어도 변이가 없다."""
+    whose = "결정이 하나도 없어도 이 문서에는 변이가 없다. 고칠 곳은 결정이 아니라 문서다"
+    v = {"v": {"type": "int", "range": [1, 3]}}
+    here = [dict(at="P", specialization="k", alternative=("D",))]
+    three = {"D": {"extends": "P"}, "E": {"extends": "P"}, "H": {"specializations": {"h": {"alternatives": ["H1", "H2"]}}},
+             "H1": {"extends": "H"}, "H2": {"extends": "H"}, "R": {"root": True, "aspects": {"m": {"parts": ["H", "P"]}}}}
+    never = {"P": {"specializations": {"k": {"alternatives": ["D", "E"]}}}}
+    cons = [{"name": "c", "forbid": {"any": [{"selected": "P/k=D"}, {"selected": "P/k=E"}]}}]
+    doc, ds, text = told_by({**three, **never}, here, build=False, variables=v, constraints=cons)
+    assert text == f"결정을 따르는 어느 변이도 제약 c 을 지키지 못한다. {whose}"
+    assert direct.why_none(doc, None) == direct.why_none(doc, DecisionSet()) == "결정을 따르는 어느 변이도 제약 c 을 지키지 못한다"
+    with pytest.raises(Contradiction, match=whose):
+        direct.build(doc, ds, infer=True)
+
+
 def test_a_huge_range_of_counts_is_not_listed():
     """개수의 범위가 커도 까닭을 적는다. 범위의 수를 모두 늘어놓지 않는다."""
     doc = load_ses_dict({"ses": "1.0", "name": "R", "entities": {

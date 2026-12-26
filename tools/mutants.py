@@ -725,6 +725,8 @@ MUTANTS = [
     m("D70 한 조합에서 가린 것이 모자라면 아무것도 빼지 않음", "ses_core/direct.py", "else fewer(ds)", "else ds"),
     m("D71 빼 보며 센 조합을 더하지 않음", "ses_core/direct.py",
       "budget -= fam.assignments", "budget -= 0"),
+    m("D80 결정이 없어도 변이가 없는 문서를 가리지 않음", "ses_core/direct.py",
+      'if getattr(_family(doc, DecisionSet(), functions), "variants", 1) == 0:', "if False:"),
     m("D78 변이가 없는 변수 값에서 결정을 가림", "ses_core/direct.py",
       "decisions=ds).per_assignment() if n), None)", "decisions=ds).per_assignment()), None)"),
     m("D79 변이가 없다는 까닭과 빠지는 까닭을 가르지 않음", "ses_core/diagnose.py",

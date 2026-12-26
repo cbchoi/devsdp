@@ -479,7 +479,11 @@ def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> tuple:
 
 
 def _decisions_that_leave_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> str:
-    """함께는 따를 수 없는 결정들을 글로. 결정이 하나도 없어도 변이가 없으면 문서의 탓이므로 빈 글이다."""
+    """함께는 따를 수 없는 결정들을 글로. 결정이 하나도 없어도 변이가 없으면 문서의 탓이라고 적는다."""
+    if ds is None or not (ds.choose or ds.variables):
+        return ""                                                # 결정이 없다. 말할 것이 없다
+    if getattr(_family(doc, DecisionSet(), functions), "variants", 1) == 0:
+        return "결정이 하나도 없어도 이 문서에는 변이가 없다. 고칠 곳은 결정이 아니라 문서다"
     ds, unsure = _least(doc, ds, functions)
     what = {"specialization": "{}", "multi_aspect": "{} 의 개수", "aspect": "분해"}
     told = [f"{_place(c)} ({what[c.kind].format(c.specialization or c.multi_aspect)}: {list(c.keep)})" for c in ds.choose]
