@@ -14,7 +14,8 @@
 - 되돌아가지 않는다. 선택지가 둘 이상 남으면 Undecided 로 멈춘다. 제약이 나중에 걸러 낼 선택도
   미리 정해 주어야 한다. 다만 infer 를 켜면, 결정 집합이 족을 변이 하나로 줄일 때 규칙과 제약이 정한
   나머지를 정의 표 위의 분석으로 찾아 채운다(_narrowed). 선택지 표가 "남은 변이 1개"라고 하고 그 변이가
-  핵 적격이면 만들어지게 하기 위해서다. 자리마다 찾아야 하는 것이 많으면 묻는다(INFER_STEPS).
+  핵 적격이면 만들어지게 하기 위해서다. 자리마다 찾아야 하는 것이 많거나(INFER_STEPS) 결정이 펼친 나무의 노드를
+  가리키거나 족을 셀 수 없으면 찾지 않고 묻는다.
 - 분해를 정하지 못하는 구성요소(후보 분해의 규칙이 모두 거짓)는 만들지 않고 Contradiction 으로 멈춘다.
   족 전체를 펼친 길에서는 그런 변이가 있되 핵 부적격(K1)이다.
 - 없음이 된 구성요소의 아래는 만들지 않는다. 거기에 대한 결정과 규칙은 평가하지 않는다.
@@ -270,6 +271,7 @@ INFER_STEPS = 200                  # 자리마다 하나씩 채워 갈 때의 �
 INFER_OPTIONS = 40                 # 한 선택 지점에서 하나씩 시험해 보는 선택지의 수의 한도
 DEFAULTS_CLASH = ("문서의 기본값을 쓰면 만들 수 있는 변이가 없다. 결정을 따르는 변이는 남아 있으므로, 기본값과 달라야 하는 것을 결정으로 적는다. "
                   "막힌 곳은 ")
+MAYBE_DEFAULTS = ". 문서의 기본값을 쓴 탓일 수 있다"
 
 
 def _family(doc: m.SesDocument, ds: DecisionSet, functions):
@@ -350,7 +352,8 @@ def build(doc: m.SesDocument, ds: Optional[DecisionSet] = None, profile: Profile
     infer 이면, 적힌 결정만으로는 선택 지점이 남아도 결정 집합이 족을 변이 하나로 줄일 때 그 변이를 만든다.
     남은 변이가 하나라는 것은 족 전체를 세어야 알 수 있으므로 그때만 정의 표 위의 분석을 한다.
     명령줄 도구와 묶음의 검사는 이것을 켠다. 그래서 선택지 표가 "남은 변이 1개"라고 하고 그 변이가 핵 적격이면,
-    아래의 한도 안에서 그 결정 집합은 만들어진다.
+    아래의 한도 안에서 그 결정 집합은 만들어진다. 결정이 펼친 나무의 노드를 가리키거나 족을 셀 수 없으면(개수에 위가
+    없거나 변수 값의 조합이 한도를 넘으면) 아무것도 채우지 않는다.
 
     채우는 법은 둘이다. 먼저 선택지 표에서 남은 선택지가 하나인 지점을 정의를 가리킨 결정으로 더한다. 그래도
     조립이 어떤 자리를 물으면(한 정의가 자리마다 다르게 정해진 경우), 그 자리의 선택지를 하나씩 더해 족을 다시
@@ -359,10 +362,11 @@ def build(doc: m.SesDocument, ds: Optional[DecisionSet] = None, profile: Profile
     infer 일 때 조립이 물었는데 결정을 따르는 변이가 없으면 Contradiction 을 낸다. 모자란 것이 아니라 어긋난 것이다.
     변이가 남는 선택지가 둘 이상인 자리에서는 Undecided 를 내되, 그 선택지들만 적는다. 고르면 변이가 없어지는
     선택지는 남은 선택지가 아니다. 한 지점의 선택지가 INFER_OPTIONS 개를 넘거나 시험해 본 선택지가 모두 INFER_STEPS 개를
-    넘으면 가려내지 않고 조립이 물은 그대로 낸다. 자리마다 다른 대안이 많을 때다. 그 자리의 대안을 결정으로 적으면 된다.
+    넘으면 가려내지 않고 조립이 물은 그대로 낸다. 자리마다 다르게 정해진 곳이 많을 때다. 물은 것을 그 자리의 결정으로 적으면 된다.
 
-    남은 변이가 하나이면 기본값이 정할 것이 없으므로 use_defaults 여도 그 변이를 만든다. 여럿 남았는데 기본값을 따르는
-    변이가 없으면 Contradiction 을 내고, 결정이 아니라 기본값이 걸렸다고 적는다.
+    남은 변이가 하나이면 기본값이 정할 것이 없으므로 use_defaults 여도 그 변이를 만든다. 만들 수 있는 변이가 남았는데
+    기본값을 쓰다가 막히면 Contradiction 을 내고, 결정이 아니라 기본값이 걸렸다고 적는다(DEFAULTS_CLASH). 족을 셀 수
+    없으면 만들 수 있는 변이가 남았는지 모르므로, 기본값의 탓일 수 있다고만 적는다(MAYBE_DEFAULTS).
     """
     try:
         return _build(doc, ds, profile, functions, use_defaults)
@@ -372,6 +376,13 @@ def build(doc: m.SesDocument, ds: Optional[DecisionSet] = None, profile: Profile
         asked = first
     given = ds or DecisionSet()
     fam = _family(doc, given, functions)
+    if fam is None and isinstance(asked, Contradiction):         # 족을 셀 수 없다. 기본값을 쓰지 않으면 막히지 않는가만 본다
+        try:
+            _build(doc, ds, profile, functions, False)
+        except Undecided:
+            raise Contradiction(f"{asked}{MAYBE_DEFAULTS}") from asked
+        except Contradiction:
+            pass
     if fam is None or (fam.variants == 0 and isinstance(asked, Contradiction)):
         raise asked
     if fam.variants == 0:
@@ -389,6 +400,8 @@ def build(doc: m.SesDocument, ds: Optional[DecisionSet] = None, profile: Profile
             if len(e.options) > INFER_OPTIONS or budget < 0:
                 raise
             alive = [o for o in e.options if getattr(_family(doc, _with(more, e, o), functions), "variants", 1)]
+            if not alive and not fam.wellformed:
+                raise Contradiction("결정을 따르는 변이 가운데 만들 수 있는 것이 없다. 규칙이 분해를 정하지 못하는 곳이 있다") from e
             if not alive:                                        # 족에는 변이가 있다. 기본값을 따라왔기 때문이다
                 raise Contradiction(f"{DEFAULTS_CLASH}{'/'.join(e.where)} 다") from e
             if len(alive) > 1:

@@ -107,7 +107,7 @@ NEXT = {
                  "at 에 정의의 이름을 적는다. data.group 이 specialization 이나 multi_aspect 의 이름, data.options 가 고를 수 있는 "
                  "것이다. 한 번에 한 곳만 알린다. 남은 선택 지점을 모두 보려면 pack_choices 를 부른다",
     "contradiction": "결정들이 서로 어긋나거나 규칙과 제약에 걸린다. pack_choices 로 결정을 하나씩 빼며 본다. 글이 문서의 기본값을 "
-                     "말하면 결정을 빼지 않는다. 기본값과 달라야 하는 대안이나 변수 값을 결정으로 더한다",
+                     "말하면 결정을 빼기 전에, 기본값과 달라야 하는 대안이나 변수 값을 결정으로 더해 본다",
     "misfit": "결정이 가리키는 이름을 문서의 것으로 고친다",
     "unused_decision": "그 결정을 지우거나 가리키는 곳을 고친다",
     "defaults_ignored": "할 일이 없다. 조립은 pack_build 로 본다",
@@ -823,7 +823,7 @@ OPERATIONS = {op.name: op for op in (
         "문서의 족에서 무엇을 고를 수 있는지 본다. 결정 집합을 주면 그 결정을 따르는 변이만 남기고, 남은 변이의 수와 "
         "선택 지점마다 남은 선택지를 낸다. 변이를 하나씩 만들지 않으므로 큰 족에서도 답한다. 결정을 좁혀 가며 부른다. "
         "variants 와 core_wellformed 가 모두 1 이면 pack_build 가 그 변이의 구조를 만든다. 다만 자리마다 다르게 정해진 곳이 많으면 "
-        "undecided 로 물을 수 있다. 그때는 그 자리의 대안을 path 로 적는다. 선택의 핵만 본다. 결합과 속성의 검사는 pack_check 가 한다. "
+        "undecided 로 물을 수 있다. 그때는 물은 것을 그 자리의 path 로 적는다. 선택의 핵만 본다. 결합과 속성의 검사는 pack_check 가 한다. "
         "문서의 식이 함수를 부르면 모델 베이스 파일을 싣는다.",
         _schema({"dir": _DIR, "case": _CASE, "decisions": _DECISIONS}, ("dir",)),
         "variants, core_wellformed(각각 value, text, exact), points(선택 지점마다 owner, kind, group, state, remaining, "

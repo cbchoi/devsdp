@@ -756,6 +756,41 @@ def test_the_message_names_the_defaults(rules, where, asked):
     assert (e.value.where[-1], e.value.options) == asked
 
 
+def test_the_defaults_are_not_blamed_when_nothing_can_be_built():
+    """M 의 분해는 n 이 2 일 때만 있다. n 을 1 로 정하면 변이는 남아도 만들 수 있는 것이 없다. 까닭은 그 결정이다.
+
+    독립된 검토에서 나왔다. 남는 선택지가 없는 자리에서는 이것을 보지 않고 기본값의 탓이라고 했다."""
+    x = {"parts": ["X"]}
+    doc = load_ses_dict({"ses": "1.0", "name": "Line", "variables": {"n": {"type": "int", "range": [1, 2]}}, "entities": {
+        "Line": {"root": True, "aspects": {"l": {"parts": [{"def": "P", "alias": "p1"}, {"def": "P", "alias": "p2"}, "M"]}}},
+        "P": {"specializations": {"k": {"alternatives": ["D", "E"], "default": "E"}}}, "X": {}, "M": {"aspects": {"big": {**x, "rule": {"var": "n", "eq": 2}}}},
+        "D": {"extends": "P", "aspects": {"a": x, "a2": x}}, "E": {"extends": "P", "aspects": {"b1": x, "b2": x}}},
+        "constraints": [{"name": "p1 gives a", "require": {"selected": {"path": ["Line", "p1"], "aspect": "a"}}}]})
+    for n, blamed in ((1, False), (2, True)):
+        with pytest.raises(Contradiction) as e:
+            direct.build(doc, DecisionSet().assign("n", n), use_defaults=True, infer=True)
+        assert ("기본값" in str(e.value)) == blamed and str(e.value).startswith(direct.DEFAULTS_CLASH) == blamed
+
+
+def test_the_defaults_are_only_suspected_when_the_family_cannot_be_counted():
+    """개수에 위가 없으면 만들 수 있는 변이가 남았는지 모른다. 결정끼리 어긋난 것이면 기본값을 말하지 않는다."""
+    x = {"parts": ["X"]}
+    doc = load_ses_dict({"ses": "1.0", "name": "R", "entities": {
+        "R": {"root": True, "multi_aspects": {"m": {"part": "W", "naming": "w{i}", "cardinality": {"min": 1}}}}, "X": {},
+        "W": {"aspects": {"r": x}, "specializations": {"k": {"alternatives": ["Dual", "Plain"], "default": "Plain"}}},
+        "Dual": {"extends": "W", "aspects": {"b": x}, "redefines": "*"}, "Plain": {"extends": "W"}}})
+    three = DecisionSet().decide(Choice(at="R", multi_aspect="m", count=(3,)))
+    own, dual = Choice(path=("R", "w1"), aspect=("b",)), Choice(path=("R", "w1"), specialization="k", alternative=("Dual",))
+    with pytest.raises(Contradiction) as e:
+        direct.build(doc, three.decide(own), use_defaults=True, infer=True)
+    assert str(e.value).endswith(direct.MAYBE_DEFAULTS)
+    assert direct.build(doc, three.decide(own).decide(dual), use_defaults=True, infer=True)
+    clash = three.decide(dual).decide(Choice(at="W", specialization="k", alternative=("Plain",)))
+    with pytest.raises(Contradiction) as e:
+        direct.build(doc, clash, use_defaults=True, infer=True)
+    assert "기본값" not in str(e.value)
+
+
 def test_the_places_that_are_filled_in_are_limited():
     """대안이 둘인 자리는 100곳까지 찾아 준다. 넘으면 묻고, 대안을 적으면 만들어진다. 21 문서의 한도가 이것이다."""
     x = {"parts": ["X"]}
