@@ -167,9 +167,12 @@ def inferred(doc, functions, L, ds) -> None:
         STATS["infer_still_undecided"] += len(left) == 1         # 하나 남았는데도 채우지 못한 경우. 드물어야 한다
         STATS["infer_asked"] += len(left) > 1
         assert len(e.options) >= 2
+        for o in e.options:                                      # 고르면 변이가 없어지는 선택지는 묻지 않는다
+            assert apply(L.ses, direct._with(ds, e, o)) is not None, (e.where, e.kind, o)
+        STATS["infer_asked_aspect"] += e.kind == "aspect"
         return
     except Contradiction:
-        assert not left or (len(left) == 1 and not mergeable(L, left[0]))    # 변이가 없거나, 하나 남은 것이 합칠 수 없다
+        assert not any(mergeable(L, W) for W in left)            # 변이가 없거나, 남은 것이 모두 합칠 수 없다
         STATS["infer_contradiction"] += 1
         STATS["infer_empty"] += not left
         return
@@ -552,6 +555,99 @@ def test_a_field_of_a_thousand_nodes_is_built_planned_and_checked(n):
     assert built < 30 and planned < 60, (built, planned)
 
 
+def shared_document(rng) -> dict:
+    """정의 하나가 여러 자리에 놓이고, 그 대안들이 물려받은 분해와 자기 분해를 함께 가지는 문서."""
+    def decs(names) -> dict:
+        return {x: {"parts": ["X"], **({"rule": {"var": "v", "eq": rng.randint(1, 2)}} if rng.random() < 0.25 else {})} for x in names}
+
+    base = ["a", "a2"][:rng.randint(0, 2)]
+    alternatives = ["D", "E", "G"][:rng.randint(1, 3)]
+    ents = {"Line": {"root": True, "aspects": {"l": {"parts": [{"def": "P", "alias": f"p{i}"} for i in range(rng.randint(1, 3))]}}},
+            "P": {"aspects": decs(base), "specializations": {"k": {"alternatives": alternatives}}}, "X": {}}
+    for y in alternatives:
+        own = rng.sample(["b", "c", "a"], rng.choice([0, 1, 1, 2]))
+        ents[y] = {"extends": "P", "aspects": decs(own)}
+        if set(own) & set(base) or (base and rng.random() < 0.15):
+            ents[y]["redefines"] = sorted(set(own) & set(base)) or "*"
+    d = {"ses": "1.0", "name": "Line", "variables": {"v": {"type": "int", "range": [1, 2]}}, "entities": ents}
+    owners = [y for y in ents if y != "Line" and ents[y].get("aspects")]
+    if owners and rng.random() < 0.4:
+        y = rng.choice(owners)
+        d["constraints"] = [{"name": "c", "forbid": {"selected": {"at": y, "aspect": rng.choice(list(ents[y]["aspects"]))}}}]
+    return d
+
+
+@pytest.mark.parametrize("seed", range(120))
+def test_one_remaining_variant_is_built_whatever_each_place_gives(seed):
+    """한 정의가 어떤 자리에서는 분해를 내고 다른 자리에서는 밀리는 문서. 하나 남은 변이는 늘 만들어진다.
+
+    독립된 검토에서 나왔다. 채우는 쪽이 {at: P, aspect: a} 를 더해, P 가 밀린 자리의 변이까지 없앴다."""
+    rng = random.Random(seed)
+    doc = load_ses_dict(shared_document(rng))
+    L = unfold_layered(doc)
+    places = [["Line", p.part_name] for p in doc.root.aspects["l"].parts]
+    owners = [y for y, e in doc.entities.items() if y != "Line" and e.aspects]
+    for _ in range(12):
+        ds = DecisionSet()
+        if rng.random() < 0.6:
+            ds = ds.assign("v", rng.randint(1, 2))
+        for _ in range(rng.randint(1, 5)):
+            r = rng.random()
+            if r < 0.3:
+                ds = ds.decide(Choice(path=tuple(rng.choice(places)), specialization="k", alternative=(rng.choice(list(doc.entities["P"].specializations["k"].alternatives)),)))
+            elif owners:
+                y = rng.choice(owners)
+                x = rng.choice([*doc.entities[y].aspects, "~"])
+                at = dict(at=y) if r < 0.6 or x == "~" else dict(path=tuple(rng.choice(places)))
+                ds = ds.decide(Choice(**at, aspect=(x,)))
+        try:
+            direct._check(doc, ds)
+            patterns(L.ses, ds)
+        except AlgebraError:
+            continue
+        STATS["shared"] += 1
+        before = STATS["infer_built"]
+        inferred(doc, {}, L, ds)
+        STATS["shared_built"] += STATS["infer_built"] - before
+        more = direct.completed(doc, ds)
+        if more is not None:                                     # 채운 결정 집합의 족은 바뀌지 않는다
+            assert sem(apply(L.ses, more)) == sem(apply(L.ses, ds))
+
+
+def test_the_added_decisions_say_what_each_member_gave():
+    """바탕과 대안이 자리마다 다른 것을 낸다. 바탕의 결정에는 "분해를 내지 않는다"를 함께 남긴다."""
+    x = {"parts": ["X"]}
+    d = {"ses": "1.0", "name": "Line", "entities": {
+        "Line": {"root": True, "aspects": {"l": {"parts": [{"def": "P", "alias": "first"}, {"def": "P", "alias": "second"}]}}},
+        "P": {"aspects": {"a": x, "a2": x}, "specializations": {"kind": {"alternatives": ["Dual", "Plain"]}}},
+        "Dual": {"extends": "P", "aspects": {"b": x}}, "Plain": {"extends": "P"}, "X": {}}}
+    doc = load_ses_dict(d)
+    first, second = ("Line", "first"), ("Line", "second")
+    ds = (DecisionSet().decide(Choice(path=first, aspect=("a",))).decide(Choice(path=second, aspect=("b",)))
+          .decide(Choice(path=first, specialization="kind", alternative=("Plain",))))
+    assert Choice(at="P", aspect=("a", "~")) in direct.completed(doc, ds).choose
+    assert {y[-1] for y in direct.build(doc, ds, infer=True).variant} & {"a", "a2", "b"} == {"a", "b"}
+    # 사람이 "~" 없이 적은 결정은 느슨해지지 않는다. 같은 지점의 결정이 둘이어도 그렇다
+    strict = ds.decide(Choice(at="Dual", aspect=("b",)))
+    assert Choice(at="Dual", aspect=("b",)) in direct.completed(doc, strict).choose
+    kinds = tuple(Choice(path=p, specialization="kind", alternative=(a,)) for p, a in ((first, "Plain"), (second, "Dual")))
+    twice = DecisionSet(choose=kinds + (Choice(at="P", aspect=("a",)), Choice(at="P", aspect=("a", "~"))))
+    assert [c.aspect for c in direct.completed(doc, twice).choose if c.at == "P" and c.aspect] == [("a",)]      # second 에서도 P 가 a 를 낸다
+
+
+@pytest.mark.parametrize("own", [("a",), ("a", "a2")])
+def test_a_decomposition_that_no_replica_gives_is_not_asked_replica_by_replica(own):
+    """어느 변이에서도 분해를 내지 않는 구성원은 정의의 결정 하나로 적는다. 자리마다 물으면 걸음 수의 한도를 넘는다."""
+    x = {"parts": ["X"]}
+    d = {"ses": "1.0", "name": "R", "entities": {
+        "R": {"root": True, "multi_aspects": {"m": {"part": "W", "naming": "w{i}", "cardinality": 300}}},
+        "W": {"aspects": {a: x for a in own}, "specializations": {"k": {"alternatives": ["Dual"]}}},
+        "Dual": {"extends": "W", "aspects": {"b": x}}, "X": {}},
+        "constraints": [{"name": f"no {y}{a}", "forbid": {"selected": {"at": y, "aspect": a}}} for y, a in [("Dual", "b"), *(("W", a) for a in own[1:])]]}
+    b = direct.build(load_ses_dict(d), infer=True)
+    assert len(b.variant) == 1802
+
+
 def test_direct_samples_are_not_vacuous():
     if STATS["witness_built"] + STATS["witness_unmergeable"] < 1000 or STATS["plans"] < 300:
         pytest.skip("앞의 시험과 함께 실행할 때만 센다")
@@ -565,6 +661,8 @@ def test_direct_samples_are_not_vacuous():
     assert STATS["random_undecided"] >= 500 and STATS["random_unused"] >= 100, STATS
     assert STATS["infer_built"] >= 40 and STATS["infer_contradiction"] >= 5, STATS
     assert STATS["infer_still_undecided"] == 0 and STATS["infer_asked"] >= 100, STATS
+    assert STATS["infer_asked_aspect"] >= 100, STATS
+    assert STATS["shared"] >= 700 and STATS["shared_built"] >= 100, STATS
 
 
 FLAGGED = {"ses": "1.0", "name": "Sys",

@@ -314,6 +314,15 @@ def can_abstain(doc: m.SesDocument, base: str, y: str) -> bool:
     return via(base)
 
 
+def bases_of(doc: m.SesDocument) -> dict:
+    """정의마다, 그것을 구성원으로 가질 수 있는 구성요소의 바탕들."""
+    out: dict = {}
+    for b in placed_bases(doc):
+        for y in reach(doc, b):
+            out.setdefault(y, []).append(b)
+    return out
+
+
 def conditions(e) -> list:
     """식에서 변수만 보는 조건들. 그리고, 또는, 아니다, selected 를 벗긴 나머지다."""
     if e is None or isinstance(e, m.Selected):
@@ -419,6 +428,7 @@ class Restriction:
         self.spec_on: dict = {}       # 자리에서 (specialization, 남길 대안의 집합)들로
         self.count_on: dict = {}      # 자리에서 (multi-aspect, 남길 개수의 집합)들로
         self.give_on: dict = {}       # 자리에서 남길 분해의 이름의 집합들로
+        self.bases_of = None          # bases_of(doc). 처음 쓸 때 만든다
         placed = set(occurring(doc))
         for name, values in decisions.variables.items():
             try:
@@ -466,8 +476,10 @@ class Restriction:
             having = [y for y in hosts if decompositions(ents[y])]
             found = {x.name for y in having for x in decompositions(ents[y])}
             if NO_DECOMPOSITION in want:                     # 가리킨 구성원 가운데 분해를 내지 않을 수 있는 것이 있어야 맞는다
-                bases = placed_bases(self.doc) if pos is None else possible_bases(self.doc, pos)
-                if any(y in reach(self.doc, b) and can_abstain(self.doc, b, y) for b in bases for y in having):
+                if self.bases_of is None:
+                    self.bases_of = bases_of(self.doc)
+                bases = None if pos is None else possible_bases(self.doc, pos)
+                if any(can_abstain(self.doc, b, y) for y in having for b in self.bases_of.get(y, ()) if bases is None or b in bases):
                     found.add(NO_DECOMPOSITION)
             table, key, entry = (self.give_at, c.at, want) if pos is None else (self.give_on, pos, want)
         if not having:
@@ -1246,19 +1258,19 @@ def mutual(beside: set, sigma: dict, into: dict) -> None:
 
 @dataclass(frozen=True)
 class OpenChoice:
-    """함께 남아 하나를 골라야 하는, 구성원 둘의 분해. 한 줄에 든 own 의 것과 others 의 것은 어느 둘을 잡아도
-    example 의 변수 값에서, places 의 모든 자리에서 열려 있다."""
+    """함께 남아 하나를 골라야 하는, 구성원 둘의 분해. own 의 하나와 others 의 하나를 어떻게 잡아도 example 의 변수
+    값에서, places 의 것마다 열려 있다. None 은 이름으로 불리지 않은 자리들을 한데 본 것이지 그 자리 하나하나가 아니다."""
     component: str                    # 놓인 정의. 두 구성원이 이 정의의 구성요소에서 합쳐진다
     member: str                       # 물려받은 쪽의 정의. 형제이면 문서에 먼저 적힌 쪽
     own: tuple                        # 그 정의가 적은 분해들
     others: tuple                     # ((다른 구성원, 분해), ...)
     inherited: bool                   # 다른 구성원이 모두 member 의 바탕인가. 아니면 서로 다른 specialization 의 대안들이다
-    places: tuple                     # 이름으로 불린 자리들. None 은 그 밖의 자리 전부다
+    places: tuple                     # 이름으로 불린 자리들. None 은 그 밖의 자리를 한데 본 것이다
     excluded: tuple                   # places 에 None 이 있을 때, component 가 놓일 수 있으나 이 줄이 말하지 않는 자리들
     example: dict                     # 그 일이 있는 변수 값 하나
 
     def where(self) -> str:
-        """어느 자리인지를 적은 글. component 가 놓이는 자리 모두이면 빈 글이다."""
+        """어느 자리인지를 적은 글. 이름으로 불리지 않은 자리들을 말하고 빠뜨린 자리가 없으면 빈 글이다."""
         def few(paths) -> str:
             return ", ".join("/".join(p) for p in paths[:5]) + (f" 외 {len(paths) - 5}곳" if len(paths) > 5 else "")
 

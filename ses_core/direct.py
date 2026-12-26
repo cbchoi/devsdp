@@ -25,7 +25,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Optional
 
 from . import model as m
@@ -282,26 +282,42 @@ def _family(doc: m.SesDocument, ds: DecisionSet, functions):
 
 
 def _narrowed(doc: m.SesDocument, ds: DecisionSet, fam) -> DecisionSet:
-    """족의 선택 지점 표에서 남은 선택지가 하나인 지점을 정의를 가리킨 결정으로 더한다. 족을 바꾸지 않는 것만 더한다.
+    """족의 모든 변이가 따르는 것을 정의를 가리킨 결정으로 더한다. 족은 바뀌지 않는다.
 
     변수, 대안, 개수는 놓인 자리마다 반드시 하나를 고르므로, 남은 선택지가 하나이면 모든 남은 변이가 그것을 골랐다.
-    분해는 다르다. 병합체에서 밀려난 주인은 분해를 내지 않는다. 표에 분해가 하나만 남았어도 어떤 변이에서는 그
-    주인이 아무것도 내지 않았을 수 있다. 그래서 분해의 결정은 남은 변이가 하나일 때만 더한다.
+    분해는 다르다. 구성원은 자리에 따라 분해를 내기도 하고 밀리기도 한다. 그래서 어떤 변이에서든 낸 분해를 모두
+    남기고, 분해를 내지 않을 수 있는 구성원이면 "분해를 내지 않는다"도 함께 남긴다. 그것을 빼면 다른 자리에서 밀린
+    구성원이 그 분해를 내야 하게 되어, 남아 있던 변이가 없어진다.
     """
     from . import folded
+    more: dict = {}                                              # 열쇠에서 결정으로. 여럿을 남기는 같은 열쇠의 결정이 있으면 좁힌 것으로 바꾼다
     for owner, kind, group, options in folded.choice_rows(doc, fam):
         left = [o for o, alive in options if alive]
-        if len(left) != 1 or (kind == "aspect" and fam.variants != 1):
+        if len(left) != 1 or kind == "aspect":
             continue                                             # 자리마다 다르게 정해졌다. 정의의 결정으로 적을 수 없다
         if kind == "variable":
             if ds.variables.get(owner) != (left[0],):
                 ds = ds.assign(owner, left[0])
             continue
-        # 같은 지점에 여럿을 남기는 결정이 이미 있어도 더한다. 열쇠가 같으면 좁힌 것으로 바뀐다
-        ds = ds.decide(Choice(at=owner, specialization=group, alternative=(left[0],)) if kind == "alternative" else
-                       Choice(at=owner, multi_aspect=group, count=(left[0],)) if kind == "count" else
-                       Choice(at=owner, aspect=(left[0],)))
-    return ds
+        c = (Choice(at=owner, specialization=group, alternative=(left[0],)) if kind == "alternative" else
+             Choice(at=owner, multi_aspect=group, count=(left[0],)))
+        more[c.key] = c
+    given: dict = {}
+    for c in ds.choose:
+        given.setdefault(c.key, []).append(c)
+    bases = folded.bases_of(doc)
+    for owner in folded.occurring(doc):
+        names = [x.name for x in folded.decompositions(doc.entities[owner])]
+        gave = tuple(x for x in names if ("aspect", owner, "", x) in fam.live)         # 어떤 변이에서든 이 구성원이 낸 분해들
+        if len(gave) == len(names):                              # 분해가 없거나, 낸 것이 분해 모두다. 좁힐 것이 없다
+            continue
+        old = given.get(Choice(at=owner, aspect=(NO_DECOMPOSITION,)).key)
+        idle = (all(NO_DECOMPOSITION in c.aspect for c in old) if old else
+                any(folded.can_abstain(doc, b, owner) for b in bases.get(owner, ())))
+        if gave or idle:
+            c = Choice(at=owner, aspect=gave + ((NO_DECOMPOSITION,) if idle else ()))
+            more[c.key] = c
+    return replace(ds, choose=tuple(c for c in ds.choose if c.key not in more) + tuple(more.values()))
 
 
 def completed(doc: m.SesDocument, ds: Optional[DecisionSet] = None, functions=None) -> Optional[DecisionSet]:
@@ -368,8 +384,8 @@ def build(doc: m.SesDocument, ds: Optional[DecisionSet] = None, profile: Profile
         except Undecided as e:
             # 조립이 물은 자리. 선택지마다 그것을 고른 족을 세어, 변이가 남는 선택지만 남긴다
             budget -= len(e.options)
-            if len(e.options) > INFER_OPTIONS or budget < 0 or (e.kind == "aspect" and fam.variants != 1):
-                raise                                            # 분해는 남은 변이가 하나일 때만 가려낸다 (_narrowed 의 까닭과 같다)
+            if len(e.options) > INFER_OPTIONS or budget < 0:
+                raise
             alive = [o for o in e.options if getattr(_family(doc, _with(more, e, o), functions), "variants", 1)]
             if not alive:
                 raise Contradiction("결정을 따르는 변이가 없다. 결정들이 서로 어긋나거나 규칙과 제약에 걸린다")
