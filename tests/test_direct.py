@@ -470,7 +470,7 @@ def test_what_was_not_checked_to_be_a_cause_is_said_so():
     head, tail = text.split(". 이 가운데 ")
     named = re.findall(r"변수 (w\d) = ", head)
     assert head.startswith(TOGETHER + "at/Pool (k: ['Dual']), at/Dual (분해: ['b']), at/Pool (분해: ['own']), 변수 w") and 0 < len(named) < 4
-    assert tail == f"{', '.join(f'변수 {x}' for x in named)} 는 까닭이 아닐 수 있다. 변수 값의 조합이 많아 빼 보지 못했다"
+    assert tail == f"{', '.join(f'변수 {x}' for x in named)} 는 까닭이 아닐 수 있다. 셀 것이 많아 빼 보지 못했다"
 
 
 @pytest.mark.parametrize("chosen, v, says, silent", [
@@ -585,18 +585,23 @@ def test_a_place_without_a_decomposition_is_not_why_no_variant_is_left():
     assert told_by(d, chosen, build=False, **v)[2] == TOGETHER + "at/D (분해: ['b']), at/P (분해: ['own'])"
 
 
-@pytest.mark.parametrize("top, unsure", [(3, ""), (2000, ". 이 가운데 at/H 는 까닭이 아닐 수 있다. 변수 값의 조합이 많아 빼 보지 못했다")])
-def test_what_fails_for_different_reasons_at_different_values_is_named_whole(top, unsure):
-    """v 가 1 이면 G 의 결정이, 크면 F 의 결정이 막는다. 한 값에서 가린 것으로는 모자라므로 모든 값에서 가린다. H 의 결정은 상관이 없다.
+@pytest.mark.parametrize("top, work, unsure", [(3, None, ""), (2000, None, ""), (2000, 2000, ". 이 가운데 at/H (분해: ['x']), at/G (k: ['G1']) 는 까닭이 아닐 수 있다. 셀 것이 많아 빼 보지 못했다")])
+def test_what_fails_for_different_reasons_at_different_values_is_named_whole(monkeypatch, top, work, unsure):
+    """v 가 1 이면 G 의 결정이, 크면 F 의 결정이 막는다. 한 값에서 가린 것으로는 모자라므로 모든 값에서 가린다. H 의 결정과 G 의 대안은 상관이 없다.
 
-    세는 일에는 한도가 있다. 그것을 넘으면 빼 보지 못한 것을 까닭이 아닐 수 있다고 적는다."""
+    세는 일에는 한도가 있다. 그것을 넘으면 빼 보지 못한 것을 까닭이 아닐 수 있다고 적는다. 같은 자리의 까닭인 결정과 섞이지 않게 무엇을
+    정한 결정인지도 적는다."""
+    if work:
+        monkeypatch.setattr(direct, "CAUSE_WORK", work)
+        monkeypatch.setattr(direct, "CAUSE_TIMES", 0)
     low, high = {"var": "v", "le": 1}, {"not": {"var": "v", "le": 1}}
     one = {"aspects": {"low": {**BODY, "rule": low}, "high": {**BODY, "rule": high}}}
-    text = told_by({"R": {"root": True, "aspects": {"m": {"parts": ["F", "G", "H"]}}}, "F": one, "G": one, "H": {"aspects": {"x": BODY, "y": BODY}}},
-                   [dict(at="H", aspect=("x",)), dict(at="F", aspect=("low",)), dict(at="G", aspect=("high",))], build=False,
+    text = told_by({"R": {"root": True, "aspects": {"m": {"parts": ["F", "G", "H"]}}}, "F": one, "H": {"aspects": {"x": BODY, "y": BODY}},
+                    "G": {**one, "specializations": {"k": {"alternatives": ["G1", "G2"]}}}, "G1": {"extends": "G"}, "G2": {"extends": "G"}},
+                   [dict(at="G", specialization="k", alternative=("G1",)), dict(at="H", aspect=("x",)), dict(at="F", aspect=("low",)), dict(at="G", aspect=("high",))], build=False,
                    variables={"v": {"type": "int", "range": [1, top]}})[2]
     named = ["at/F (분해: ['low'])", "at/G (분해: ['high'])"]
-    assert text == TOGETHER + ", ".join((["at/H (분해: ['x'])"] if unsure else []) + named) + unsure
+    assert text == TOGETHER + ", ".join((["at/G (k: ['G1'])", "at/H (분해: ['x'])"] if unsure else []) + named) + unsure
 
 
 def test_decisions_are_sorted_out_at_a_value_that_has_a_variant():
@@ -611,7 +616,7 @@ def test_decisions_are_sorted_out_at_a_value_that_has_a_variant():
 
 def test_a_document_without_variants_is_not_blamed_on_the_decisions():
     """선택 규칙이 어느 값에서도 아무것도 남기지 않거나 제약이 모두 지우면, 결정이 없어도 변이가 없다."""
-    whose = "결정이 하나도 없어도 이 문서에는 변이가 없다. 고칠 곳은 결정이 아니라 문서다"
+    whose = "결정이 하나도 없어도 이 문서에는 변이가 없다. 문서를 먼저 고친다"
     v = {"v": {"type": "int", "range": [1, 3]}}
     here = [dict(at="P", specialization="k", alternative=("D",))]
     three = {"D": {"extends": "P"}, "E": {"extends": "P"}, "H": {"specializations": {"h": {"alternatives": ["H1", "H2"]}}},
@@ -623,6 +628,68 @@ def test_a_document_without_variants_is_not_blamed_on_the_decisions():
     assert direct.why_none(doc, None) == direct.why_none(doc, DecisionSet()) == "결정을 따르는 어느 변이도 제약 c 을 지키지 못한다"
     with pytest.raises(Contradiction, match=whose):
         direct.build(doc, ds, infer=True)
+
+
+CLASH = {"P": {"aspects": {"own": BODY}, "specializations": {"k": {"alternatives": ["D", "E"]}}}, "D": {"extends": "P", "aspects": {"b": BODY}}, "E": {"extends": "P"}}
+RIVAL = [dict(at="P", specialization="k", alternative=("D",)), dict(at="D", aspect=("b",)), dict(at="P", aspect=("own",))]
+
+
+def linked(n: int, more=()) -> dict:
+    """specialization 을 가진 부분 n 개와, 이웃한 둘을 잇는 제약들. 고른 것을 정하지 않으면 항이 2의 n 제곱까지 는다."""
+    ents = {f"M{i}": {"specializations": {"t": {"alternatives": [f"M{i}x", f"M{i}y"]}}} for i in range(n)}
+    ents.update({f"M{i}{s}": {"extends": f"M{i}"} for i in range(n) for s in "xy"})
+    return {"entities": {**ents, **CLASH, "Q": {"specializations": {"k": {"alternatives": ["A", "B"]}}}, "A": {"extends": "Q"}, "B": {"extends": "Q"},
+                         "U": {"aspects": {"one": BODY, "two": BODY}},
+                         "R": {"root": True, "aspects": {"m": {"parts": ["U", "Q", *[f"M{i}" for i in range(n)], "P"]}}}},
+            "constraints": [{"name": f"c{i}", "when": {"selected": f"M{i}/t=M{i}x"}, "require": {"selected": f"M{i + 1}/t=M{i + 1}x"}} for i in range(n - 1)] + list(more)}
+
+
+@pytest.mark.parametrize("more, chosen, says", [
+    ([], RIVAL, TOGETHER + "at/P (k: ['D']), at/D (분해: ['b']), at/P (분해: ['own'])"),
+    # 제약 하나가 까닭이다. 그것만 둔 문서에서 센다
+    ([{"name": "z", "forbid": {"selected": "P/k=D"}}], RIVAL[:1], "결정을 따르는 어느 변이도 제약 z 을 지키지 못한다. 다음 결정을 따르는 변이가 없다. at/P (k: ['D'])"),
+    # 제약 둘이 함께 까닭이다
+    ([{"name": f"z{x}", "forbid": {"all": [{"selected": "P/k=D"}, {"selected": f"Q/k={x}"}]}} for x in "AB"], RIVAL[:1],
+     "다음 결정을 따르는 변이가 없다. at/P (k: ['D'])"),
+])
+def test_the_cause_is_found_without_counting_every_free_choice(more, chosen, says):
+    """까닭이 아닌 결정을 빼 보면 고를 것이 는다. 서로 이어진 선택 30개를 모두 풀어 놓고 세면 끝나지 않는다."""
+    d = linked(30, more)
+    rest = [dict(at=f"M{i}", specialization="t", alternative=(f"M{i}x",)) for i in range(30)]
+    for cs in (chosen + rest, rest + chosen):
+        doc, ds, text = told_by(d["entities"], cs, build=False, constraints=d["constraints"])
+        assert text.endswith(says)
+        with pytest.raises(Contradiction, match=re.escape(says)):
+            direct.build(doc, ds, infer=True)
+
+
+def test_the_search_for_the_cause_stops_at_a_limit(monkeypatch):
+    """한도가 작으면 모두 빼 보지 못하고, 그렇다고 적는다. 셈은 한도를 넘지 않는다."""
+    d = linked(12)
+    rest = [dict(at=f"M{i}", specialization="t", alternative=(f"M{i}x",)) for i in range(12)]
+    spent, seek = [], direct._seek
+    monkeypatch.setattr(direct, "CAUSE_WORK", 40)
+    monkeypatch.setattr(direct, "_seek", lambda *a: spent.append(seek(*a)) or spent[-1])
+    doc, ds, text = told_by(d["entities"], rest + RIVAL, build=False, constraints=d["constraints"])
+    once = spent[0][1]
+    assert text.startswith(TOGETHER) and text.endswith("는 까닭이 아닐 수 있다. 셀 것이 많아 빼 보지 못했다")
+    assert sum(n for _, n in spent[1:]) <= 40 + direct.CAUSE_TIMES * once and any(found is None for found, _ in spent)
+    assert direct._least(doc, ds, None)[0] == ds                 # 확인하지 못한 것은 남긴다
+
+
+@pytest.mark.parametrize("chosen, says", [
+    (RIVAL, ""),                                                 # F 는 변이가 없는 까닭이 아니다. 까닭은 가리지 못했다
+    ([dict(at="F", aspect=("two",))], "R/F: 분해를 정할 수 없다. 후보 분해 ['F/two'] 의 규칙이 모두 거짓이다"),
+    ([dict(path=("R", "F"), aspect=("two",))], "R/F: 분해를 정할 수 없다. 후보 분해 ['F/two'] 의 규칙이 모두 거짓이다"),
+])
+def test_a_stuck_place_is_the_cause_only_if_a_decision_asks_it_for_a_decomposition(chosen, says):
+    """결정이 40개를 넘으면 까닭이 되는 결정을 가리지 않는다. 그때도 까닭이 아닌 자리를 까닭이라고 적지 않는다."""
+    many = [f"C{i}" for i in range(41)]
+    text = told_by({"R": {"root": True, "aspects": {"m": {"parts": ["F", "P", *many]}}}, "F": {"aspects": {"two": {**BODY, "rule": {"var": "v", "eq": 2}}}},
+                    **CLASH, **{c: {"aspects": {"one": BODY, "two": BODY}} for c in many}},
+                   chosen + [dict(at=c, aspect=("one",)) for c in many], build=False,
+                   variables={"v": {"type": "int", "range": [1, 2]}}, values={"v": 1})[2]
+    assert text == says
 
 
 def test_a_huge_range_of_counts_is_not_listed():

@@ -1218,6 +1218,7 @@ def test_the_document_says_what_the_code_does():
         assert f"{limit:,}" in text, limit
     assert f"| `pack_show`가 늘어놓는 파일의 수 | {ops.FILES_LIMIT} |" in text
     assert f"한 자리에서 시험하는 선택지의 수 | {direct.INFER_OPTIONS} |" in text and f"선택지의 수의 합 | {direct.INFER_STEPS} |" in text
+    assert f"더한 수다 | {direct.CAUSE_WORK:,}에 한 번 세는 양의 {direct.CAUSE_TIMES}배를 더한 것 |" in text
     assert f'"version": "{ops.VERSION}"' in text
     for key in ops.ENVELOPE["properties"]:
         assert f"| `{key}` |" in text

@@ -26,6 +26,7 @@
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass, replace
 from typing import Optional
 
@@ -413,6 +414,10 @@ class _Stuck(Contradiction):
     """후보의 규칙이 모두 거짓인 자리에서 조립이 멈췄다. 그런 구성요소를 가진 것도 변이이므로(정의 4) 변이가 없는 까닭은 아니다."""
 
 
+class _Demanded(_Stuck):
+    """그런 자리인데 거기 걸린 결정이 분해를 내라고 한다. 이것은 변이가 없는 까닭이다(정의 15)."""
+
+
 def why_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions=None, use_defaults: bool = False) -> str:
     """결정을 따르는 변이가 없을 때의 까닭. 찾지 못하면 빈 글이다.
 
@@ -422,8 +427,10 @@ def why_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions=None, use_
     stopped = ""
     try:
         _build(doc, ds, None, functions, use_defaults)
-    except _Stuck as e:
+    except _Demanded as e:
         stopped = str(e)
+    except _Stuck:
+        pass
     except Contradiction as e:
         return str(e)
     except Exception:                                            # noqa: BLE001  모자란 것과 그 밖의 것은 까닭이 아니다
@@ -431,48 +438,108 @@ def why_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions=None, use_
     return ". ".join(x for x in (_constraint_that_leaves_none(doc, ds, functions), _decisions_that_leave_none(doc, ds, functions)) if x) or stopped
 
 
-def _first_values(doc: m.SesDocument, ds: DecisionSet, functions) -> Optional[dict]:
-    """결정을 따르는 변이가 있는 변수 값의 조합 하나. 없거나 셀 수 없으면 None."""
+def _in_words(c: Choice) -> str:
+    """결정 하나를 글로. 같은 자리에 결정이 여럿 걸릴 수 있으므로 무엇을 정한 것인지도 적는다."""
+    what = {"specialization": c.specialization, "multi_aspect": f"{c.multi_aspect} 의 개수", "aspect": "분해"}[c.kind]
+    return f"{_place(c)} ({what}: {list(c.keep)})"
+
+
+def _seek(doc: m.SesDocument, ds: DecisionSet, functions, most: Optional[int] = None) -> tuple:
+    """(결정을 따르는 변이가 있는 변수 값의 조합 하나를 담은 목록, 셈의 양). 그런 조합이 없으면 빈 목록이다.
+
+    셀 수 없으면 목록 대신 None 이다. 셈의 양이 most 를 넘을 때와, most 가 없고 변수 값의 조합이 아주 많을 때도 그렇다.
+    """
     from . import folded
+    full = sys.maxsize if most is None else most
+    ev = None
     try:
-        return next((sigma for sigma, n, _ in folded.Evaluator(doc, functions, decisions=ds).per_assignment() if n), None)
-    except (AlgebraError, AttributeError, TypeError):
-        return None
+        ev = folded.Evaluator(doc, functions, decisions=ds, work=full)
+        few = most is not None or ev.assignment_count() <= INFER_ASSIGNMENTS
+        found = next(([sigma] for sigma, n, _ in ev.per_assignment() if n), []) if few else None
+    except (folded.TooMuchWork, AlgebraError, AttributeError, TypeError):
+        found = None
+    return found, 0 if ev is None else full - max(ev.work, 0)
 
 
-def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> tuple:
+def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> Optional[tuple]:
     """(변이가 남지 않게 하는 결정들만 남긴 것, 그 가운데 까닭인지 확인하지 못한 것들의 이름). 변수의 값을 정한 것도 든다.
 
-    남긴 것만으로 변이가 없다. 확인한 것은 하나라도 빼면 변이가 있다. 하나씩 빼며 족을 센다.
+    남긴 것만으로 변이가 없다. 확인한 것은 하나라도 빼면 변이가 있다. 변이가 남거나, 족을 셀 수 없거나, 결정이 아주 많으면 None.
 
-    정의와 자리의 결정은 먼저 변수 값의 한 조합에서 가린다. 결정이 없으면 변이가 있는 조합이다. 거기서 빼면 변이가 생기는 것은 모든 조합에서도 그렇다. 그래서 거기서
-    남은 것만으로 모든 조합에 변이가 없으면 그것이 답이고, 모든 조합을 세는 일은 한 번이다. 아니면 모든 조합에서 하나씩 빼 본다.
-    그다음 변수를 빼 본다. 변수를 풀면 셀 것이 는다. 빼 보며 센 조합이 모두 CAUSE_ASSIGNMENTS 를 넘게 되면 남기고 이름을 적는다.
-    변이가 남거나, 족을 셀 수 없거나, 결정이 아주 많으면 아무것도 내지 않는다.
+    먼저 다른 것을 모두 둔 채 하나씩 빼 본다. 그때 변이가 생기는 것은 반드시 까닭에 든다. 그것들만으로 변이가 없으면 끝이고,
+    아니면 나머지를 하나씩 빼 나간다. 변수 값의 조합이 여럿이면 정의와 자리의 결정은 한 조합에서 먼저 가린다. 결정이 없으면
+    변이가 있는 조합이다. 거기서 빼면 변이가 생기는 것은 모든 조합에서도 그렇다. 그래서 거기서 남은 것만으로 모든 조합에
+    변이가 없으면 그것이 답이다. 아니면 모든 조합에서 가린다. 그다음 변수를 빼 본다. 셈은 모두 더해 CAUSE_WORK 와, 결정을 그대로 두고
+    세는 데 드는 것의 CAUSE_TIMES 배를 넘지 않는다.
     """
-    if ds is None or len(ds.choose) + len(ds.variables) > INFER_OPTIONS or getattr(_family(doc, ds, functions), "variants", 1):
-        return DecisionSet(), []
+    from . import folded
+    if ds is None or len(ds.choose) + len(ds.variables) > INFER_OPTIONS or any(c.node is not None for c in ds.choose):
+        return None
+    found, once = _seek(doc, ds, functions)
+    if found != []:
+        return None
+    late = [c for c in doc.constraints if any(folded.selected_atoms(x) for x in (c.when, c.require, c.forbid))]
+    early = tuple(c for c in doc.constraints if c not in late)
+    left = CAUSE_WORK + CAUSE_TIMES * once
     unsure: list = []
-    budget = CAUSE_ASSIGNMENTS
+
+    def seek(doc: m.SesDocument, trial: DecisionSet) -> Optional[list]:
+        """_seek 과 같다. 남은 한도의 절반까지만 센다. 하나가 다 쓰지 않게 하려는 것이다."""
+        nonlocal left
+        found, spent = _seek(doc, trial, functions, left // 2)
+        left -= spent
+        return found
+
+    # 선택을 묻는 제약이 많으면 셀 것이 아주 많아진다. 제약을 덜어 낸 문서에 이미 변이가 없으면 문서에도 없으므로 그것부터 본다.
+    # 그런 제약을 모두 뺀 것, 까닭에 드는 것만 둔 것(lean), 문서의 순서다
+    docs = [*([replace(doc, constraints=early)] if late else []), doc]
+
+    def lean(trial: DecisionSet) -> None:
+        """docs 의 가운데에, trial 을 따르는 변이가 없게 하는 제약만 남긴 문서를 넣는다."""
+        keep = [] if seek(docs[0], trial) == [] else late
+        for c in list(keep):
+            less = [x for x in keep if x is not c]
+            if seek(replace(doc, constraints=(*early, *less)), trial) == []:
+                keep = less
+        docs[1:-1] = [replace(doc, constraints=(*early, *keep))] if keep else []
+
+    def empty(trial: DecisionSet) -> Optional[bool]:
+        """trial 을 따르는 변이가 없는가. 모르면 None."""
+        for d in docs:
+            some = seek(d, trial)
+            if not some:
+                return None if some is None else True
+        return False
 
     def without(ds: DecisionSet, name: str, trial: DecisionSet) -> DecisionSet:
         """trial 에도 변이가 없으면 trial, 있거나 모르면 ds."""
-        nonlocal budget
-        fam = _family(doc, trial, functions, budget)
-        if fam is None:
+        none = empty(trial)
+        if none is None:
             unsure.append(name)
-            return ds
-        budget -= fam.assignments
-        return ds if fam.variants else trial
+        return trial if none else ds
 
     def fewer(ds: DecisionSet) -> DecisionSet:
-        for c in reversed(ds.choose):
-            ds = without(ds, _place(c), replace(ds, choose=tuple(x for x in ds.choose if x is not c)))
+        unsure.clear()
+        but = [replace(ds, choose=tuple(x for x in ds.choose if x is not c)) for c in ds.choose]
+        sure = tuple(c for c, trial in zip(ds.choose, but) if empty(trial) is False)
+        if len(sure) == len(ds.choose) or empty(replace(ds, choose=sure)):
+            return replace(ds, choose=sure)
+        for c in reversed([c for c in ds.choose if c not in sure]):
+            ds = without(ds, _in_words(c), replace(ds, choose=tuple(x for x in ds.choose if x is not c)))
         return ds
 
-    first = _first_values(doc, replace(ds, choose=()), functions)
-    some = replace(ds, choose=() if first is None else fewer(replace(ds, variables={v: (x,) for v, x in first.items()})).choose)
-    ds = some if getattr(_family(doc, some, functions), "variants", 1) == 0 else fewer(ds)
+    if folded.Evaluator(doc, functions, decisions=ds).assignment_count() == 1:
+        lean(ds)
+        ds = fewer(ds)
+    elif first := seek(doc, replace(ds, choose=())):
+        one = replace(ds, variables={v: (x,) for v, x in first[0].items()})
+        lean(one)
+        one = fewer(one)
+        lean(one)
+        some = replace(ds, choose=one.choose)
+        ds = some if empty(some) else fewer(ds)
+    else:
+        ds = fewer(ds)
     for v in list(ds.variables):
         ds = without(ds, f"변수 {v}", replace(ds, variables={k: x for k, x in ds.variables.items() if k != v}))
     return ds, unsure
@@ -480,19 +547,16 @@ def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> tuple:
 
 def _decisions_that_leave_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> str:
     """함께는 따를 수 없는 결정들을 글로. 결정이 하나도 없어도 변이가 없으면 문서의 탓이라고 적는다."""
-    if ds is None or not (ds.choose or ds.variables):
-        return ""                                                # 결정이 없다. 말할 것이 없다
-    if getattr(_family(doc, DecisionSet(), functions), "variants", 1) == 0:
-        return "결정이 하나도 없어도 이 문서에는 변이가 없다. 고칠 곳은 결정이 아니라 문서다"
-    ds, unsure = _least(doc, ds, functions)
-    what = {"specialization": "{}", "multi_aspect": "{} 의 개수", "aspect": "분해"}
-    told = [f"{_place(c)} ({what[c.kind].format(c.specialization or c.multi_aspect)}: {list(c.keep)})" for c in ds.choose]
-    told += [f"변수 {name} = {_few(values)}" for name, values in ds.variables.items()]
-    if not told:
+    found = _least(doc, ds, functions) if ds is not None and (ds.choose or ds.variables) else None
+    if found is None:
         return ""
+    ds, unsure = found
+    told = [_in_words(c) for c in ds.choose] + [f"변수 {name} = {_few(values)}" for name, values in ds.variables.items()]
+    if not told:
+        return "결정이 하나도 없어도 이 문서에는 변이가 없다. 문서를 먼저 고친다"
     out = ("다음 결정들은 함께 따를 수 없다. " if len(told) > 1 else "다음 결정을 따르는 변이가 없다. ") + ", ".join(told)
     if unsure:
-        out += f". 이 가운데 {', '.join(dict.fromkeys(unsure))} 는 까닭이 아닐 수 있다. 변수 값의 조합이 많아 빼 보지 못했다"
+        out += f". 이 가운데 {', '.join(dict.fromkeys(unsure))} 는 까닭이 아닐 수 있다. 셀 것이 많아 빼 보지 못했다"
     return out
 
 
@@ -523,7 +587,8 @@ def _constraint_that_leaves_none(doc: m.SesDocument, ds: Optional[DecisionSet], 
 
 
 INFER_ASSIGNMENTS = 200000         # 정해진 것을 찾아 줄 때 돌아보는 변수 값의 조합의 한도
-CAUSE_ASSIGNMENTS = 5000          # 까닭이 되는 결정을 가리며 돌아보는 변수 값의 조합을 모두 더한 것의 한도
+CAUSE_WORK = 300000                # 까닭이 되는 결정을 가리며 하는 셈의 한도. 돌아본 변수 값의 조합과 곱한 항의 쌍을 모두 더한다
+CAUSE_TIMES = 4                    # 문서가 커서 한 번 세는 데도 많이 들면 그 몇 배까지 더 센다
 INFER_STEPS = 200                  # 자리마다 하나씩 채워 갈 때의 걸음 수의 한도
 INFER_OPTIONS = 40                 # 한 선택 지점에서 하나씩 시험해 보는 선택지의 수의 한도
 DEFAULTS_CLASH = ("문서의 기본값을 쓰면 만들 수 있는 변이가 없다. 결정을 따르는 변이는 남아 있으므로, 기본값과 달라야 하는 것을 결정으로 적는다. "
@@ -755,8 +820,8 @@ def _build(doc: m.SesDocument, ds: Optional[DecisionSet], profile: Profile, func
         options = []
         dec = [(e, a) for e, _, a in cand if a.rule is None or _eval(a.rule, sigma, functions)]
         if not dec:
-            raise _Stuck(f"{'/'.join(cp)}: 분해를 정할 수 없다. 후보 분해 "
-                                f"{[f'{e.name}/{a.name}' for e, _, a in cand]} 의 규칙이 모두 거짓이다")
+            how = _Demanded if any(NO_DECOMPOSITION not in c.aspect for c, _ in said) else _Stuck
+            raise how(f"{'/'.join(cp)}: 분해를 정할 수 없다. 후보 분해 {[f'{e.name}/{a.name}' for e, _, a in cand]} 의 규칙이 모두 거짓이다")
         for e, a in dec:
             if not all(_admits(c, of, e.name, a.name, names) for c, of in said):
                 continue

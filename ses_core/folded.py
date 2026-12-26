@@ -856,14 +856,14 @@ def p_mul(a: dict, b: dict) -> dict:
     return out
 
 
-def p_pow(a: dict, n: int, one: dict) -> dict:
+def p_pow(a: dict, n: int, one: dict, mul=p_mul) -> dict:
     out, base = one, a
     while n:
         if n & 1:
-            out = p_mul(out, base)
+            out = mul(out, base)
         n >>= 1
         if n:
-            base = p_mul(base, base)
+            base = mul(base, base)
     return out
 
 
@@ -896,9 +896,13 @@ class Evaluator:
     """정의 표 위에서 변이에 대한 합을 구한다. 변이를 열거하지 않는다.
 
     live 가 참이면 변이들에서 일어난 일(어떤 선택지가 쓰였는가, 어디서 분해를 정할 수 없는가)도 함께 모은다.
+    work 를 주면 돌아본 변수 값의 조합과 곱한 항의 쌍을 세어, 그 수가 work 를 넘을 때 TooMuchWork 를 낸다. 제약이 묻는
+    선택이 많으면 조합이 하나여도 항이 아주 많을 수 있다.
     """
 
-    def __init__(self, doc: m.SesDocument, functions=None, live: bool = False, decisions=None) -> None:
+    def __init__(self, doc: m.SesDocument, functions=None, live: bool = False, decisions=None, work: Optional[int] = None) -> None:
+        self.work = work                          # 남은 한도
+        self.mul = p_mul if work is None else self._mul
         self.sem = Semantics(doc, functions)
         self.doc = doc
         self.rest = Restriction(doc, decisions) if decisions is not None else None   # 결정을 따르는 변이만 센다
@@ -935,6 +939,15 @@ class Evaluator:
         for q in self.focus:
             if len(q) > 1:
                 self.below.setdefault(q[:-1], set()).add(q[-1])
+
+    def spend(self, n: int) -> None:
+        self.work -= n
+        if self.work < 0:
+            raise TooMuchWork()
+
+    def _mul(self, a: dict, b: dict) -> dict:
+        self.spend(len(a) * len(b))
+        return p_mul(a, b)
 
     # 한 선택이 보게 하는 것 ------------------------------------------------
 
@@ -977,7 +990,7 @@ class Evaluator:
             for (g1, o1, r1, h1), p1 in acc.items():
                 for (g2, o2, r2, h2), p2 in options.items():
                     key = (g1 or g2, o1 | o2, r1 | r2, h1 | h2)
-                    q = p_mul(p1, p2)
+                    q = self.mul(p1, p2)
                     nxt[key] = p_add(nxt[key], q) if key in nxt else q
             acc = nxt
         # d 자신의 분해 가운데 아래의 구성원이 가리지 않은 것이 후보에 든다. 위로는 d 의 redefines 를 더해 넘긴다.
@@ -1045,7 +1058,7 @@ class Evaluator:
                     if isinstance(x, m.Aspect):
                         inner = self.one
                         for part in x.parts:
-                            inner = p_mul(inner, self.comp(part.def_name, pos + (part.part_name,), sigma, memo))
+                            inner = self.mul(inner, self.comp(part.def_name, pos + (part.part_name,), sigma, memo))
                         body = p_add(body, p_seen(self.mark(inner, pos, "aspect", y, "", x.name), (), pushed))
                         continue
                     # 복제본들은 서로 같다. 따로 세야 하는 자리의 복제본만 하나씩 세고 나머지는 거듭제곱한다.
@@ -1061,19 +1074,19 @@ class Evaluator:
                             special = [nm for nm in sorted(watched) if replica_index(x, nm, n) is not None]
                             inner = self.one
                             for nm in special:
-                                inner = p_mul(inner, self.comp(x.part.def_name, pos + (nm,), sigma, memo))
+                                inner = self.mul(inner, self.comp(x.part.def_name, pos + (nm,), sigma, memo))
                             if len(special) < n:
                                 rest = self.comp(x.part.def_name, pos + ("",), sigma, memo)
-                                inner = p_mul(inner, p_pow(rest, n - len(special), self.one))
+                                inner = self.mul(inner, p_pow(rest, n - len(special), self.one, self.mul))
                         else:
                             if n > at:
                                 if one is None:
                                     one = self.comp(x.part.def_name, pos + ("",), sigma, memo)
-                                power, at = p_mul(power, p_pow(one, n - at, self.one)), n
+                                power, at = self.mul(power, p_pow(one, n - at, self.one, self.mul)), n
                             inner = power
                         inner = self.mark(inner, pos, "count", y, x.name, n)
                         body = p_add(body, p_seen(self.mark(inner, pos, "aspect", y, "", x.name), (), pushed))
-            q = p_mul(p, body)
+            q = self.mul(p, body)
             total = p_add(total, q) if total else q
         return total
 
@@ -1086,6 +1099,8 @@ class Evaluator:
         """
         sem = self.sem
         for sigma in self.assignments():
+            if self.work is not None:
+                self.spend(1)
             if not all(sem.satisfied(c, sigma, set()) for c in self.early):
                 continue
             yield sigma, [(seen, n, live) for seen, (n, live) in self.comp(sem.root, (sem.root,), sigma, {}).items()
@@ -1184,6 +1199,10 @@ def declared(doc: m.SesDocument) -> list:
     """문서가 적은 선택지들: (종류, 정의, 묶음, 선택지). 변수의 값은 들지 않는다."""
     return [(kind, owner, group, option) for kind, owner, group, options in points(doc) if kind != "variable"
             for option in options]
+
+
+class TooMuchWork(Exception):
+    """한도를 준 셈이 그 한도를 넘었다 (Evaluator 의 work)."""
 
 
 class TooManyAssignments(Exception):
