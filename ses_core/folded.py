@@ -382,6 +382,20 @@ def variables_of(e) -> list:
     return list(dict.fromkeys(out))
 
 
+def expressions(doc: m.SesDocument) -> list:
+    """제약과, 어디엔가 놓일 수 있는 정의의 규칙들의 식."""
+    out = [x for c in doc.constraints for x in (c.when, c.require, c.forbid)]
+    for name in occurring(doc):                              # 놓이지 않는 정의는 뜻에 관여하지 않는다. 펼침도 그것을 보지 않는다
+        e = doc.entities[name]
+        out += [x.rule for x in decompositions(e)]
+        for sp in e.specializations.values():
+            rule = sp.select
+            while rule is not None:
+                out.append(rule.when)
+                rule = rule.otherwise if isinstance(rule.otherwise, m.SelectRule) else None
+    return out
+
+
 def validate(doc: m.SesDocument, functions=None) -> None:
     """뜻을 정할 수 있는 문서인가. 아니면 AlgebraError 를 낸다. 적재기가 보지 못하는 두 가지다.
 
@@ -392,19 +406,11 @@ def validate(doc: m.SesDocument, functions=None) -> None:
       거기 놓일 수 있는 구성원 가운데 그 선택 지점을 가진 것이 있어야 한다.
     펼침(unfold.py)도 같은 문서를 거부한다.
     """
-    exprs = [x for c in doc.constraints for x in (c.when, c.require, c.forbid)]
-    for name in occurring(doc):                              # 놓이지 않는 정의는 뜻에 관여하지 않는다. 펼침도 그것을 보지 않는다
-        e = doc.entities[name]
-        for ma in e.multi_aspects.values():
+    for name in occurring(doc):
+        for ma in doc.entities[name].multi_aspects.values():
             if isinstance(ma.cardinality, m.RangeCard) and ma.cardinality.max is None:
                 raise AlgebraError(f"multi-aspect {ma.name} 의 개수에 상한이 필요하다")
-        exprs += [x.rule for x in decompositions(e)]
-        for sp in e.specializations.values():
-            rule = sp.select
-            while rule is not None:
-                exprs.append(rule.when)
-                rule = rule.otherwise if isinstance(rule.otherwise, m.SelectRule) else None
-    for cond in (c for e in exprs for c in conditions(e)):
+    for cond in (c for e in expressions(doc) for c in conditions(e)):
         names = variables_of(cond)
         domains = [domain(doc, n) for n in names]
         rows = 1
@@ -939,6 +945,10 @@ class Evaluator:
                 if all(variables_of(x) in ([], [name]) for x in (c.when, c.require, c.forbid) if x is not None):
                     values = [v for v in values if self.sem.satisfied(c, {name: v}, set())]
             self.space[name] = values
+        if work is not None and self.assignment_count() > 1:       # 변이가 있는지는 아무도 묻지 않는 변수의 값에 달려 있지 않다
+            asked = {v for e in expressions(doc) for v in variables_of(e)}
+            asked |= {ma.cardinality.var for e in doc.entities.values() for ma in e.multi_aspects.values() if isinstance(ma.cardinality, m.VarCard)}
+            self.space = {name: values if name in asked else values[:1] for name, values in self.space.items()}
         self.focus = prefixes(self.sites)         # 따로 계산해야 하는 자리들
         self.contested = False                    # 서로 다른 구성원의 분해가 함께 Dec 에 든 구성요소를 만났는가. live 일 때만 본다
         self.below: dict = {}                     # 따로 계산해야 하는 자리에서, 그 바로 아래의 그런 자리의 이름들로
@@ -1123,6 +1133,21 @@ class Evaluator:
                     if all(self._satisfied(c, sigma, seen) for c in self.late):
                         return [sigma]
         return []
+
+    def breaks(self, sigma: dict) -> set:
+        """그 변수 값의 변이마다 (지키지 않는 제약들, 셈하지 못한 제약들). 제약은 문서에서의 순서로 적는다. work 를 준 셈에서 쓴다."""
+        out = set()
+        for seen in self.comp(self.sem.root, (self.sem.root,), sigma, {}):
+            self.spend(1 + len(self.doc.constraints))
+            broken, unknown = set(), set()
+            for i, c in enumerate(self.doc.constraints):
+                try:
+                    if not self._satisfied(c, sigma, seen):
+                        broken.add(i)
+                except AlgebraError:                     # 함수가 실패했다. 변수의 값이 아주 많으면 validate 가 미리 보지 못한다
+                    unknown.add(i)
+            out.add((frozenset(broken), frozenset(unknown)))
+        return out
 
     def assignments(self) -> Iterator[dict]:
         """돌아볼 변수 값들. 결정과, 변수 하나만 보는 제약으로 줄인 값들의 조합이다."""

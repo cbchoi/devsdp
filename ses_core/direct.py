@@ -27,6 +27,7 @@
 from __future__ import annotations
 
 import sys
+from collections import Counter
 from dataclasses import dataclass, replace
 from typing import Optional
 
@@ -435,7 +436,7 @@ def why_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions=None, use_
         return str(e)
     except Exception:                                            # noqa: BLE001  모자란 것과 그 밖의 것은 까닭이 아니다
         pass
-    return ". ".join(x for x in (_constraint_that_leaves_none(doc, ds, functions), _decisions_that_leave_none(doc, ds, functions)) if x) or stopped
+    return ". ".join(x for x in (_constraints_that_leave_none(doc, ds, functions), _decisions_that_leave_none(doc, ds, functions)) if x) or stopped
 
 
 def _in_words(c: Choice) -> str:
@@ -456,7 +457,7 @@ def _seek(doc: m.SesDocument, ds: DecisionSet, functions, most: Optional[int] = 
     try:
         ev = folded.Evaluator(doc, functions, decisions=ds, work=full, checked=most is not None)
         found = ev.witness() if most is not None or ev.assignment_count() <= INFER_ASSIGNMENTS else None
-    except (folded.TooMuchWork, AlgebraError, AttributeError, TypeError):
+    except (folded.TooMuchWork, *UNCOUNTABLE):
         found = None
     return found, 0 if ev is None else full - max(ev.work, 0)
 
@@ -558,36 +559,86 @@ def _decisions_that_leave_none(doc: m.SesDocument, ds: Optional[DecisionSet], fu
         return "결정이 하나도 없어도 이 문서에는 변이가 없다. 문서를 먼저 고친다"
     out = ("다음 결정들은 함께 따를 수 없다. " if len(told) > 1 else "다음 결정을 따르는 변이가 없다. ") + ", ".join(told)
     if unsure:
-        out += f". 이 가운데 {', '.join(dict.fromkeys(unsure))} 는 까닭이 아닐 수 있다. 셀 것이 많거나 셀 수 없어 빼 보지 못했다"
+        out += NOT_TRIED.format(", ".join(dict.fromkeys(unsure)))
     return out
 
 
-def _constraint_that_leaves_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> str:
-    """결정이 아직 모자라 조립이 막히는 자리까지 가지 못할 때, 어느 제약이 변이를 모두 지우는지를 족에서 찾는다.
-
-    제약을 모두 뺀 족에 변이가 있고, 제약 하나만 둔 족에 변이가 없으면 그 제약이 까닭이다. 하나로 가려지지 않으면
-    제약들이 함께 지운 것이다.
-    """
-    from dataclasses import replace
-    from . import folded
+def _constraints_that_leave_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> str:
+    """결정이 아직 모자라 조립이 막히는 자리까지 가지 못할 때, 변이를 모두 지우는 제약들을 글로. 제약이 없어도 변이가 없으면 빈 글이다."""
     if not doc.constraints or (ds is not None and any(c.node is not None for c in ds.choose)):
         return ""
+    try:
+        keep, unsure = _least_constraints(doc, ds, functions)
+    except UNCOUNTABLE:
+        return ""
+    names = [doc.constraints[i].name for i in keep]
+    if not names:
+        return ""
+    out = (f"결정을 따르는 어느 변이도 제약 {names[0]} 을 지키지 못한다" if len(names) == 1 else
+           f"결정을 따르는 변이 가운데 제약 {_few(names)} 을 함께 지키는 것이 없다")
+    return out + (NOT_TRIED.format(_few([doc.constraints[i].name for i in unsure])) if unsure else "")
 
-    def left(constraints) -> Optional[int]:
+
+def _least_constraints(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> tuple:
+    """(결정을 따르는 변이를 모두 지우는 제약들, 그 가운데 까닭인지 확인하지 못한 것들). 문서에서의 순서를 번호로 적는다.
+
+    든 제약들만으로 변이가 없다. 확인한 것은 하나라도 빼면 변이가 있다. 그런 묶음이 여럿이면 하나만 든다. 제약이 없어도 변이가
+    없거나 셀 수 없으면 둘 다 비어 있다.
+
+    변이마다 지키지 않는 제약들이 있다. 제약 몇 개가 변이를 모두 지운다는 것은 어느 변이에서나 그 가운데 하나는 지키지 않는다는
+    것이다. 그래서 변이마다의 것을 모아 거기서 뽑는다(_pick). 먼저 변수만 보는 제약을 모두 지키는 변수 값에서 모은다. 뽑은 것만 둔
+    문서에 변이가 있는 변수 값이 있으면, 거기서도 모아 다시 뽑는다. 셈의 한도는 _least 와 같다. 한도에 닿으면 변수만 보는 제약을
+    모두 둔다. 그것들이 나머지 변수 값의 변이를 지운다.
+    """
+    from . import folded
+    ev = folded.Evaluator(doc, functions, decisions=ds, work=sys.maxsize)
+    if ev.assignment_count() > INFER_ASSIGNMENTS:
+        return [], []
+    early = [i for i, c in enumerate(doc.constraints) if c in ev.early]
+    sets: set = set()
+    for sigma in ev.assignments():
+        ev.spend(1 + len(early))
+        if all(ev.sem.satisfied(c, sigma, set()) for c in ev.early):
+            sets |= ev.breaks(sigma)
+    left = CAUSE_WORK + CAUSE_TIMES * (sys.maxsize - ev.work)
+    while True:
+        if any(not broken for broken, _ in sets):
+            return [], []                                        # 변이가 남아 있다
+        keep = _pick([broken for broken, _ in sets])
+        found, spent = _seek(replace(doc, constraints=tuple(doc.constraints[i] for i in keep)), ds, functions, left // 2)
+        left -= spent + len(sets)
+        if found == []:
+            break
+        ev.work = give = left // 2
         try:
-            return folded.analyze(replace(doc, constraints=tuple(constraints)), functions, ds,
-                                  max_assignments=INFER_ASSIGNMENTS).variants
-        except Exception:                                        # noqa: BLE001
-            return None
+            more = ev.breaks(found[0]) if found else None
+        except folded.TooMuchWork:
+            more = None
+        left -= give - ev.work
+        if more is None:
+            keep = _pick([broken for broken, _ in sets], early)
+            break
+        sets |= more
+    sure = {i for i in keep for broken, unknown in sets if broken.intersection(keep) == {i} and not unknown.intersection(keep)}
+    return (keep, [i for i in keep if i not in sure]) if sets or found else ([], [])
 
-    if not left(()):
-        return ""                                                # 제약이 없어도 변이가 없다. 까닭은 결정이나 규칙이다
-    alone = [c.name for c in doc.constraints if left((c,)) == 0]
-    if alone:
-        return f"결정을 따르는 어느 변이도 제약 {alone[0]} 을 지키지 못한다"
-    return f"결정을 따르는 변이 가운데 제약들을 함께 지키는 것이 없다. 제약은 {[c.name for c in doc.constraints][:8]} 다"
+
+def _pick(sets: list, given=()) -> list:
+    """어느 모임에서나 하나 이상을 뽑은 것. given 은 모두 들고, 그 밖의 것은 하나라도 빼면 그렇지 않다. 많은 모임에 든 것부터 뽑는다."""
+    out, left = list(given), [s for s in sets if not s.intersection(given)]
+    while left:
+        times = Counter(i for s in left for i in s)
+        out.append(min(times, key=lambda i: (-times[i], i)))
+        left = [s for s in left if out[-1] not in s]
+    for i in out[len(given):]:
+        rest = [x for x in out if x != i]
+        if all(s.intersection(rest) for s in sets):
+            out = rest
+    return sorted(out)
 
 
+UNCOUNTABLE = (AlgebraError, AttributeError, TypeError)          # 함수가 실패하거나, 결정의 모양이 틀렸거나, 개수에 상한이 없다
+NOT_TRIED = ". 이 가운데 {} 는 까닭이 아닐 수 있다. 셀 것이 많거나 셀 수 없어 빼 보지 못했다"
 INFER_ASSIGNMENTS = 200000         # 정해진 것을 찾아 줄 때 돌아보는 변수 값의 조합의 한도
 CAUSE_WORK = 300000                # 까닭이 되는 결정을 가리며 하는 셈의 양의 한도(folded.Evaluator 의 work)
 CAUSE_TIMES = 4                    # 문서가 커서 한 번 세는 데도 많이 들면 그 몇 배까지 더 센다
