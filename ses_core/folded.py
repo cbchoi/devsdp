@@ -24,7 +24,7 @@ unfold.py 의 펼침은 이 의미의 한 표현이다. 변이마다 펼친 나�
 from __future__ import annotations
 
 import operator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import product
 from typing import Iterator, Optional
 
@@ -831,6 +831,19 @@ def p_seen(a: dict, atoms=(), events=()) -> dict:
     return out
 
 
+def prefixes(paths) -> set:
+    """경로들과 그 앞부분들."""
+    return {q[:i] for q in paths for i in range(1, len(q) + 1)}
+
+
+def named_places(doc: m.SesDocument, paths=()) -> set:
+    """문서의 제약이 이름으로 부른 자리와 paths, 그리고 그 위의 자리들. 이 자리들은 같은 정의가 놓인 다른 자리와
+    따로 본다. Evaluator 의 focus 와 같은 집합이다(paths 는 결정이 가리킨 자리들)."""
+    asked = {tuple(a.path) for c in doc.constraints for x in (c.when, c.require, c.forbid) for a in selected_atoms(x)
+             if a.path is not None}
+    return prefixes(asked | {tuple(p) for p in paths})
+
+
 class Evaluator:
     """정의 표 위에서 변이에 대한 합을 구한다. 변이를 열거하지 않는다.
 
@@ -868,7 +881,8 @@ class Evaluator:
                 if all(variables_of(x) in ([], [name]) for x in (c.when, c.require, c.forbid) if x is not None):
                     values = [v for v in values if self.sem.satisfied(c, {name: v}, set())]
             self.space[name] = values
-        self.focus = {q[:i] for q in self.sites for i in range(1, len(q) + 1)}     # 따로 계산해야 하는 자리들
+        self.focus = prefixes(self.sites)         # 따로 계산해야 하는 자리들
+        self.contested = False                    # 서로 다른 구성원의 분해가 함께 Dec 에 든 구성요소를 만났는가. live 일 때만 본다
         self.below: dict = {}                     # 따로 계산해야 하는 자리에서, 그 바로 아래의 그런 자리의 이름들로
         for q in self.focus:
             if len(q) > 1:
@@ -970,10 +984,15 @@ class Evaluator:
                 # 분해를 정하지 못한다. 분해를 내야 하는 구성원이 있거나 자리의 결정이 금하면 무게 0 이다
                 stuck_ok = ambiguous and not bound and (limit is None or limit.stuck_ok(pos))
                 body = self.ill(("stuck", d, tuple(owners))) if stuck_ok else {}
+                rivals = dec if self.live and len({y for y, _ in dec}) > 1 else ()
+                self.contested = self.contested or bool(rivals)
+                place = pos if pos in self.focus else None
                 for y, x in dec:
                     if limit and (any(z != y for z in bound) or not limit.give_ok(pos, y, x.name)):
                         continue                         # 결정이 금한 분해: 무게 0
                     pushed = [("pushed", z) for z in owners if z != y] if self.live else ()   # 분해를 내지 않은 주인들
+                    # 이 분해를 냈을 때 함께 Dec 에 있던 다른 구성원의 분해들. 열린 선택(open_pairs)을 찾는 데 쓴다
+                    pushed = [*pushed, *(("beside", place, (y, x.name), (z, w.name)) for z, w in rivals if z != y)]
                     if isinstance(x, m.Aspect):
                         inner = self.one
                         for part in x.parts:
@@ -1136,6 +1155,8 @@ class Family:
     live_wf: frozenset                # 어떤 핵 적격 변이에서 일어난 일들
     values: dict                      # 변수 이름에서 (변이가 있는 값들, 핵 적격 변이가 있는 값들)로
     examples: dict                    # 부적격의 원인(ROOT_GONE 또는 ("stuck", 정의, 주인들))에서 그것이 일어난 변수 값 하나로
+    open_pairs: dict = field(default_factory=dict)       # 서로 다른 구성원의 분해 둘이 함께 남은 곳. mutual 의 꼴
+    open_pairs_wf: dict = field(default_factory=dict)    # 핵 적격인 변이만 보았을 때의 그것
 
     def dead(self, doc: m.SesDocument) -> list:
         """핵 적격인 변이에 나타나지 않는 선택지: (종류, 정의, 묶음, 선택지, 어떤 변이에는 나타나는가)."""
@@ -1159,9 +1180,18 @@ def analyze(doc: m.SesDocument, functions=None, decisions=None, max_assignments:
     live, live_wf = set(), set()
     values = {name: (set(), set()) for name in doc.variables}
     examples: dict = {}
+    pairs: dict = {}
+    pairs_wf: dict = {}
     for sigma, terms in ev.roots():
         assignments += 1
+        beside, beside_wf = set(), set()
         for seen, n, events in terms:
+            if ev.contested:                         # 열린 선택을 찾는 데 쓰는 것은 일어난 일에 넣지 않는다
+                apart = {e for e in events if e[0] == "beside"}
+                events = events - apart
+                beside |= apart
+                if ILL not in seen:
+                    beside_wf |= apart
             variants += n
             live |= events
             for name, v in sigma.items():
@@ -1175,7 +1205,92 @@ def analyze(doc: m.SesDocument, functions=None, decisions=None, max_assignments:
                 live_wf |= events
                 for name, v in sigma.items():
                     values[name][1].add(v)
-    return Family(assignments, variants, wellformed, frozenset(live), frozenset(live_wf), values, examples)
+        mutual(beside, sigma, pairs)
+        mutual(beside_wf, sigma, pairs_wf)
+    return Family(assignments, variants, wellformed, frozenset(live), frozenset(live_wf), values, examples, pairs, pairs_wf)
+
+
+# ---------------------------------------------------------------------------
+# 구성원 사이의 열린 선택
+#
+# 병합체의 후보에 서로 다른 구성원의 분해가 함께 들고 둘 다 고를 수 있으면 하나를 골라야 한다. 바탕의 분해를 물려받은
+# 대안이 자기 분해도 가질 때가 그렇다. 선택 지점 표(choice_rows)는 정의 하나의 분해만 늘어놓으므로 이것을 보이지 못한다.
+#
+# 뜻. 변수 값 sigma 와 자리에 대해, 구성원 y 의 분해 a 와 다른 구성원 z 의 분해 b 사이의 선택이 열려 있다는 것은
+#   (1) a 와 b 가 함께 후보인 구성요소가 a 로 나뉜 변이가 있고
+#   (2) a 와 b 가 함께 후보인 구성요소가 b 로 나뉜 변이도 있다
+# 는 뜻이다. 골라진 분해의 규칙은 그 변수 값에서 참이므로 둘은 함께 Dec 에 있다. 자리는 이름으로 불린 자리
+# (named_places)이면 그 자리 하나이고, 아니면 같은 정의가 놓인 나머지 자리 전부다. 선택을 묻는 제약(selected)이 없으면
+# (1)의 구성요소에서 b 를 고른 변이도 있으므로, 다른 것을 그대로 두고 그 선택만 남는다. 그런 제약이 있으면 (1)과 (2)의
+# 변이가 다른 선택에서도 다를 수 있다.
+# ---------------------------------------------------------------------------
+
+def mutual(beside: set, sigma: dict, into: dict) -> None:
+    """한 변수 값에서 일어난 ("beside", 자리, 낸 것, 함께 있던 것)들에서, 양쪽이 다 일어난 쌍을 into 에 적는다.
+
+    열쇠는 (자리 또는 None, (구성원, 분해), (구성원, 분해))이고 앞의 것이 글자의 순서로 앞선다. 값은 그 일이 있는
+    첫 변수 값이다.
+    """
+    for _, place, a, b in beside:
+        if a < b and ("beside", place, b, a) in beside:
+            into.setdefault((place, a, b), dict(sigma))
+
+
+@dataclass(frozen=True)
+class OpenChoice:
+    """함께 남아 하나를 골라야 하는, 구성원 둘의 분해."""
+    component: str                    # 놓인 정의. 두 구성원이 이 정의의 구성요소에서 합쳐진다
+    member: str                       # 물려받은 쪽의 정의. 형제이면 문서에 먼저 적힌 쪽
+    own: tuple                        # 그 정의가 적은 분해들
+    others: tuple                     # ((다른 구성원, 분해), ...)
+    inherited: bool                   # 다른 구성원이 모두 member 의 바탕인가. 아니면 서로 다른 specialization 의 대안들이다
+    places: tuple                     # 이름으로 불린 자리들. None 은 그 밖의 자리 전부다
+    example: dict                     # 그 일이 있는 변수 값 하나
+
+    def where(self) -> str:
+        """어느 자리인지를 적은 글. 자리를 가를 까닭이 없었으면 빈 글이다."""
+        if self.places == (None,):
+            return ""
+        names = ["그 밖의 자리" if p is None else "/".join(p) for p in self.places]
+        return f" (자리 {', '.join(names[:5])}{f' 외 {len(names) - 5}곳' if len(names) > 5 else ''})"
+
+
+def open_choices(doc: m.SesDocument, pairs: dict) -> list:
+    """쌍들(Family.open_pairs)을 사람이 볼 줄로 모은다. 물려받은 것은 파생 정의마다, 형제는 두 정의마다 모은다."""
+    ents = doc.entities
+    order = {name: i for i, name in enumerate(ents)}
+    rank = {(name, x.name): i for name, e in ents.items() for i, x in enumerate(decompositions(e))}
+
+    def bases(name: str) -> list:
+        out = []
+        while ents[name].extends:
+            name = ents[name].extends
+            out.append(name)
+        return out
+
+    def by_text(a: tuple) -> tuple:
+        return order[a[0]], rank[a]
+
+    groups: dict = {}                                # (자리, 정의, 형제이면 다른 정의)에서 ((자기 것, 다른 것), 변수 값)들로
+    for (place, a, b), sigma in pairs.items():
+        if a[0] in bases(b[0]):
+            a, b = b, a
+        kin = b[0] in bases(a[0])
+        if not kin and order[b[0]] < order[a[0]]:
+            a, b = b, a
+        groups.setdefault((place, a[0], None if kin else b[0]), []).append((a, b, sigma))
+    rows: dict = {}
+    for (place, member, other), found in groups.items():
+        found.sort(key=lambda f: (by_text(f[0]), by_text(f[1])))
+        own = tuple(dict.fromkeys(a[1] for a, _, _ in found))
+        others = tuple(sorted({b for _, b, _ in found}, key=by_text))
+        rows.setdefault((member, other, own, others), []).append((place, found[0][2]))
+    out = []
+    for (member, other, own, others), at in sorted(rows.items(), key=lambda r: (order[r[0][0]], order.get(r[0][1], -1), r[0][2:])):
+        at.sort(key=lambda p: (p[0] is not None, p[0] or ()))
+        out.append(OpenChoice(([member] + bases(member))[-1], member, own, others, other is None,
+                              tuple(p for p, _ in at), at[0][1]))
+    return out
 
 
 def choice_rows(doc: m.SesDocument, family: Family) -> list:

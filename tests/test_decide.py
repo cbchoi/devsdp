@@ -25,6 +25,7 @@ from ses_core import LoadError, load_ses_dict  # noqa: E402
 from ses_core import folded as F  # noqa: E402
 from ses_core.algebra import AlgebraError, sem  # noqa: E402
 from ses_core.algebra import ENT  # noqa: E402
+from ses_core.diagnose import open_pairs  # noqa: E402
 from ses_core.decisions import (Choice, DecisionSet, apply, choice_table, choices_on_definitions,  # noqa: E402
                                 component_path, family, problems, witness)
 from ses_core.folded import NO_DECOMPOSITION  # noqa: E402
@@ -82,6 +83,14 @@ def test_decided_variants_are_the_variants_of_the_pruned_tree(seed):
     assert F.count(doc, functions, ds) == (len(theirs), len(theirs_wf))          # 열거하지 않고 센 수
     domains = variable_domains(doc)
     assert table_of(choices_on_definitions(doc, ds, functions)) == table_of(choice_table(S, R, domains))
+    # 구성원 사이의 열린 선택: 정의 표 위에서 본 것, 뜻을 그대로 열거한 것, 가지치기한 나무의 변이에서 본 것이 같다
+    places = [c.path for c in ds.choose if c.path is not None]
+    left = F.analyze(doc, functions, ds).open_pairs
+    obeying = [(sigma, kappa) for sigma, kappa in s.variants() if rest.obeys(s.root, sigma, kappa)]
+    assert set(left) == bounded_check.open_in(doc, s, obeying, places)
+    assert set(open_pairs(doc, T, theirs, domains, places)) == set(left)
+    STATS["open"] += bool(left)
+    STATS["open_closed_by_decisions"] += bool(set(F.analyze(doc, functions).open_pairs) - set(left)) and bool(theirs)
     everything = sum(1 for _ in s.variants())
     STATS["docs"] += 1
     STATS["nothing_to_decide" if not everything else "emptied" if not theirs
@@ -401,6 +410,7 @@ def test_decision_samples_are_not_vacuous():
     assert STATS["at"] >= 400 and STATS["path"] >= 200, STATS
     assert STATS["specialization"] >= 200 and STATS["aspect"] >= 100 and STATS["multi_aspect"] >= 50, STATS
     assert STATS["variables"] >= 100 and STATS["refused"] >= 150, STATS
+    assert STATS["open"] >= 20 and STATS["open_closed_by_decisions"] >= 20, STATS
     assert STATS["abstain"] >= 30 and STATS["witnesses"] >= 500 and STATS["witness_abstain"] >= 50, STATS
     if STATS["small_docs"]:                                  # 작은 문서의 시험도 함께 돌았을 때
         assert STATS["small_docs"] >= 650 and STATS["small_decisions"] >= 8000 and STATS["small_emptied"] >= 500, STATS

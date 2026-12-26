@@ -277,6 +277,52 @@ def seen_in(doc, s, variants) -> tuple:
     return some, good, values
 
 
+def asked_places(doc, paths=()) -> set:
+    """제약이 자리로 부른 곳과 paths, 그리고 그 위의 자리들."""
+    out = {tuple(p) for p in paths}
+    for c in doc.constraints:
+        for e in (c.when, c.require, c.forbid):
+            out |= {tuple(a.path) for a in F.selected_atoms(e) if a.path is not None}
+    for p in list(out):
+        out |= {p[:i] for i in range(1, len(p))}
+    return out
+
+
+def open_in(doc, s, variants, paths=()) -> set:
+    """구성원 사이의 열린 선택의 뜻(folded.py)을 변이 (sigma, kappa) 들에서 글자 그대로 읽은 것: (자리나 None, 분해, 분해)들."""
+    named = asked_places(doc, paths)
+    gave = collections.defaultdict(set)                      # (변수 값, 자리, 낸 분해)에서 그때 함께 Dec 에 있던 분해들로
+    for sigma, kappa in variants:
+        for pos, c in kappa.walk((s.root,)):
+            if c.state == F.SPLIT:
+                key = tuple(sorted(sigma.items())), pos if pos in named else None
+                gave[key, (c.owner, c.dec)] |= {(z, w.name) for z, w in s.outcomes(c.member, sigma)[0] if z != c.owner}
+    return {(key[1], *sorted((a, b))) for (key, a), others in gave.items() for b in others if a in gave.get((key, b), ())}
+
+
+def swaps_in(doc, s, variants, paths=()) -> set:
+    """더 좁은 뜻: 어떤 구성요소의 분해(와 그 아래)만 다르고 나머지는 모두 같은 두 변이가 있는, 서로 다른 구성원의 분해 쌍들.
+
+    선택을 묻는 제약이 없는 문서에서는 open_in 과 같아야 하고, 있으면 그 안에 들어야 한다.
+    """
+    named = asked_places(doc, paths)
+
+    def holes(c, pos):
+        """(자리, 그 자리의 분해를 비운 선택, 비운 구성요소)들."""
+        if c.state == F.SPLIT:
+            yield pos, (c.member, "hole"), c
+            for i, (name, sub) in enumerate(c.parts):
+                for at, rest, hit in holes(sub, pos + (name,)):
+                    yield at, (c.member, c.owner, c.dec, c.count, c.parts[:i], name, rest, c.parts[i + 1:]), hit
+
+    same = collections.defaultdict(set)
+    for sigma, kappa in variants:
+        for pos, rest, c in holes(kappa, (s.root,)):
+            same[tuple(sorted(sigma.items())), pos, rest].add((c.owner, c.dec))
+    return {(pos if pos in named else None, a, b) for (_, pos, _), found in same.items() for a in found for b in found
+            if a < b and a[0] != b[0]}
+
+
 # ---------------------------------------------------------------------------
 # 검사들
 # ---------------------------------------------------------------------------
@@ -425,6 +471,15 @@ def check_document(d: dict, functions=None) -> tuple:
             fail("T6-values", f"변수 값 {fam.values} 열거 {values}")
         if set(fam.examples) != {e for e in some if e == F.ROOT_GONE or e[0] == "stuck"}:
             fail("T6-examples", f"부적격의 원인 {sorted(fam.examples, key=str)}")
+        for tag, pairs, seen in (("모든 변이", fam.open_pairs, listed),
+                                 ("적격 변이", fam.open_pairs_wf, [v for v, ok in zip(listed, wf_flags) if ok])):
+            want, swaps = open_in(doc, s, seen), swaps_in(doc, s, seen)
+            if set(pairs) != want:
+                fail("T6-open", f"{tag}: 열린 선택 {sorted(set(pairs) ^ want, key=str)[:3]}")
+            if not swaps <= want or (swaps != want and not has_selected(doc)):
+                fail("T6-open-swap", f"{tag}: 분해만 다른 변이로 본 것 {sorted(swaps ^ want, key=str)[:3]}")
+        stats["docs_with_open"] += bool(fam.open_pairs_wf)
+        stats["open_pairs"] += len(fam.open_pairs_wf)
     except Exception as e:                                   # noqa: BLE001
         fail("T6-raised", f"{type(e).__name__}: {e}")
 

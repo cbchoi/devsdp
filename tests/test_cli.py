@@ -285,6 +285,40 @@ def test_modules_are_found_in_the_current_directory_like_an_installed_command():
     assert r.returncode == 0 and r.stdout.endswith("원자 구성요소 1003개, 원자 사이의 연결 2001개\n"), r.stdout + r.stderr
 
 
+POOL = os.path.join(ROOT, "paper", "simulation", "cases", "processing_oo.ses.yaml")
+
+
+def test_check_and_choices_show_a_choice_between_an_inherited_and_an_own_decomposition(tmp_path):
+    """표의 줄이 모두 정해졌는데 변이가 여럿인 까닭을 보인다. 결정으로 고르면 줄이 없어진다."""
+    code, out = ses("check", POOL)
+    first, last = out.splitlines()
+    assert code == 0 and first.startswith("info OPEN entities/Dual: Dual 의 구성요소에는 자기 분해 dualDec 와 물려받은 분해 serversMAsp (ServerPool) 가")
+    assert last == "변이 28개, 그 가운데 적격 28개"
+    line = "Dual 의 분해와 물려받은 분해{}: 열림. 남은 선택지 dualDec (Dual), serversMAsp (ServerPool)"
+    assert ses("choices", POOL)[1].splitlines()[-1] == line.format("")
+
+    def left(*choose) -> list:
+        f = written(tmp_path, "some.yaml", {"decisions": "1.0", "variables": {"num_servers": 2, "policy": "fifo"}, "choose": [
+            {"at": "ServerPool", "specialization": "poolKind", "alternative": "Dual"}, *choose]})
+        code, out = ses("choices", POOL, "--decisions", f)
+        assert code == 0
+        return out.splitlines()
+    rows = left()
+    assert rows[0] == "남은 변이 2개" and rows[-1] == line.format("") and sum("열림" in x for x in rows) == 1
+    for at in ({"at": "Dual"}, {"path": ["ProcessingOO", "ServerPool"]}):
+        rows = left({**at, "aspect": "dualDec"})
+        assert rows[0] == "남은 변이 1개" and not any("열림" in x for x in rows)
+    assert left({"at": "Dual", "aspect": "~"})[0] == "남은 변이 1개"
+    # 자리를 가리킨 결정이 있으면 그 자리는 따로 본다
+    rows = left({"path": ["ProcessingOO", "ServerPool"], "specialization": "poolKind", "alternative": "Dual"})
+    assert rows[-1] == line.format(" (자리 ProcessingOO/ServerPool)")
+    # 펼친 나무의 노드를 가리킨 결정이 있으면 족을 펼쳐서 본다. 답은 같다
+    node = {"node": ["ProcessingOO"], "aspect": "pipelineDec"}
+    assert left(node)[-1] == line.format("") and left(node, {"at": "Dual", "aspect": "dualDec"})[0] == "남은 변이 1개"
+    f = written(tmp_path, "node.yaml", {"decisions": "1.0", "choose": [node]})
+    assert ses("choices", POOL, "--decisions", f, "--max-variants", 5)[1].splitlines()[-1] == "구성원 사이의 열린 선택은 보지 않았다"
+
+
 def test_the_module_can_be_run_as_a_program():
     r = subprocess.run([sys.executable, "-m", "ses_core", "check", PROCESSING], cwd=ROOT,
                        capture_output=True, text=True, timeout=120)

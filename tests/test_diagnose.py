@@ -529,6 +529,11 @@ def test_family_sample_is_not_vacuous():
     assert FAMILY["cause_shorter_than_witness"] >= 40 and FAMILY["cause_explains_all"] >= 10, FAMILY
 
 
+def open_lines(a) -> list:
+    """구성원 사이의 열린 선택의 줄들. 차례까지 견준다."""
+    return [(x.element, x.message, x.related, json.dumps(x.data, sort_keys=True)) for x in a.of("OPEN")]
+
+
 @pytest.mark.parametrize("seed", range(200))
 def test_core_analysis_beyond_the_limit_agrees_with_enumeration(seed):
     """한도를 넘으면 변이를 열거하지 않고 정의 표 위에서 핵을 분석한다 (theory.md 4절). 같은 문서를 한도 안에서
@@ -549,6 +554,7 @@ def test_core_analysis_beyond_the_limit_agrees_with_enumeration(seed):
 
     assert errors(core) == errors(full)
     assert dead_options(core) == dead_options(full)
+    assert open_lines(core) == open_lines(full)
     for x in core.of("K1"):                                  # 후보를 가진 구성원과 변수 값의 예를 적는다
         assert "후보 분해의 규칙이 모두 거짓" in x.message and x.data["owners"] and m.find(x.address) == x.element
     FAMILY["core_errors"] += len(errors(core))
@@ -574,6 +580,8 @@ def test_core_analysis_beyond_the_limit_agrees_on_redefines_and_constraints(seed
     assert {(x.element, x.message.replace("핵 적격", "적격"), json.dumps(x.data, sort_keys=True, default=str))
             for x in core.of("DEAD")} == \
         {(x.element, x.message, json.dumps(x.data, sort_keys=True, default=str)) for x in full.of("DEAD")}
+    assert open_lines(core) == open_lines(full)
+    FAMILY["red_open"] += bool(core.of("OPEN"))
     FAMILY["red_docs"] += 1
     FAMILY["red_marked_dead"] += sum("골라져" in x.message or "가려져" in x.message for x in core.of("DEAD"))
     FAMILY["red_k1"] += len(core.of("K1"))
@@ -602,6 +610,127 @@ def test_core_sample_is_not_vacuous():
         pytest.skip("앞의 시험과 함께 실행할 때만 센다")
     assert FAMILY["core_docs"] == 200 and FAMILY["core_errors"] >= 40 and FAMILY["core_dead"] >= 60, FAMILY
     assert FAMILY["red_docs"] >= 80 and FAMILY["red_marked_dead"] >= 8 and FAMILY["red_k1"] >= 4, FAMILY
+    assert FAMILY["red_open"] >= 8, FAMILY
+
+
+def pool_document(**dual) -> dict:
+    """서버 풀. Dual 은 물려받은 복제 분해 옆에 자기 분해 dualDec 를 가진다."""
+    return {"ses": "1.0", "name": "Pool", "variables": {"n": {"type": "int", "range": [1, 2]}}, "entities": {
+        "Pool": {"root": True, "multi_aspects": {"servers": {"part": "Server", "cardinality": {"var": "n"}}},
+                 "specializations": {"kind": {"alternatives": ["Replicated", "Aggregated", "Dual"]}}},
+        "Replicated": {"extends": "Pool"}, "Aggregated": {"extends": "Pool", "redefines": "*"},
+        "Dual": {"extends": "Pool", "aspects": {"dualDec": {"parts": [{"def": "Server", "alias": "primary"}, {"def": "Server", "alias": "backup"}]}}, **dual},
+        "Server": {}}}
+
+
+def open_of(d: dict, **how) -> list:
+    """열거하는 분석과 하지 않는 분석이 같은 줄을 낸다. (심각도, 주소, 자료)들."""
+    m = E.from_dict(d)
+    full, core = analyze(m, **how), analyze(m, max_variants=0, **how)
+    assert full.variants is not None and core.variants is None and open_lines(core) == open_lines(full)
+    return [(x.severity, x.address, x.data) for x in full.of("OPEN")]
+
+
+def test_a_choice_between_an_inherited_and_an_own_decomposition_is_reported():
+    """정의 하나에는 분해가 하나씩이라 선택 지점 표에는 줄이 없다. 그래도 둘 가운데 하나를 골라야 한다."""
+    [(severity, address, data)] = open_of(pool_document())
+    assert (severity, address) == ("info", "entities/Dual")
+    assert data == {"component": "Pool", "member": "Dual", "own": ["dualDec"], "others": [{"owner": "Pool", "aspect": "servers"}],
+                    "inherited": True, "places": [], "elsewhere": True, "assignment": {"n": 1}}
+    a = analyze(E.from_dict(pool_document()))
+    assert not a.errors and not any(p.kind == "aspect" for p in a.table)
+    x, = a.of("OPEN")
+    assert "자기 분해 dualDec 와 물려받은 분해 servers (Pool)" in x.message and "redefines" in x.message
+    assert [a.layered is not None, x.scope, x.layer, x.affected, x.blocking] == [True, "family", "core", None, False]
+    assert x.related == (E.from_dict(pool_document()).find("entities/Pool"),)
+
+
+@pytest.mark.parametrize("closed", ["redefines", "all", "rules", "constraint", "by_value"])
+def test_a_choice_that_is_closed_is_not_reported(closed):
+    """가림, 서로 배타인 규칙, 제약이 하나만 남기면 알리지 않는다. 후보가 둘이어도 같은 변수 값에서 함께 남지 않으면 열린 것이 아니다."""
+    d = pool_document(**{"redefines": {"redefines": ["servers"], "all": "*"}[closed]} if closed in ("redefines", "all") else {})
+    if closed == "rules":                                    # 분해마다 다른 변수 값에서만 규칙이 참이다
+        d["entities"]["Pool"]["multi_aspects"]["servers"]["rule"] = {"var": "n", "eq": 1}
+        d["entities"]["Dual"]["aspects"]["dualDec"]["rule"] = {"var": "n", "eq": 2}
+    if closed == "constraint":
+        d["constraints"] = [{"name": "c", "forbid": {"selected": {"path": ["Pool"], "aspect": "dualDec"}}}]
+    if closed == "by_value":                                 # 규칙은 늘 참이다. 제약이 변수 값마다 다른 쪽을 막아 하나씩만 남는다
+        d["constraints"] = [
+            {"name": f"c{n}", "when": {"var": "n", "eq": n}, "forbid": {"selected": {"path": ["Pool"], "aspect": x}}}
+            for n, x in ((1, "dualDec"), (2, "servers"))]
+        assert analyze(E.from_dict(d)).variants == 5         # n 이 2 이면 servers 뿐인 Replicated 에는 변이가 없다. 나머지는 하나씩이다
+    assert open_of(d) == []
+
+
+def test_a_choice_that_is_open_for_some_variable_values_names_one():
+    d = pool_document()
+    d["entities"]["Dual"]["aspects"]["dualDec"]["rule"] = {"var": "n", "eq": 2}
+    [(_, _, data)] = open_of(d)
+    assert data["assignment"] == {"n": 2}
+    assert "변수 값의 예: {'n': 2}" in analyze(E.from_dict(d)).of("OPEN")[0].message
+
+
+def test_a_choice_between_siblings_says_that_redefines_cannot_close_it():
+    """서로 다른 specialization 의 대안 둘이 저마다 분해를 가져온다. 어느 쪽도 다른 쪽의 바탕이 아니다."""
+    d = {"ses": "1.0", "name": "R", "entities": {
+        "R": {"root": True, "specializations": {"s": {"alternatives": ["A"]}, "t": {"alternatives": ["B", "C"]}}},
+        "A": {"extends": "R", "aspects": {"a": {"parts": ["P"]}, "a2": {"parts": ["P"]}}},
+        "B": {"extends": "R", "aspects": {"b": {"parts": ["P"]}}}, "C": {"extends": "R"}, "P": {}}}
+    [(_, address, data)] = open_of(d)
+    assert address == "entities/A"
+    assert data == {"component": "R", "member": "A", "own": ["a", "a2"], "others": [{"owner": "B", "aspect": "b"}],
+                    "inherited": False, "places": [], "elsewhere": True, "assignment": {}}
+    message = analyze(E.from_dict(d)).of("OPEN")[0].message
+    assert "redefines 로는 가릴 수 없다" in message and "변수 값의 예" not in message
+
+
+def test_every_derived_definition_on_a_chain_has_its_own_line():
+    d = {"ses": "1.0", "name": "R", "entities": {
+        "R": {"root": True, "aspects": {"r": {"parts": ["P"]}}, "specializations": {"s": {"alternatives": ["A"]}}},
+        "A": {"extends": "R", "aspects": {"a": {"parts": ["P"]}}, "specializations": {"t": {"alternatives": ["B", "C"]}}},
+        "B": {"extends": "A", "aspects": {"b": {"parts": ["P"]}}},
+        "C": {"extends": "A", "redefines": ["r"], "aspects": {"c": {"parts": ["P"]}}}, "P": {}}}
+    pairs = lambda data: (data["member"], data["own"], [(o["owner"], o["aspect"]) for o in data["others"]])     # noqa: E731
+    assert [pairs(data) for _, _, data in open_of(d)] == [
+        ("A", ["a"], [("R", "r")]), ("B", ["b"], [("R", "r"), ("A", "a")]), ("C", ["c"], [("A", "a")])]
+
+
+def test_an_open_choice_counts_only_wellformed_variants():
+    """dualDec 의 부분 X 는 언제나 분해를 정할 수 없다. dualDec 를 고른 변이는 모두 부적격이라 고를 것이 남지 않는다."""
+    from ses_core import folded as F
+    d = pool_document()
+    d["entities"]["Dual"]["aspects"]["dualDec"]["parts"] = ["X"]
+    d["entities"]["X"] = {"aspects": {"x": {"parts": ["Server"], "rule": {"var": "n", "eq": 9}}}}
+    assert open_of(d) == []
+    fam = F.analyze(load_ses_dict(d))
+    assert set(fam.open_pairs) == {(None, ("Dual", "dualDec"), ("Pool", "servers"))} and not fam.open_pairs_wf
+    # 확장의 위반도 부적격이다. 열거하는 분석은 그것을 보고, 핵만 보는 분석은 그 선택을 그대로 알린다
+    d = pool_document()
+    d["port_types"] = {"Job": {"fields": {"id": "int"}}}
+    d["entities"]["Server"] = {"ports": {"in": {"direction": "in", "type": "Job", "required": True}}}
+    d["entities"]["Pool"]["ports"] = {"in": {"direction": "in", "type": "Job"}}
+    d["entities"]["Pool"]["multi_aspects"]["servers"]["couplings"] = {
+        "pattern": "fan_out_fan_in", "fan_out": [{"from": "in", "to": "{part}.in"}], "fan_in": []}
+    d["entities"]["Dual"]["aspects"]["dualDec"]["couplings"] = [{"from": "in", "to": "primary.in"}]     # backup.in 이 비었다
+    m = E.from_dict(d)
+    full, core = analyze(m), analyze(m, max_variants=0)
+    assert [x.code for x in full.errors] == ["C4"] == [x.code for x in core.errors] and full.wellformed == full.variants - 2
+    assert full.of("OPEN") == [] and [x.address for x in core.of("OPEN")] == ["entities/Dual"]
+
+
+def test_named_places_are_looked_at_one_by_one():
+    """제약이 자리로 부른 풀에서는 하나만 남는다. 같은 정의가 놓인 다른 자리에서는 열려 있다."""
+    d = pool_document()
+    del d["entities"]["Pool"]["root"]
+    d["name"] = "Line"
+    d["entities"]["Line"] = {"root": True, "aspects": {"flow": {"parts": [{"def": "Pool", "alias": "first"}, {"def": "Pool", "alias": "second"}]}}}
+    d["constraints"] = [{"name": "c", "forbid": {"selected": {"path": ["Line", "first"], "aspect": "dualDec"}}}]
+    [(_, address, data)] = open_of(d)
+    assert address == "entities/Dual" and data["places"] == [] and data["elsewhere"] is True
+    d["constraints"][0]["when"] = {"var": "n", "eq": 1}      # n 이 1 일 때만 막는다. 2 이면 첫 풀에서도 열려 있다
+    [(_, _, data)] = open_of(d)
+    assert data["places"] == [["Line", "first"]] and data["elsewhere"] is True and data["assignment"] == {"n": 1}
+    assert "Dual 의 구성요소 (자리 그 밖의 자리, Line/first)에는" in analyze(E.from_dict(d)).of("OPEN")[0].message
 
 
 def test_limits_and_empty_families():

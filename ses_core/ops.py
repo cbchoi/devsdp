@@ -69,6 +69,8 @@ NEXT = {
     "document_diagnostic": "문서 파일을 고친다. data.address 가 틀린 곳이다",
     "document_expression": "문서의 식이나 제약을 고친다",
     "document_note": "할 일이 없다",
+    "open_choice": "둘 다 뜻한 것이면 두어도 된다. 사례의 결정이나 문서의 규칙으로 고른다. 물려받지 않으려던 것이면 data.inherited 가 "
+                   "참일 때 data.member 의 redefines 에 data.others 의 aspect 를 적는다",
     "family_violation": "사례가 그 변이를 고르지 않으면 두어도 된다. 족 전체를 맞추려면 문서의 결합이나 규칙을 고친다",
     "family_unbounded": "족의 검사를 받으려면 문서의 cardinality 에 max 를 적는다",
     "no_wellformed_variant": "문서의 결합이나 규칙을 고친다. family_violation 의 줄이 어긋난 곳을 알린다",
@@ -477,6 +479,7 @@ def _pack_choices(root: str, args: dict) -> tuple:
     from . import direct, folded
     from .algebra import AlgebraError
     from .decisions import ChoicePoint
+    from .diagnose import open_data
     pack = _pack(root, args)
     relative, where, defaults = _chosen(pack, args)
     findings: list = []
@@ -530,6 +533,7 @@ def _pack_choices(root: str, args: dict) -> tuple:
         if len(options) > OPTIONS_LIMIT:
             point["truncated"] = True
         points.append(point)
+    between = [open_data(c) for c in folded.open_choices(doc, fam.open_pairs)]
     if not fam.variants:
         why = direct.why_none(doc, ds, functions)                # 어느 자리에서 무엇이 어긋나는가
         say("error", "P4" if ds is not None else "P1", where, "남은 변이가 없다" + (f". {why}" if why else ""),
@@ -538,7 +542,8 @@ def _pack_choices(root: str, args: dict) -> tuple:
         say("info", "P4", where, "이 사례는 defaults 를 쓴다. 이 표는 적힌 결정만 본다. 문서의 기본값이 채우는 것은 세지 않았다",
             "defaults_ignored")
     # core_wellformed 는 선택의 핵만 본 수다. 결합과 속성과 프로파일의 검사는 들지 않는다. pack_check 의 family 를 본다
-    return findings, {"variants": _number(fam.variants), "core_wellformed": _number(fam.wellformed), "points": points}
+    return findings, {"variants": _number(fam.variants), "core_wellformed": _number(fam.wellformed), "points": points,
+                      "between_members": between}
 
 
 def _couplings(devs: dict) -> list:
@@ -813,7 +818,9 @@ OPERATIONS = {op.name: op for op in (
         _schema({"dir": _DIR, "case": _CASE, "decisions": _DECISIONS}, ("dir",)),
         "variants, core_wellformed(각각 value, text, exact), points(선택 지점마다 owner, kind, group, state, remaining, "
         "remaining_count, options, options_count). state 는 open, decided, decided_per_place, none_left 가운데 하나. "
-        "표는 정의마다 한 줄이다. decided_per_place 는 변이가 하나로 정해졌고 그 정의가 놓인 자리마다 다른 것을 골랐다는 뜻이다",
+        "표는 정의마다 한 줄이다. decided_per_place 는 변이가 하나로 정해졌고 그 정의가 놓인 자리마다 다른 것을 골랐다는 뜻이다. "
+        "between_members(서로 다른 정의의 분해가 함께 남아 하나를 골라야 하는 곳마다 component, member, own, others, inherited, "
+        "places, elsewhere, assignment). points 가 모두 정해졌어도 이것이 남으면 변이가 여럿이다",
         False, _pack_choices),
     Operation(
         "pack_build",

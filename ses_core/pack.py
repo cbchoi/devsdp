@@ -1017,6 +1017,8 @@ def _check(root: str, record: bool, executors: Optional[tuple]) -> Report:
             elif d.severity in ("error", "warning"):
                 say(d.severity, "P1", pack.document, text, kind="document_diagnostic", diagnostic=d.code, address=d.address)
                 broken = broken or d.severity == "error"
+            elif d.code == "OPEN":                           # 물려받은 분해와 자기 분해가 함께 남았다. 틀린 것은 아니다
+                say("info", "P1", pack.document, text, kind="open_choice", diagnostic=d.code, address=d.address, **d.data)
             else:                                            # 알림. 족을 열거하지 않았다는 것 등
                 say("info", "P1", pack.document, text, kind="document_note", diagnostic=d.code, address=d.address)
         if a.variants is not None:

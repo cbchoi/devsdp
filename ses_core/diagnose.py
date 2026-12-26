@@ -17,13 +17,13 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
-from .algebra import ENT, SES, AlgebraError, count_variants, reduce, restrict, sem
+from .algebra import ASP, ENT, SES, AlgebraError, count_variants, reduce, restrict, sem
 from .decisions import (ChoicePoint, DecisionSet, _variable_choice, choice_table, excluded, family,
-                        witness)
+                        split_count, witness)
 from .edit import IDENTIFIER, EditError, Model, Ref, TYPES, to_dict
 from .extension import Layered, violations
 from .profile import _TYPES, Profile
-from .skeleton import HIDDEN, PUSHED, members
+from .skeleton import HIDDEN, PUSHED, assignment, component_of, component_path, members, real_aspects
 
 _STEREOTYPES = ("atomic", "coupled", "abstract", "frame", "void")
 _SCOPE = ("aspects", "multi_aspects", "specializations")
@@ -712,7 +712,7 @@ def analyze(m: Model, profile: Optional[Profile] = None, max_variants: int = 500
         stop("info", "LIMIT", f"구조상 변이가 {total}개로 한도 {max_variants}개를 넘어 열거하지 않았다")
         return _core_family(m, doc, functions, result)
     try:
-        return _family(m, L, domains, result)
+        return _family(m, L, domains, result, doc)
     except Exception as e:
         return stop("error", "ANALYZE", f"변이를 분석하다가 실패했다: {type(e).__name__}: {e}")
 
@@ -840,10 +840,74 @@ def _core_family(m: Model, doc, functions, result: Analysis, max_assignments: in
                                     path, scope="family", layer="core",
                                     data={"owner": owner, "kind": named, "group": group, "option": option,
                                           "in_some_variant": in_some}))
+    _report_open(m, doc, fam.open_pairs_wf, by_name, diags)
     return result
 
 
-def _family(m: Model, L: Layered, domains: dict, result: Analysis) -> Analysis:
+def open_pairs(doc, T, variants, domains: Mapping, paths=()) -> dict:
+    """구성원 사이의 열린 선택을 변이들에서 구한다. 뜻과 꼴은 folded.Family.open_pairs 와 같다(folded.mutual 의 앞의 글).
+
+    paths 는 따로 볼 자리들이다. 문서의 제약이 이름으로 부른 자리에 더한다.
+    """
+    from . import folded
+    named = folded.named_places(doc, paths)
+    typed = {name: {str(v): (i, v) for i, v in enumerate(values)} for name, values in domains.items()}
+    found: dict = {}                                     # 변수 값의 차례에서 (변수 값, 그 값의 변이들에서 일어난 일들)로
+
+    def chosen(V, y, below) -> folded.Member:
+        return folded.Member(T.label(y), tuple(
+            (s[-1], chosen(V, c, below)) for s in T.specs(y) for c in T.children(s) if c in V and c in below))
+
+    for V in variants:
+        roots = {component_of(T, a[:-1]) for a in V if a[-1] == PUSHED and T.kind(a) == ASP}
+        if not roots:
+            continue                                     # 후보를 가지고도 분해를 내지 않은 구성원이 없다
+        given = assignment(T, V)
+        at = [typed[name][given[name]] for name in typed]
+        sigma = {name: v for name, (_, v) in zip(typed, at)}
+        events = found.setdefault(tuple(i for i, _ in at), (sigma, set()))[1]
+        for q in roots:
+            below = set(members(T, q))                   # 변수의 값 노드는 들지 않는다
+            owner, dec = next((T.label(y), split_count(a[-1])[0]) for y in below if y in V
+                              for a in real_aspects(T, y) if a in V)
+            path = component_path(T, q)
+            events |= {("beside", path if path in named else None, (owner, dec), (z, x.name))
+                       for z, x in folded.candidates(doc, chosen(V, q, below)) if z != owner}
+    pairs: dict = {}
+    for _, (sigma, events) in sorted(found.items(), key=lambda f: f[0]):     # 변수 값의 순서로. 첫 예가 folded.analyze 와 같다
+        folded.mutual(events, sigma, pairs)
+    return pairs
+
+
+def _report_open(m: Model, doc, pairs: dict, by_name: dict, diags: list) -> None:
+    """구성원 사이의 열린 선택을 알린다. 틀린 것이 아니라 고를 것이 남았다는 알림이다."""
+    from . import folded
+    for c in folded.open_choices(doc, pairs):
+        element = by_name.get(c.member) or m.root
+        mine = ", ".join(c.own)
+        theirs = ", ".join(f"{x} ({y})" for y, x in c.others)
+        if c.inherited:
+            text = (f"{c.member} 의 구성요소{c.where()}에는 자기 분해 {mine} 와 물려받은 분해 {theirs} 가 함께 남아 하나를 골라야 한다. "
+                    "물려받지 않으려던 것이면 redefines 에 적고, 둘 다 뜻한 것이면 규칙이나 결정으로 고른다")
+        else:
+            text = (f"{c.component} 의 구성요소{c.where()}에서 {c.member} 의 분해 {mine} 와 {theirs} 가 함께 남아 하나를 골라야 한다. "
+                    "서로의 바탕이 아니어서 redefines 로는 가릴 수 없다. 규칙이나 결정으로 고른다")
+        if c.example:
+            text += f". 변수 값의 예: {c.example}"
+        others = tuple(dict.fromkeys(by_name[y] for y, _ in c.others if y in by_name))
+        diags.append(Diagnostic("info", "OPEN", text, element, m.address(element), related=others, scope="family", layer="core",
+                                data=open_data(c)))
+
+
+def open_data(c) -> dict:
+    """열린 선택 한 줄(folded.OpenChoice)을 자료로."""
+    return {"component": c.component, "member": c.member, "own": list(c.own),
+            "others": [{"owner": y, "aspect": x} for y, x in c.others], "inherited": c.inherited,
+            "places": [list(p) for p in c.places if p is not None], "elsewhere": None in c.places,
+            "assignment": dict(c.example)}
+
+
+def _family(m: Model, L: Layered, domains: dict, result: Analysis, doc) -> Analysis:
     diags = result.diagnostics
     doc_id = m.root
 
@@ -921,4 +985,5 @@ def _family(m: Model, L: Layered, domains: dict, result: Analysis) -> Analysis:
                                     element or doc_id, m.address(element or doc_id), path, scope="family",
                                     data={"owner": p_core.owner, "kind": p_core.kind, "group": p_core.group,
                                           "option": option, "in_some_variant": in_any}))
+    _report_open(m, doc, open_pairs(doc, T, good, domains), by_name, diags)
     return result

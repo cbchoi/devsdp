@@ -243,10 +243,20 @@ def _print_table(points, out, single: bool = False) -> None:
         print(f"{where}: {state}. 남은 선택지 {_short(p.remaining)} / 전체 {_short(everything)}", file=out)
 
 
+def _print_open(rows, out) -> None:
+    """구성원 사이의 열린 선택(folded.OpenChoice). 정의 하나의 분해만 늘어놓는 위의 표에는 없는 것이다."""
+    for c in rows:
+        what = f"{c.member} 의 분해와 물려받은 분해" if c.inherited else f"{c.member} 와 {c.others[0][0]} 의 분해"
+        left = [f"{x} ({y})" for y, x in [(c.member, x) for x in c.own] + list(c.others)]
+        print(f"{what}{c.where()}: 열림. 남은 선택지 {', '.join(left)}", file=out)
+
+
 def cmd_choices(args, out) -> int:
     from . import direct, folded
     from .algebra import count_variants, sem
     from .decisions import ChoicePoint, choice_table
+    from .diagnose import open_pairs
+    from .skeleton import component_path
     doc, ds, fam = _on_definitions(args)
     if fam is not None:                                      # 정의 표 위에서. 족을 펼치지 않는다
         if not fam.variants:
@@ -257,6 +267,7 @@ def cmd_choices(args, out) -> int:
             return FAILED
         print(f"남은 변이 {_count(fam.variants)}개", file=out)
         _print_table([ChoicePoint(*row) for row in folded.choice_rows(doc, fam)], out, single=fam.variants == 1)
+        _print_open(folded.open_choices(doc, fam.open_pairs), out)
         if doc.profile:                                      # 이 표는 선택의 핵만 본다. 프로파일의 규칙이 지우는 변이도 센다
             print(f"문서가 프로파일 {doc.profile} 을 가리킨다. 이 표는 프로파일의 규칙을 보지 않았다. ses check --profile 로 본다",
                   file=out)
@@ -269,6 +280,12 @@ def cmd_choices(args, out) -> int:
     print(f"남은 변이 {len(sem(pruned))}개" if n <= args.max_variants else
           f"구조상 남은 변이 {n}개 (한도 {args.max_variants}개를 넘어 제약은 세지 않았다)", file=out)
     _print_table(choice_table(S, pruned, domains), out)
+    if n > args.max_variants:                                # 이 길에서는 변이를 돌아보아야 안다. 보지 않았으면 그렇게 적는다
+        print("구성원 사이의 열린 선택은 보지 않았다", file=out)
+        return OK
+    T, chosen = S.tree, _decisions(args.decisions).choose
+    places = [component_path(T, c.node) if c.node is not None else c.path for c in chosen if c.at is None]
+    _print_open(folded.open_choices(doc, open_pairs(doc, T, sem(pruned), domains, places)), out)
     return OK
 
 

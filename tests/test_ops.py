@@ -190,6 +190,26 @@ def test_choices_narrow_with_the_decisions(lab):
     assert cli.main(["choices", os.path.join(lab, "lab", "lab.ses.yaml")], out) == 0 and "남은 변이 2개" in out.getvalue()
 
 
+def test_a_choice_between_members_is_in_the_check_and_in_the_choices(lab):
+    """물려받은 분해와 자기 분해가 함께 남은 곳. points 에는 없으므로 between_members 로 따로 낸다."""
+    assert call("pack_choices", {"dir": "lab"}, root=lab)["result"]["between_members"] == []
+    edit(os.path.join(lab, "lab", "lab.ses.yaml"), "  Fast:\n    extends: Worker\n",
+         "  Fast:\n    extends: Worker\n    aspects: {ownDec: {parts: [Tool]}}\n")
+    edit(os.path.join(lab, "lab", "lab.ses.yaml"), "    specializations:\n      speed:",
+         "    aspects: {baseDec: {parts: [Tool]}}\n    specializations:\n      speed:")
+    edit(os.path.join(lab, "lab", "lab.ses.yaml"), "\n  Sink:\n", "\n  Tool: {}\n\n  Sink:\n")
+    want = {"component": "Worker", "member": "Fast", "own": ["ownDec"], "others": [{"owner": "Worker", "aspect": "baseDec"}],
+            "inherited": True, "places": [], "elsewhere": True, "assignment": {}}
+    r = call("pack_choices", {"dir": "lab", "case": "fast"}, root=lab)["result"]
+    assert r["variants"]["value"] == 2 and {p["state"] for p in r["points"]} == {"decided"}
+    assert r["between_members"] == [want]
+    env = call("pack_check", {"dir": "lab"}, root=lab)
+    found = [f for f in env["findings"] if f.get("kind") == "open_choice"]
+    assert [(f["severity"], f["code"], f["where"]) for f in found] == [("info", "P1", "lab.ses.yaml")]
+    assert {k: found[0]["data"][k] for k in want} == want and found[0]["data"]["address"] == "entities/Fast"
+    assert "redefines" in found[0]["next"]
+
+
 def test_build_gives_the_structure_of_one_variant(lab):
     r = call("pack_build", {"dir": "lab", "case": "slow"}, root=lab)["result"]
     assert (r["components"], r["nodes"], r["truncated"], r["variables"]) == (4, 7, False, {})

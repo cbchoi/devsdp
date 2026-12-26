@@ -17,7 +17,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 
-from bounded_check import seen_in  # noqa: E402
+from bounded_check import has_selected, open_in, seen_in, swaps_in  # noqa: E402
 from test_parity import decorated, redefined, with_paths  # noqa: E402
 
 from ses_core import classic, load_ses_dict  # noqa: E402
@@ -154,6 +154,46 @@ def test_family_analysis_sees_what_enumeration_sees(seed):
     STATS["docs_with_dead"] += bool(dead)
     STATS["stuck_places"] += sum(e[0] == "stuck" for e in fam.examples)
     STATS["root_gone_docs"] += F.ROOT_GONE in fam.examples
+
+
+@pytest.mark.parametrize("seed", range(400))
+def test_open_choices_between_members_are_what_enumeration_sees(seed):
+    """구성원 사이의 열린 선택. 뜻을 글자 그대로 열거한 것과 같고, 선택을 묻는 제약이 없으면 그 분해만 다른 두 변이가
+    있는 쌍들과 같다. 적어 둔 변수 값에서 정말로 두 분해가 다 쓰인다."""
+    d, doc, functions = sample(seed)
+    s = F.Semantics(doc, functions)
+    listed = [(sigma, kappa) for sigma, kappa in s.variants()]
+    good = [(sigma, kappa) for sigma, kappa in listed if s.well_formed(kappa)]
+    fam = F.analyze(doc, functions)
+    for pairs, variants in ((fam.open_pairs, listed), (fam.open_pairs_wf, good)):
+        want = open_in(doc, s, variants)
+        swaps = swaps_in(doc, s, variants)
+        assert set(pairs) == want
+        assert swaps <= want and (swaps == want or has_selected(doc))
+        for pair, sigma in pairs.items():
+            assert pair in open_in(doc, s, [v for v in variants if v[0] == sigma])
+        STATS["open_wider_than_swaps"] += swaps != want
+    # 쌍들을 모은 줄들이 쌍을 빠뜨리지도 더하지도 않는다
+    rows = F.open_choices(doc, fam.open_pairs_wf)
+    got = {(p, *sorted(((c.member, own), other))) for c in rows for p in c.places for own in c.own for other in c.others}
+    assert got >= set(fam.open_pairs_wf)
+    for c in rows:
+        assert c.inherited == all(is_base(doc, y, c.member) for y, _ in c.others)
+        assert is_base(doc, c.component, c.member) or c.component == c.member
+        assert any(pair in open_in(doc, s, [v for v in good if v[0] == c.example]) for pair in fam.open_pairs_wf)
+        STATS["open_inherited" if c.inherited else "open_siblings"] += 1
+        STATS["open_named_place"] += any(p is not None for p in c.places)
+    STATS["docs_with_open"] += bool(rows)
+    STATS["open_only_ill"] += len(set(fam.open_pairs) - set(fam.open_pairs_wf))
+
+
+def is_base(doc, y: str, z: str) -> bool:
+    """y 가 z 의 바탕 사슬에 있는가."""
+    while doc.entities[z].extends is not None:
+        z = doc.entities[z].extends
+        if z == y:
+            return True
+    return False
 
 
 def spoiled(seed: int) -> tuple:

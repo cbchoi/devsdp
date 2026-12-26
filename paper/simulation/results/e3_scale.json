@@ -8,8 +8,8 @@
    "shape": "pool",
    "size": 1,
    "family": {
-    "seconds": 0.0009157699996649171,
-    "peak_mb": 0.0760946273803711,
+    "seconds": 0.0014747780001016508,
+    "peak_mb": 0.07871150970458984,
     "variants": "7",
     "digits": 1,
     "wellformed": "6",
@@ -20,8 +20,8 @@
    "enumeration": {
     "structural": "32",
     "tree_nodes": 19,
-    "seconds": 0.009797757000342244,
-    "peak_mb": 0.06186199188232422,
+    "seconds": 0.013406373000179883,
+    "peak_mb": 0.05565166473388672,
     "variants": "7",
     "wellformed": "6"
    }
@@ -30,8 +30,8 @@
    "shape": "pool",
    "size": 2,
    "family": {
-    "seconds": 0.00109400800010917,
-    "peak_mb": 0.08019161224365234,
+    "seconds": 0.0011634370000592753,
+    "peak_mb": 0.08283138275146484,
     "variants": "32",
     "digits": 2,
     "wellformed": "26",
@@ -42,8 +42,8 @@
    "enumeration": {
     "structural": "544",
     "tree_nodes": 48,
-    "seconds": 0.063211001000127,
-    "peak_mb": 0.6911773681640625,
+    "seconds": 0.07558732000006785,
+    "peak_mb": 0.6898956298828125,
     "variants": "32",
     "wellformed": "26"
    }
@@ -52,8 +52,8 @@
    "shape": "pool",
    "size": 3,
    "family": {
-    "seconds": 0.0009511549997114344,
-    "peak_mb": 0.0804738998413086,
+    "seconds": 0.0016200770000978082,
+    "peak_mb": 0.0831136703491211,
     "variants": "123",
     "digits": 3,
     "wellformed": "98",
@@ -64,8 +64,8 @@
    "enumeration": {
     "structural": "8736",
     "tree_nodes": 91,
-    "seconds": 1.4703593609992822,
-    "peak_mb": 13.811445236206055,
+    "seconds": 1.2961532869999246,
+    "peak_mb": 13.810026168823242,
     "variants": "123",
     "wellformed": "98"
    }
@@ -74,8 +74,8 @@
    "shape": "pool",
    "size": 4,
    "family": {
-    "seconds": 0.0010140340000361903,
-    "peak_mb": 0.08075618743896484,
+    "seconds": 0.0014246659998207178,
+    "peak_mb": 0.08339595794677734,
     "variants": "460",
     "digits": 3,
     "wellformed": "370",
@@ -86,8 +86,8 @@
    "enumeration": {
     "structural": "139808",
     "tree_nodes": 148,
-    "seconds": 31.099324858999353,
-    "peak_mb": 246.85835075378418,
+    "seconds": 34.20469644400009,
+    "peak_mb": 246.85678672790527,
     "variants": "460",
     "wellformed": "370"
    }
@@ -96,8 +96,8 @@
    "shape": "pool",
    "size": 5,
    "family": {
-    "seconds": 0.0015166659995884402,
-    "peak_mb": 0.0809621810913086,
+    "seconds": 0.0021161339998343465,
+    "peak_mb": 0.08409786224365234,
     "variants": "1727",
     "digits": 4,
     "wellformed": "1426",
@@ -108,15 +108,15 @@
    "enumeration": {
     "structural": "2236960",
     "tree_nodes": 219,
-    "stopped": "time"
+    "stopped": "memory"
    }
   },
   {
    "shape": "pool",
    "size": 6,
    "family": {
-    "seconds": 0.0014797819994782913,
-    "peak_mb": 0.0811758041381836,
+    "seconds": 0.001760138999998162,
+    "peak_mb": 0.08431148529052734,
     "variants": "6552",
     "digits": 4,
     "wellformed": "5586",
@@ -130,8 +130,8 @@
    "shape": "pool",
    "size": 10,
    "family": {
-    "seconds": 0.0011056009998355876,
-    "peak_mb": 0.0847616195678711,
+    "seconds": 0.001750575999949433,
+    "peak_mb": 0.08789730072021484,
     "variants": "1486672",
     "digits": 7,
     "wellformed": "1400146",
@@ -145,8 +145,8 @@
    "shape": "pool",
    "size": 30,
    "family": {
-    "seconds": 0.001376459999846702,
-    "peak_mb": 0.09648799896240234,
+    "seconds": 0.002195235000044704,
+    "peak_mb": 0.1006002426147461,
     "variants": "1537537509507271272",
     "digits": 19,
     "wellformed": "1537228674956612946",
@@ -160,8 +160,8 @@
    "shape": "pool",
    "size": 100,
    "family": {
-    "seconds": 0.0021395149997260887,
-    "peak_mb": 0.12097835540771484,
+    "seconds": 0.0034873909999078023,
+    "peak_mb": 0.1270437240600586,
     "variants": "214258...(61 digits)",
     "digits": 61,
     "wellformed": null,
@@ -175,8 +175,8 @@
    "shape": "pool",
    "size": 300,
    "family": {
-    "seconds": 0.004734971999823756,
-    "peak_mb": 0.23503398895263672,
+    "seconds": 0.007899954000095022,
+    "peak_mb": 0.25281810760498047,
     "variants": "553268...(181 digits)",
     "digits": 181,
     "wellformed": null,
@@ -190,8 +190,8 @@
    "shape": "pool",
    "size": 1000,
    "family": {
-    "seconds": 0.01769301600052131,
-    "peak_mb": 0.4817533493041992,
+    "seconds": 0.02937417400016784,
+    "peak_mb": 0.5151090621948242,
     "variants": "153084...(603 digits)",
     "digits": 603,
     "wellformed": null,
@@ -205,8 +205,8 @@
    "shape": "pool",
    "size": 3000,
    "family": {
-    "seconds": 0.09383451400026388,
-    "peak_mb": 1.6298208236694336,
+    "seconds": 0.12243775600018125,
+    "peak_mb": 1.7568044662475586,
     "variants": "201796...(1807 digits)",
     "digits": 1807,
     "wellformed": null,
@@ -220,8 +220,8 @@
    "shape": "pool",
    "size": 10000,
    "family": {
-    "seconds": 1.0080548469995847,
-    "peak_mb": 6.024226188659668,
+    "seconds": 2.0916540069999883,
+    "peak_mb": 6.526209831237793,
     "variants": "530703...(6021 digits)",
     "digits": 6021,
     "wellformed": null,
@@ -235,8 +235,8 @@
    "shape": "chain",
    "size": 1,
    "family": {
-    "seconds": 0.0006149459995867801,
-    "peak_mb": 0.04878520965576172,
+    "seconds": 0.001030650000075184,
+    "peak_mb": 0.04937267303466797,
     "variants": "3",
     "digits": 1,
     "wellformed": "3",
@@ -247,8 +247,8 @@
    "enumeration": {
     "structural": "9",
     "tree_nodes": 12,
-    "seconds": 0.004238176999933785,
-    "peak_mb": 0.027524948120117188,
+    "seconds": 0.00643178799987254,
+    "peak_mb": 0.026411056518554688,
     "variants": "3",
     "wellformed": "3"
    }
@@ -257,8 +257,8 @@
    "shape": "chain",
    "size": 2,
    "family": {
-    "seconds": 0.000898957000572409,
-    "peak_mb": 0.0763082504272461,
+    "seconds": 0.001418493000073795,
+    "peak_mb": 0.0780477523803711,
     "variants": "7",
     "digits": 1,
     "wellformed": "7",
@@ -269,8 +269,8 @@
    "enumeration": {
     "structural": "121",
     "tree_nodes": 34,
-    "seconds": 0.013729874000091513,
-    "peak_mb": 0.13842010498046875,
+    "seconds": 0.020144795000078375,
+    "peak_mb": 0.13626861572265625,
     "variants": "7",
     "wellformed": "7"
    }
@@ -279,8 +279,8 @@
    "shape": "chain",
    "size": 3,
    "family": {
-    "seconds": 0.0011428569996496662,
-    "peak_mb": 0.10251140594482422,
+    "seconds": 0.001620378000097844,
+    "peak_mb": 0.10718059539794922,
     "variants": "15",
     "digits": 2,
     "wellformed": "15",
@@ -291,8 +291,8 @@
    "enumeration": {
     "structural": "15129",
     "tree_nodes": 78,
-    "seconds": 0.7891563149996728,
-    "peak_mb": 25.304079055786133,
+    "seconds": 0.6554376379999667,
+    "peak_mb": 25.302522659301758,
     "variants": "15",
     "wellformed": "15"
    }
@@ -301,8 +301,8 @@
    "shape": "chain",
    "size": 4,
    "family": {
-    "seconds": 0.0013070909999441938,
-    "peak_mb": 0.13101863861083984,
+    "seconds": 0.0015760039998440334,
+    "peak_mb": 0.1331319808959961,
     "variants": "31",
     "digits": 2,
     "wellformed": "31",
@@ -320,8 +320,8 @@
    "shape": "chain",
    "size": 5,
    "family": {
-    "seconds": 0.002119322999533324,
-    "peak_mb": 0.15613842010498047,
+    "seconds": 0.0021043219999228313,
+    "peak_mb": 0.16435527801513672,
     "variants": "63",
     "digits": 2,
     "wellformed": "63",
@@ -335,8 +335,8 @@
    "shape": "chain",
    "size": 6,
    "family": {
-    "seconds": 0.002365217999795277,
-    "peak_mb": 0.1849966049194336,
+    "seconds": 0.0021336319998681574,
+    "peak_mb": 0.1919240951538086,
     "variants": "127",
     "digits": 3,
     "wellformed": "127",
@@ -350,8 +350,8 @@
    "shape": "chain",
    "size": 8,
    "family": {
-    "seconds": 0.002639798000018345,
-    "peak_mb": 0.24420833587646484,
+    "seconds": 0.0028577160001077573,
+    "peak_mb": 0.22551441192626953,
     "variants": "511",
     "digits": 3,
     "wellformed": "511",
@@ -365,8 +365,8 @@
    "shape": "chain",
    "size": 10,
    "family": {
-    "seconds": 0.003977506999945035,
-    "peak_mb": 0.2522249221801758,
+    "seconds": 0.0035844320000251173,
+    "peak_mb": 0.26849842071533203,
     "variants": "2047",
     "digits": 4,
     "wellformed": "2047",
@@ -380,8 +380,8 @@
    "shape": "chain",
    "size": 20,
    "family": {
-    "seconds": 0.006876520999867353,
-    "peak_mb": 0.5178556442260742,
+    "seconds": 0.006247423000104391,
+    "peak_mb": 0.5594816207885742,
     "variants": "2097151",
     "digits": 7,
     "wellformed": "2097151",
@@ -395,8 +395,8 @@
    "shape": "chain",
    "size": 40,
    "family": {
-    "seconds": 0.013771232000181044,
-    "peak_mb": 1.127913475036621,
+    "seconds": 0.012774239000009402,
+    "peak_mb": 1.2525510787963867,
     "variants": "2199023255551",
     "digits": 13,
     "wellformed": "2199023255551",
@@ -410,8 +410,8 @@
    "shape": "chain",
    "size": 80,
    "family": {
-    "seconds": 0.030298186000436544,
-    "peak_mb": 3.0244665145874023,
+    "seconds": 0.02800630199999432,
+    "peak_mb": 3.4401235580444336,
     "variants": "2417851639229258349412351",
     "digits": 25,
     "wellformed": "2417851639229258349412351",
@@ -425,8 +425,8 @@
    "shape": "chain",
    "size": 160,
    "family": {
-    "seconds": 0.047961336000298616,
-    "peak_mb": 7.371699333190918,
+    "seconds": 0.07358436599997731,
+    "peak_mb": 8.900649070739746,
     "variants": "2923003274661805836407369665432566039311865085951",
     "digits": 49,
     "wellformed": "2923003274661805836407369665432566039311865085951",
@@ -440,8 +440,8 @@
    "shape": "chain",
    "size": 320,
    "family": {
-    "seconds": 0.13648925300003611,
-    "peak_mb": 22.45038890838623,
+    "seconds": 0.1946079770000324,
+    "peak_mb": 28.205920219421387,
     "variants": "427197...(97 digits)",
     "digits": 97,
     "wellformed": null,
