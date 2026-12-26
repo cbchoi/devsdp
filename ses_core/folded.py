@@ -201,7 +201,7 @@ def replica_index(ma: m.MultiAspect, name: str, n: int) -> Optional[int]:
 # ---------------------------------------------------------------------------
 
 MAX_ROWS = 20000                 # 조건 하나를 미리 평가해 보는 변수 값 조합의 수. 넘으면 미리 보지 않는다
-STORED = 100000                  # 변수 값이 달라도 다시 쓰려고 담아 두는 항과 물은 규칙의 수(Evaluator.terms). 넘으면 버리고 새로 담는다
+STORED = 100000                  # 변수 값이 달라도 다시 쓰려고 담아 두는 항, 항이 본 selected, 물은 규칙의 수(Evaluator.terms). 넘으면 버리고 새로 담는다
 
 
 def reach(doc: m.SesDocument, d: str) -> list:
@@ -1185,7 +1185,7 @@ class Evaluator:
             node += [what, cost, {answer: []}]
             node = node[2][answer]
         node += [None, terms]
-        self.stored += len(terms) + len(asked) - known
+        self.stored += sum(1 + len(seen) for seen in terms) + len(asked) - known
         return terms
 
     def witness(self) -> list:

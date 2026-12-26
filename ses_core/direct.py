@@ -444,13 +444,13 @@ def why_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions=None, use_
         return stopped                                           # 셀 수 없다
     none = replace(ds, choose=(), variables={}) if ds is not None else None
     if none == ds or _seek(doc, none, functions, CAUSE_WORK + CAUSE_TIMES * once)[0] == []:
-        return ". ".join(x for x in (_constraints_that_leave_none(doc, none, functions)[0], NOT_THE_DECISIONS) if x)
-    text, lean = _constraints_that_leave_none(doc, ds, functions)
-    why = _decisions_that_leave_none(lean, ds, functions)
-    if not (text or why):
-        why = _decisions_that_leave_none(doc, ds, functions)     # 제약이 까닭인지 가리지 못했다. 모든 제약과 함께 가린다
-        if doc.constraints and why and not why.endswith(NOT_THE_DECISIONS):
-            why += MAYBE_CONSTRAINTS
+        text = _constraints_that_leave_none(doc, none, functions, once)[0]
+        why = NOT_THE_DECISIONS
+    else:
+        text, lean, cost = _constraints_that_leave_none(doc, ds, functions, once)
+        why = _decisions_that_leave_none(lean, ds, functions, cost)
+    if text is None and why:
+        why += MAYBE_CONSTRAINTS
     return ". ".join(x for x in (text, why) if x) or stopped
 
 
@@ -477,10 +477,11 @@ def _seek(doc: m.SesDocument, ds: DecisionSet, functions, most: Optional[int] = 
     return found, 0 if ev is None else full - max(ev.work, 0)
 
 
-def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> Optional[tuple]:
+def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions, once: Optional[int] = None) -> Optional[tuple]:
     """(변이가 남지 않게 하는 결정들만 남긴 것, 그 가운데 까닭인지 확인하지 못한 것들의 이름). 변수의 값을 정한 것도 든다.
 
     남긴 것만으로 변이가 없다. 확인한 것은 하나라도 빼면 변이가 있다. 변이가 남거나, 족을 셀 수 없거나, 결정이 아주 많으면 None.
+    once 는 세어 보아 변이가 없는 것을 이미 안다는 뜻이고, 그때 든 양이다.
 
     먼저 다른 것을 모두 둔 채 하나씩 빼 본다. 그때 변이가 생기는 것은 반드시 까닭에 든다. 그것들만으로 변이가 없으면 끝이고,
     아니면 나머지를 하나씩 빼 나간다. 변수 값의 조합이 여럿이면 정의와 자리의 결정은 한 조합에서 먼저 가린다. 결정이 없으면
@@ -491,9 +492,10 @@ def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> Optional
     from . import folded
     if ds is None or len(ds.choose) + len(ds.variables) > INFER_OPTIONS or any(c.node is not None for c in ds.choose):
         return None
-    found, once = _seek(doc, ds, functions)
-    if found != []:
-        return None
+    if once is None:
+        found, once = _seek(doc, ds, functions)
+        if found != []:
+            return None
     late = [c for c in doc.constraints if any(folded.selected_atoms(x) for x in (c.when, c.require, c.forbid))]
     early = tuple(c for c in doc.constraints if c not in late)
     left = CAUSE_WORK + CAUSE_TIMES * once
@@ -563,9 +565,9 @@ def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> Optional
     return ds, unsure
 
 
-def _decisions_that_leave_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> str:
+def _decisions_that_leave_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions, once: Optional[int] = None) -> str:
     """함께는 따를 수 없는 결정들을 글로. 결정이 하나도 없어도 변이가 없으면 문서의 탓이라고 적는다."""
-    found = _least(doc, ds, functions) if ds is not None and (ds.choose or ds.variables) else None
+    found = _least(doc, ds, functions, once) if ds is not None and (ds.choose or ds.variables) else None
     if found is None:
         return ""
     ds, unsure = found
@@ -578,27 +580,49 @@ def _decisions_that_leave_none(doc: m.SesDocument, ds: Optional[DecisionSet], fu
     return out
 
 
-def _constraints_that_leave_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> tuple:
-    """결정이 아직 모자라 조립이 막히는 자리까지 가지 못할 때, 변이를 모두 지우는 제약들을 (글로, 그것들만 둔 문서로).
+def _constraints_that_leave_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions, once: int = 0) -> tuple:
+    """결정이 아직 모자라 조립이 막히는 자리까지 가지 못할 때, 변이를 모두 지우는 제약들을 (글로, 그것들만 둔 문서로, 그 문서를 센 양).
 
-    제약이 없어도 변이가 없거나 가릴 수 없으면 빈 글이다. 많으면 앞의 몇 개만 적으므로 까닭인지 확인한 것부터 적는다."""
+    제약이 없어도 변이가 없으면 빈 글이고, 가리지 못했으면 글이 None 이고 문서는 그대로다. 많으면 앞의 몇 개만 적으므로 까닭인지 확인한
+    것부터 적는다. once 는 결정을 따르는 변이가 없는 것을 세어 보는 데 든 양이다. 문서를 센 양은 이미 세었을 때만 낸다."""
+    if not doc.constraints:
+        return "", doc, once
     try:
-        keep, unsure = _least_constraints(doc, ds, functions)
+        free = _unconstrained(doc, ds, functions, once)
+        if free[0] == []:
+            return "", replace(doc, constraints=()), free[1]
+        found = _least_constraints(doc, ds, functions, free)
     except UNCOUNTABLE:
-        keep, unsure = [], []
+        found = None
+    if found is None:
+        return None, doc, once
+    keep, unsure = found
     names = [doc.constraints[i].name for i in sorted(keep, key=lambda i: i in unsure)]
-    out = "" if not names else (f"결정을 따르는 어느 변이도 제약 {names[0]} 을 지키지 못한다" if len(names) == 1 else
-                                f"결정을 따르는 변이 가운데 제약 {_few(names)} 을 함께 지키는 것이 없다")
+    out = (f"결정을 따르는 어느 변이도 제약 {names[0]} 을 지키지 못한다" if len(names) == 1 else
+           f"결정을 따르는 변이 가운데 제약 {_few(names)} 을 함께 지키는 것이 없다")
     if unsure:
         out += NOT_TRIED.format(_few([doc.constraints[i].name for i in unsure]))
-    return out, replace(doc, constraints=tuple(doc.constraints[i] for i in keep))
+    return out, replace(doc, constraints=tuple(doc.constraints[i] for i in keep)), None
 
 
-def _least_constraints(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> tuple:
+def _unconstrained(doc: m.SesDocument, ds: Optional[DecisionSet], functions, once: int = 0) -> tuple:
+    """제약을 모두 뺀 문서를 _seek 한 것. 한도 안에서만 센다."""
+    from . import folded
+    bare = replace(doc, constraints=())
+    return _seek(bare, ds, functions, _enough(once, folded.Evaluator(bare, functions, decisions=ds, work=sys.maxsize, checked=True).assignment_count()))
+
+
+def _enough(once: int, many: int) -> int:
+    """까닭이 되는 제약을 가리는 셈의 한도. many 는 제약이 없을 때 돌아볼 변수 값의 조합의 수다. 아주 많으면 어차피 다 보지 못한다."""
+    return CAUSE_WORK + CAUSE_TIMES * (once + (3 * many if many <= INFER_ASSIGNMENTS else 0))
+
+
+def _least_constraints(doc: m.SesDocument, ds: Optional[DecisionSet], functions, free: Optional[tuple] = None) -> Optional[tuple]:
     """(결정을 따르는 변이를 모두 지우는 제약들, 그 가운데 까닭인지 확인하지 못한 것들). 문서에서의 순서를 번호로 적는다.
 
     든 제약들만으로 변이가 없다. 확인한 것은 하나라도 빼면 변이가 있다. 그런 묶음이 여럿이면 하나만 든다. 하나로 되는 것이 있으면
-    한도 안에서 그 하나를 든다. 제약이 없어도 변이가 없거나, 셀 수 없어 그것을 모르면 둘 다 비어 있다.
+    한도 안에서 그 하나를 든다. 제약이 없어도 변이가 없으면 둘 다 비어 있다. 변이가 남아 있거나 가리지 못했으면 None 이다. free 는
+    _unconstrained 의 답이다.
 
     변이를 돌아보며, 뽑은 것을 모두 지키는 변이를 만나면 그것이 지키지 않는 제약에서 하나를 더 뽑는다(_Search). 먼저 변수만 보는 제약을
     모두 지키는 변수 값에서 선택을 묻는 제약을 뽑는다. 다음에 나머지 변수 값에서 변수만 보는 제약을 뽑는다. 그 값의 변이는 그런
@@ -608,23 +632,24 @@ def _least_constraints(doc: m.SesDocument, ds: Optional[DecisionSet], functions)
     from . import folded
     ev = folded.Evaluator(doc, functions, decisions=ds, work=sys.maxsize)
     if ev.assignment_count() > INFER_ASSIGNMENTS:
+        return None
+    some = (free or _unconstrained(doc, ds, functions))[0]
+    if some == []:
         return [], []
     s = _Search(doc, ds, functions)
     if s.scan(s.early, ev.space, s.late) is None:
-        return [], []                                            # 변이가 남아 있다
-    free = folded.Evaluator(replace(doc, constraints=()), functions, decisions=ds, checked=True).space
-    many = prod(len(free[v]) for v in s.ruled)                   # 제약이 없으면 돌아볼 값이 많아진다. 아주 많으면 어차피 다 보지 못한다
-    once = sys.maxsize - s.left + (3 * many if many <= INFER_ASSIGNMENTS else 0)
-    s.left = CAUSE_WORK + CAUSE_TIMES * once
+        return None
+    space = folded.Evaluator(replace(doc, constraints=()), functions, decisions=ds, checked=True).space
+    s.left = _enough(sys.maxsize - s.left, prod(len(space[v]) for v in s.ruled))
     # 변수 하나만 보는 제약을 지키는 값부터 본다. 까닭이 아닌 제약을 덜 뽑는다
     good = {v: set(values) for v, values in ev.space.items()}
-    whole = {v: sorted(values, key=lambda x: x not in good[v]) for v, values in free.items()}
+    whole = {v: sorted(values, key=lambda x: x not in good[v]) for v, values in space.items()}
     if s.alone(whole, 4):                                        # 볼 것이 많으면 한도를 다 쓸 수 있으므로 일부만 쓴다
         return s.keep, []
     s.trim(s.late, s.early, ev.space)
     if s.scan(s.keep, whole, s.early) is None:
-        if not s.met and not _seek(replace(doc, constraints=()), ds, functions)[0]:
-            return [], []                                        # 제약이 없어도 변이가 없거나, 있는지 모른다
+        if not (s.met or some):
+            return None                                          # 제약이 없으면 변이가 있는지 모른다
         s.keep += [i for i in s.early if i not in s.keep]
     elif not s.alone(whole):
         s.trim(s.early, (), whole)
