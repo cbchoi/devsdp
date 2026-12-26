@@ -744,7 +744,7 @@ MUTANTS = [
     m("D93 결정이 있어도 개수를 모두 돌아봄", "ses_core/folded.py",
       "        return [n for n in frozenset.intersection(*keeps) if n in counts] if keeps else counts", "        return [n for n in counts if self.count_ok(pos, y, x, n)]"),
     m("D94 정하지 않은 변수가 있으면 까닭이 아닌 제약을 덜어 내지 않음", "ses_core/direct.py",
-      "    else:\n        lean(ds)\n        ds = fewer(ds)", "    else:\n        if not several:\n            lean(ds)\n        ds = fewer(ds)"),
+      "        lean(one)\n", ""),
     m("D95 까닭이 아닌 제약을 빼지 않음", "ses_core/direct.py",
       '                elif some is False:\n                    self.keep.remove(i)', '                elif some is False:\n                    pass'),
     m("D96 변수만 보는 제약이 지운 변수 값을 보지 않음", "ses_core/direct.py",

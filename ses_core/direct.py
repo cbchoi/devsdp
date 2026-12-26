@@ -508,7 +508,8 @@ def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions, once: Optio
         left -= spent
         return found
 
-    # 선택을 묻는 제약이 많으면 셀 것이 아주 많아진다. 제약을 덜어 낸 문서에 이미 변이가 없으면 문서에도 없으므로 그것부터 본다.
+    # why_none 은 까닭인 제약만 둔 문서를 주지만, 제약을 가리지 못했으면 모두 둔 문서를 준다. 그때는 셀 것이 아주 많을 수 있다.
+    # 제약을 덜어 낸 문서에 이미 변이가 없으면 문서에도 없으므로 그것부터 본다.
     # 그런 제약을 모두 뺀 것, 까닭에 드는 것만 둔 것(lean), 문서의 순서다
     docs = [*([replace(doc, constraints=early)] if late else []), doc]
 
@@ -551,14 +552,11 @@ def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions, once: Optio
 
     several = folded.Evaluator(doc, functions, decisions=ds, checked=True).assignment_count() > 1
     if several and (first := seek(doc, replace(ds, choose=()))):
-        one = replace(ds, variables={v: (x,) for v, x in first[0].items()})
-        lean(one)
-        one = fewer(one)
+        one = fewer(replace(ds, variables={v: (x,) for v, x in first[0].items()}))
         lean(one)
         some = replace(ds, choose=one.choose)
         ds = some if empty(some) else fewer(ds)
     else:
-        lean(ds)
         ds = fewer(ds)
     for v in list(ds.variables):
         ds = without(ds, f"변수 {v}", replace(ds, variables={k: x for k, x in ds.variables.items() if k != v}))

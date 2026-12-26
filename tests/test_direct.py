@@ -674,6 +674,29 @@ def test_the_cause_is_found_without_counting_every_free_choice(more, chosen, say
             direct.build(doc, ds, infer=True)
 
 
+@pytest.mark.parametrize("n, first, work, more, chosen, says", [
+    # 고른 것이 이어진 부분이 많다. 까닭이 아닌 결정을 하나씩 빼기 전에 까닭인 것부터 가려야 한다
+    (30, 145, 300000, [], RIVAL, TOGETHER + "at/P (k: ['D']), at/D (분해: ['b']), at/P (분해: ['own'])"),
+    # 돌아볼 변수 값이 많고 한도가 작다. a, b 의 첫 값에는 결정이 없어도 변이가 없다. 변이가 있는 값 하나에서 먼저 가려야 한다
+    (10, 121, 30000, [], RIVAL, TOGETHER + "at/P (k: ['D']), at/D (분해: ['b']), at/P (분해: ['own'])"),
+    # 앞에 적은 결정을 남긴다. 그것은 제약 z 가 있어야 까닭이 된다. 다른 제약은 덜어 내고 센다
+    (10, 121, 300000, [{"name": "z", "forbid": {"selected": "P/k=D"}}], [RIVAL[0], *[dict(at="U", aspect=(x,)) for x in ("one", "two")]],
+     "다음 결정을 따르는 변이가 없다. at/P (k: ['D'])"),
+])
+def test_the_cause_is_found_even_if_the_constraints_are_not_told_apart(n, first, work, more, chosen, says, monkeypatch):
+    """제약을 빼면 함수가 실패해 제약이 까닭인지 가리지 못한다. 그러면 제약이 모두 있는 문서에서 결정을 가린다. 그래도 한도 안에 끝난다."""
+    monkeypatch.setattr(direct, "CAUSE_WORK", work)
+    d = linked(n, more)
+    rule = {"when": {"call": "f", "args": [{"var": "a"}, {"var": "b"}]}, "then": "V1", "else": "V2"}
+    ents = {**d["entities"], "V": {"specializations": {"k": {"alternatives": ["V1", "V2"], "select": rule}}}, "V1": {"extends": "V"}, "V2": {"extends": "V"}}
+    ents["R"] = {"root": True, "aspects": {"m": {"parts": [*ents["R"]["aspects"]["m"]["parts"], "V"]}}}
+    cons = [*d["constraints"], *[{"name": f"from {v}", "require": {"var": v, "ge": first}} for v in "ab"], {"name": "less", "require": {"var": "a", "lt": {"var": "b"}}}]
+    rest = [dict(at=f"M{i}", specialization="t", alternative=(f"M{i}x",)) for i in range(n)]
+    for cs in (chosen + rest, chosen[:1] + rest + chosen[1:]):
+        assert told_by(ents, cs, build=False, constraints=cons, variables=ints(a=150, b=150),
+                       functions={"f": lambda a, b: 1 / max(b - a, 0) > 0})[2] == says + direct.MAYBE_CONSTRAINTS
+
+
 def test_the_search_for_the_cause_stops_at_a_limit(monkeypatch):
     """한도가 작으면 모두 빼 보지 못하고, 그렇다고 적는다. 셈은 한도를 넘지 않는다."""
     d = linked(12)
