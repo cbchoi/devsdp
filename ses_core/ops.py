@@ -69,10 +69,12 @@ NEXT = {
     "document_diagnostic": "문서 파일을 고친다. data.address 가 틀린 곳이다",
     "document_expression": "문서의 식이나 제약을 고친다",
     "document_note": "할 일이 없다",
-    "open_choice": "둘 다 뜻한 것이면 두어도 된다. 사례에서 고르려면 choose 에 적는다. data.own 의 것을 남기려면 {at: data.member, "
-                   "aspect: 그 분해}, data.others 의 것을 남기려면 {path: 자리, aspect: 그 분해} 다. data.member 의 것을 모두 물리려면 "
-                   "{at: data.member, aspect: \"~\"} 다. 같은 component 의 줄은 한 번의 선택일 수 있으므로 하나를 적고 pack_choices 를 "
-                   "다시 부른다. 물려받지 않으려던 것이면 data.inherited 가 참일 때 data.member 의 redefines 에 data.others 의 aspect 를 적는다",
+    "open_choice": "둘 다 뜻한 것이면 두어도 된다. 사례에서 고르려면 choose 에 적는다. 자리 하나에서 고르려면 {path: 자리, aspect: 그 분해} 다. "
+                   "모든 자리에서 data.own 의 것을 남기려면 {at: data.member, aspect: 그 분해}, data.others 의 것을 남기려면 "
+                   "{at: data.member, aspect: \"~\"} 다. at 은 data.elsewhere 가 참이고 data.excluded 가 비었을 때만 쓴다. 결정은 모든 "
+                   "변수 값에 걸리고, 그대로 할 수 없는 대안과 변수 값을 함께 지운다. 같은 component 의 줄은 한 번의 선택일 수 있으므로 "
+                   "하나를 적고 pack_choices 를 다시 부른다. variants 가 0 이 되었으면 그 결정을 지우고 path 로 고른다. "
+                   "물려받지 않으려던 것이면 data.inherited 가 참일 때 data.member 의 redefines 에 data.others 의 aspect 를 적는다",
     "family_violation": "사례가 그 변이를 고르지 않으면 두어도 된다. 족 전체를 맞추려면 문서의 결합이나 규칙을 고친다",
     "family_unbounded": "족의 검사를 받으려면 문서의 cardinality 에 max 를 적는다",
     "no_wellformed_variant": "문서의 결합이나 규칙을 고친다. family_violation 의 줄이 어긋난 곳을 알린다",
@@ -732,7 +734,8 @@ SHAPES = {
                         "{path: [뿌리, 부분, 복제본], specialization: 이름, alternative: 대안} 은 그 자리 하나에 적용된다. at 과 path 는 "
                         "둘 다 적용되고 서로 덮지 않는다. 개수는 {at: 정의, multi_aspect: 이름, count: 수}, 분해는 {at: 정의, aspect: 이름}. "
                         "분해의 at 은 그 분해를 적은 정의이고, 그 정의는 후보를 가진 모든 자리에서 그 분해를 낸다. 이름 \"~\" 는 그 정의가 "
-                        "분해를 내지 않는다는 뜻이다",
+                        "분해를 내지 않는다는 뜻이다. {path: 자리, aspect: 이름} 은 그 자리의 구성요소가 그 분해로 나뉜다는 뜻이고, 다른 "
+                        "분해로만 나뉘는 대안을 그 자리에서 지운다",
     "decisions.set": "목록. {at: 정의, attribute: 속성, value: 값} 또는 {path: [뿌리, 부분, 복제본], attribute: 속성, value: 값}. "
                      "같은 속성이면 path 의 값이 그 자리에서 쓰인다. 대안이 가진 속성은 대안의 이름으로 적는다",
     "decisions.target": "문서의 name",
@@ -817,7 +820,7 @@ OPERATIONS = {op.name: op for op in (
         "pack_choices",
         "문서의 족에서 무엇을 고를 수 있는지 본다. 결정 집합을 주면 그 결정을 따르는 변이만 남기고, 남은 변이의 수와 "
         "선택 지점마다 남은 선택지를 낸다. 변이를 하나씩 만들지 않으므로 큰 족에서도 답한다. 결정을 좁혀 가며 부른다. "
-        "variants 가 1 이면 pack_build 가 그 변이를 만든다. 선택의 핵만 본다. 결합과 속성의 검사는 pack_check 가 한다. "
+        "variants 와 core_wellformed 가 모두 1 이면 pack_build 가 그 변이를 만든다. 선택의 핵만 본다. 결합과 속성의 검사는 pack_check 가 한다. "
         "문서의 식이 함수를 부르면 모델 베이스 파일을 싣는다.",
         _schema({"dir": _DIR, "case": _CASE, "decisions": _DECISIONS}, ("dir",)),
         "variants, core_wellformed(각각 value, text, exact), points(선택 지점마다 owner, kind, group, state, remaining, "

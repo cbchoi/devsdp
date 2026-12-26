@@ -184,3 +184,20 @@ def rand_binding(rng: random.Random, d: dict, executor: str = "x") -> tuple:
         modules[f"M_{name}"] = {"ports": ports, "required": required, "params": params}
         entries[name] = {"module": f"M_{name}"}
     return {"binding": "1.0", "executor": executor, "target": d["name"], "map": entries}, modules
+
+
+def two_open_components(closed: bool = True) -> dict:
+    """열린 선택이 두 정의에 있는 문서. 정의마다 두 자리에 놓이고, closed 이면 제약이 그 가운데 하나씩을 닫는다.
+
+    X 는 물려받은 것이 둘(r1, r2), 자기 것이 둘(a1, a2)이다. Y 는 하나씩(q, b)이다."""
+    part = {"parts": ["P"]}
+    d = {"ses": "1.0", "name": "Line", "entities": {
+        "Line": {"root": True, "aspects": {"l": {"parts": [{"def": y, "alias": f"{y.lower()}{i}"} for y in "XY" for i in (1, 2)]}}},
+        "X": {"aspects": {"r1": part, "r2": part}, "specializations": {"s": {"alternatives": ["XA"]}}},
+        "XA": {"extends": "X", "aspects": {"a1": part, "a2": part}},
+        "Y": {"aspects": {"q": part}, "specializations": {"t": {"alternatives": ["YB"]}}},
+        "YB": {"extends": "Y", "aspects": {"b": part}}, "P": {}}}
+    if closed:
+        d["constraints"] = [{"name": f"fix {p}", "require": {"selected": {"path": ["Line", p], "aspect": a}}}
+                            for p, a in (("x1", "a1"), ("y1", "b"))]
+    return d

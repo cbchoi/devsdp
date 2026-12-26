@@ -22,6 +22,9 @@ import pytest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(__file__))
+
+from docgen import two_open_components  # noqa: E402
 
 from ses_core import cli, ops  # noqa: E402
 from ses_core import pack as P  # noqa: E402
@@ -71,6 +74,12 @@ def edit(path, old, new) -> None:
     assert text.count(old) == 1, (path, old)
     with open(path, "w", encoding="utf-8") as f:
         f.write(text.replace(old, new))
+
+
+def write(lab, name: str, content) -> None:
+    """묶음 lab 안의 파일 하나를 적는다."""
+    with open(os.path.join(lab, "lab", name), "w", encoding="utf-8") as f:
+        json.dump(content, f, ensure_ascii=False)
 
 
 @pytest.fixture
@@ -190,6 +199,31 @@ def test_choices_narrow_with_the_decisions(lab):
     assert cli.main(["choices", os.path.join(lab, "lab", "lab.ses.yaml")], out) == 0 and "남은 변이 2개" in out.getvalue()
 
 
+def test_choices_between_members_list_every_component_and_the_places_left_out(lab):
+    """자리를 가리킨 결정이 닫은 자리는 excluded 에 든다. 고르는 쪽은 그것을 보고 at 과 path 를 가린다."""
+    write(lab, "two.ses.yaml", two_open_components(closed=False))
+    edit(os.path.join(lab, "lab", "pack.yaml"), "lab.ses.yaml", "two.ses.yaml")
+    write(lab, "one.yaml", {"decisions": "1.0", "choose": [{"path": ["Line", "x1"], "aspect": "a1"}]})
+    row = {"inherited": True, "places": [], "elsewhere": True, "assignment": {}}
+    assert call("pack_choices", {"dir": "lab", "decisions": "one.yaml"}, root=lab)["result"]["between_members"] == [
+        {**row, "component": "X", "member": "XA", "own": ["a1", "a2"], "others": [{"owner": "X", "aspect": "r1"}, {"owner": "X", "aspect": "r2"}],
+         "excluded": [["Line", "x1"]]},
+        {**row, "component": "Y", "member": "YB", "own": ["b"], "others": [{"owner": "Y", "aspect": "q"}], "excluded": []}]
+
+
+def test_one_remaining_variant_is_built_by_the_pack(lab):
+    """pack_choices 가 하나 남았다고 한 결정 집합은 pack_build 가 만든다. 바탕과 대안이 자리마다 다른 것을 내도 그렇다."""
+    write(lab, "two.ses.yaml", two_open_components(closed=False))
+    edit(os.path.join(lab, "lab", "pack.yaml"), "lab.ses.yaml", "two.ses.yaml")
+    write(lab, "all.yaml", {"decisions": "1.0", "choose": [
+        {"path": ["Line", "x1"], "aspect": "a1"}, {"path": ["Line", "x2"], "aspect": "r2"},
+        {"path": ["Line", "y1"], "aspect": "q"}, {"at": "YB", "aspect": ["b", "~"]}, {"path": ["Line", "y2"], "aspect": "b"}]})
+    r = call("pack_choices", {"dir": "lab", "decisions": "all.yaml"}, root=lab)["result"]
+    assert (r["variants"]["value"], r["core_wellformed"]["value"], r["between_members"]) == (1, 1, [])
+    env = call("pack_build", {"dir": "lab", "decisions": "all.yaml"}, root=lab)
+    assert not [f for f in env["findings"] if f.get("kind") in ("contradiction", "undecided")] and env["result"]["components"] == 9
+
+
 def test_a_choice_between_members_is_in_the_check_and_in_the_choices(lab):
     """물려받은 분해와 자기 분해가 함께 남은 곳. points 에는 없으므로 between_members 로 따로 낸다."""
     assert call("pack_choices", {"dir": "lab"}, root=lab)["result"]["between_members"] == []
@@ -211,8 +245,7 @@ def test_a_choice_between_members_is_in_the_check_and_in_the_choices(lab):
 
     # next 와 formats 가 적은 결정의 꼴이 그대로 받아들여지고 그 선택을 닫는다. member 의 이름으로 물려받은 것을 고를 수는 없다
     def after(**choice) -> dict:
-        with open(os.path.join(lab, "lab", "some.yaml"), "w", encoding="utf-8") as f:
-            json.dump({"decisions": "1.0", "choose": [{"at": "Worker", "specialization": "speed", "alternative": "Fast"}, choice]}, f)
+        write(lab, "some.yaml", {"decisions": "1.0", "choose": [{"at": "Worker", "specialization": "speed", "alternative": "Fast"}, choice]})
         return call("pack_choices", {"dir": "lab", "decisions": "some.yaml"}, root=lab)
     for choice in ({"at": "Fast", "aspect": "ownDec"}, {"at": "Fast", "aspect": "~"}, {"at": "Worker", "aspect": "baseDec"},
                    {"path": ["Line", "Worker"], "aspect": "baseDec"}):

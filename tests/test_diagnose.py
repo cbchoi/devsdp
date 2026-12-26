@@ -15,7 +15,7 @@ import yaml
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 
-from docgen import rand_document  # noqa: E402
+from docgen import rand_document, two_open_components  # noqa: E402
 from test_edit import CURRICULUM, DOCS, PLAIN, PROCESSING, damage, ident, rand_command, raw  # noqa: E402
 
 from ses_core import LoadError, load_ses_dict  # noqa: E402
@@ -738,6 +738,22 @@ def test_named_places_are_looked_at_one_by_one():
     assert [where(data) for _, _, data in open_of(d)] == [
         ([], True, [["Line", "first"]], {"n": 1}), ([["Line", "first"]], False, [], {"n": 2})]
     assert "Dual 의 구성요소 (자리 Line/first)에는" in analyze(E.from_dict(d)).of("OPEN")[1].message
+
+
+def test_each_line_names_its_own_component_places_and_options():
+    """두 정의가 저마다 닫힌 자리를 가지고, 한 줄에 자기 것과 물려받은 것이 둘씩 있다. 글과 자료가 모두를 적는다."""
+    d = two_open_components()
+    rows = [(address, data["component"], data["own"], [(o["owner"], o["aspect"]) for o in data["others"]], data["excluded"])
+            for _, address, data in open_of(d)]
+    assert rows == [("entities/XA", "X", ["a1", "a2"], [("X", "r1"), ("X", "r2")], [["Line", "x1"]]),
+                    ("entities/YB", "Y", ["b"], [("Y", "q")], [["Line", "y1"]])]
+    first, second = [x.message for x in analyze(E.from_dict(d)).of("OPEN")]
+    assert first.startswith("XA 의 구성요소 (Line/x1 를 뺀 자리)에는 자기 분해 a1, a2 와 물려받은 분해 r1 (X), r2 (X) 가 ")
+    assert second.startswith("YB 의 구성요소 (Line/y1 를 뺀 자리)에는 자기 분해 b 와 물려받은 분해 q (Y) 가 ")
+    # 형제의 줄은 두 구성원이 아니라 그들이 합쳐진 구성요소와 자리를 앞에 적는다
+    d["entities"]["Y"] = {"specializations": {"t": {"alternatives": ["YB"]}, "u": {"alternatives": ["YC"]}}}
+    d["entities"]["YC"] = {"extends": "Y", "aspects": {"c": {"parts": ["P"]}}}
+    assert analyze(E.from_dict(d)).of("OPEN")[1].message.startswith("Y 의 구성요소 (Line/y1 를 뺀 자리)에서 YB 의 분해 b 와 c (YC) 가 ")
 
 
 def test_one_wellformed_variant_leaves_nothing_to_choose():

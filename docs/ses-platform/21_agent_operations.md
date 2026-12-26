@@ -114,14 +114,20 @@
 - `pack_check`의 `cases`. `built`는 그 사례의 변이를 만들었다는 뜻이고 `ran`은 돌렸다는 뜻이다. 검사가 통과해도 `ran`이 거짓인 사례는 돌려 본 것이 아니다. 모델 베이스의 경고(P2의 warning)는 사례를 건너뛰게 하지 않는다. 건너뛰는 것은 모델 베이스나 바인딩에 오류가 있을 때뿐이다.
 - `pack_check`의 `executors`. 실행기마다 reference, same, different, skipped, skipped_native, violates_convention, stopped 가운데 하나다. skipped는 그 실행기가 이 컴퓨터에 없다는 뜻이고 오류가 아니다.
 - `pack_choices`의 `state`. open, decided, decided_per_place, none_left 가운데 하나다. 표는 정의마다 한 줄이다. decided_per_place는 변이가 하나로 정해졌고 그 정의가 놓인 자리마다 다른 것이 골라졌다는 뜻이다. 더 정할 것은 없다.
-- `pack_choices`의 `between_members`. 2026-12-26에 더했다. 대안이 바탕의 분해를 물려받고 자기 분해도 가지면 하나를 골라야 하는데, 정의마다 보면 분해가 하나씩이라 `points`에는 줄이 없다. `points`가 모두 decided인데 `variants`가 둘 이상이면 이것을 본다. 고르는 결정은 아래의 표와 같다. 같은 `component`의 줄이 여럿이면 한 번의 선택이 나뉘어 보이는 것일 수 있다. 줄마다 하나씩 고르면 결정들이 서로 어긋날 수 있으므로, 하나를 정하고 다시 부른다. `elsewhere`가 참이고 `excluded`가 비지 않았으면 그 자리들에는 이 줄이 맞지 않는다. 그때는 `at`이 아니라 `path`로 고른다. `pack_check`도 종류 `open_choice`의 알림으로 낸다. 다만 결정 없이 족 전체를 보고 적격인 변이만 보므로(`family.scope`가 full이면 결합, 속성, 프로파일까지, core이면 핵만) 두 목록은 다를 수 있다. 뜻은 13 문서의 6.8절이다.
+- `pack_choices`의 `between_members`. 2026-12-26에 더했다. 대안이 바탕의 분해를 물려받고 자기 분해도 가지면 하나를 골라야 하는데, 정의마다 보면 분해가 하나씩이라 `points`에는 줄이 없다. `points`가 모두 decided인데 `variants`가 둘 이상이면 이것을 본다. 고르는 결정은 아래의 표와 같다. 같은 `component`의 줄이 여럿이면 한 번의 선택이 나뉘어 보이는 것일 수 있다. 줄마다 하나씩 고르면 결정들이 서로 어긋날 수 있으므로, 하나를 정하고 다시 부른다. `excluded`는 이 줄이 말하지 않는 자리들이다. 닫혔거나 다른 줄에 따로 있다. `pack_check`도 종류 `open_choice`의 알림으로 낸다. 다만 결정 없이 족 전체를 보고 적격인 변이만 보므로(`family.scope`가 full이면 결합, 속성, 프로파일까지, core이면 핵만) 두 목록은 다를 수 있다. 뜻은 13 문서의 6.8절이다.
 
   | 남기려는 것 | 결정 | 걸리는 곳 |
   |---|---|---|
+  | `own`이나 `others`의 하나 | `{path: 자리, aspect: 그 분해}` | 그 자리 하나 |
   | `own`의 하나 | `{at: member, aspect: 그 분해}` | `member`가 후보를 가진 모든 자리에서 `member`가 그 분해를 낸다 |
-  | 물려받은 것 | `{at: member, aspect: "~"}` | `member`가 든 모든 자리에서 `member`는 분해를 내지 않는다. `others`가 둘 이상이면 그 사이의 선택이 남는다 |
-  | `others`의 하나 | `{path: 자리, aspect: 그 분해}` | 그 자리 하나 |
+  | `others`의 것 | `{at: member, aspect: "~"}` | `member`가 든 모든 자리에서 `member`는 분해를 내지 않는다. `others`가 둘 이상이면 그 사이의 선택이 남는다 |
   | `others`의 하나 | `{at: 그 owner, aspect: 그 분해}` | `owner`가 후보를 가진 모든 자리. 다른 대안의 자기 분해도 함께 물리친다 |
+
+  고를 때 알아 둘 것.
+  - `at`은 `elsewhere`가 참이고 `excluded`가 비었을 때만 쓴다. 다른 자리에서 이미 다르게 정했으면 `at`은 변이를 하나도 남기지 않을 수 있다. 그 밖에는 `path`로 고른다. 자리는 `places`의 하나이거나, `elsewhere`가 참이면 `component`가 놓인 자리 가운데 `excluded`에 없는 것이다. 제약이 자리들을 묶고 있으면 그렇게 써도 `variants`가 0이 될 수 있다. 그때는 그 결정을 지우고 `path`로 고른다.
+  - `path`의 결정은 그 자리의 대안까지 정할 수 있다. 다른 분해로만 나뉘는 대안은 그 자리에서 없어진다. 빠지는 대안과 분해가 없는 대안은 남는다.
+  - `assignment`는 열려 있는 변수 값의 예다. 결정은 모든 변수 값에 걸린다. 그 결정대로 할 수 없는 변수 값과 대안의 조합은 없어지므로 변수의 값이 함께 정해질 수 있다. 값마다 다르게 고르려면 변수를 먼저 정한다. 한 정의의 분해가 값마다 다르면 `aspect: [b, c]`처럼 여럿을 남길 수도 있다.
+  - 형제 사이(`inherited`가 거짓)에서 `member`에 `"~"`를 주면, 다른 쪽에 분해가 없는 대안이 온 조합도 없어진다. `others`의 `owner`를 가리키면 그 조합은 남는다.
 
 - `pack_choices`는 사례의 `defaults`를 쓰지 않는다. 적힌 결정만 본다. 문서의 기본값이 채우는 것까지 보려면 `pack_build`를 부른다.
 - `pack_build`의 `attributes`와 `params`. `attributes`는 문서의 속성 값이다(식과 사례의 `set`을 거친 것). `params`는 묶인 모델이 실제로 받는 값이다. 속성의 이름이 모델의 매개변수 이름과 다르면 그 값은 모델에 가지 않고, 둘이 달라진다.

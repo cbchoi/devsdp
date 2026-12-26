@@ -216,7 +216,7 @@ def no_dual(at: str, **when) -> dict:
 
 
 def test_open_choices_split_into_lines_that_are_true_as_they_stand():
-    """무작위 표본에 드문 모양들. 줄에 든 것은 어느 둘을 잡아도 적어 둔 변수 값과 자리에서 함께 남는다."""
+    """무작위 표본에 드문 모양들. 두 구성원의 분해를 하나씩 어떻게 잡아도 적어 둔 변수 값과 자리에서 함께 남는다."""
     def rows(d: dict) -> list:
         return [(c.component, c.member, c.own, c.others, c.places, c.excluded, c.example) for c in compare_open(load_ses_dict(d))]
 
@@ -247,7 +247,7 @@ def test_open_choices_split_into_lines_that_are_true_as_they_stand():
     assert rows(d) == [(*row, (None, a), (b, c), {"n": 1}), (*row, (c,), (), {"n": 2})]
     texts = [c.where() for c in compare_open(load_ses_dict(d))]
     assert texts == [" (Line/b, Line/c 를 뺀 자리)", " (자리 Line/c)"]
-    # 모든 자리에서 열려 있으면 자리를 적지 않는다. 자리가 많으면 앞의 다섯만 글에 적고 자료에는 모두 둔다
+    # 이름으로 불리지 않은 자리까지 모두 말하면 자리를 적지 않는다. 불린 자리만 말하면 앞의 다섯을 글에 적고 자료에는 모두 둔다
     d["constraints"] = [no_dual("a", when={"var": "n", "eq": 9})]
     assert [c.where() for c in compare_open(load_ses_dict(d))] == [""]
     many = line_of(*"gfedcba")

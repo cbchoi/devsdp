@@ -13,6 +13,9 @@ import pytest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(__file__))
+
+from docgen import two_open_components  # noqa: E402
 
 from ses_core import cli, direct, load_ses  # noqa: E402
 from ses_core import executor as X  # noqa: E402
@@ -351,6 +354,16 @@ def test_choices_say_which_places_a_line_does_not_speak_of(tmp_path):
         ds = written(tmp_path, "some.yaml", {"decisions": "1.0", "choose": choose})
         rows = ses("choices", f, "--decisions", ds)[1].splitlines()
         assert rows[0] == "남은 변이 2개" and rows[-1] == line.format(" (Line/first 를 뺀 자리)")
+
+
+def test_choices_print_every_line_with_all_its_options_and_its_own_places(tmp_path):
+    """정의마다 닫힌 자리가 다르고, 한 줄에 선택지가 여럿이다. 노드를 가리킨 결정이 있어 열거하는 길도 같은 줄을 낸다."""
+    f = written(tmp_path, "two.ses.yaml", two_open_components())
+    lines = ["XA 의 분해와 물려받은 분해 (Line/x1 를 뺀 자리): 열림. 남은 선택지 a1 (XA), a2 (XA), r1 (X), r2 (X)",
+             "YB 의 분해와 물려받은 분해 (Line/y1 를 뺀 자리): 열림. 남은 선택지 b (YB), q (Y)"]
+    assert ses("choices", f)[1].splitlines()[-2:] == lines
+    node = written(tmp_path, "node.yaml", {"decisions": "1.0", "choose": [{"node": ["Line"], "aspect": "l"}]})
+    assert ses("choices", f, "--decisions", node)[1].splitlines()[-2:] == lines
 
 
 def test_the_module_can_be_run_as_a_program():
