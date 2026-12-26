@@ -651,12 +651,13 @@ class ChoicePoint:
         return len(self.remaining) == 1
 
 
-def choice_table(S: SES, pruned: Optional[SES], domains: Optional[Mapping] = None) -> list:
+def choice_table(S: SES, pruned: Optional[SES], domains: Optional[Mapping] = None, single: bool = False) -> list:
     """S의 선택 지점마다 pruned에 남은 선택지를 표시한다.
 
     선택지가 남아 있다는 것은 pruned의 어떤 변이가 어떤 출현에서 그 선택지를 고른다는
     뜻이다. pruned가 None이면 남은 것이 없다. domains는 변수 이름에서 값의 목록으로
-    가는 표이며, 주면 변수의 선택지를 원래 형의 값으로 돌려준다.
+    가는 표이며, 주면 변수의 선택지를 원래 형의 값으로 돌려준다. 선택지가 하나뿐인 지점은 고를
+    것이 없으므로 표에 없다. single 이면 그것도 든다.
     """
     T = S.tree
     live = pruned.tree.nodes if pruned is not None else frozenset()
@@ -686,7 +687,7 @@ def choice_table(S: SES, pruned: Optional[SES], domains: Optional[Mapping] = Non
                     mark(groups, (T.label(q[:-1]), "alternative", q[-1]), c[-1], c)
     return [ChoicePoint(o, k, g, tuple(opts.items()))
             for table in (variables, groups)
-            for (o, k, g), opts in table.items() if len(opts) > 1]
+            for (o, k, g), opts in table.items() if single or len(opts) > 1]
 
 
 def choices(S: SES, ds: Optional[DecisionSet] = None, domains: Optional[Mapping] = None) -> list:

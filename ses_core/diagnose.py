@@ -708,10 +708,10 @@ def analyze(m: Model, profile: Optional[Profile] = None, max_variants: int = 500
     except Exception as e:                              # 분석이 편집기를 멈추게 하지 않는다
         return stop("error", "ANALYZE", f"변이 공간을 만들다가 실패했다: {type(e).__name__}: {e}")
     result.layered, result.domains = L, domains
-    if total > max_variants:
-        stop("info", "LIMIT", f"구조상 변이가 {total}개로 한도 {max_variants}개를 넘어 열거하지 않았다")
-        return _core_family(m, doc, functions, result)
     try:
+        if total > max_variants:
+            stop("info", "LIMIT", f"구조상 변이가 {total}개로 한도 {max_variants}개를 넘어 열거하지 않았다")
+            return _core_family(m, doc, functions, result)
         return _family(m, L, domains, result, doc)
     except Exception as e:
         return stop("error", "ANALYZE", f"변이를 분석하다가 실패했다: {type(e).__name__}: {e}")
@@ -739,10 +739,62 @@ def _check_inheritance(m: Model, entities: list, add) -> None:
         return
 
 
-def _pushed_why(pushed: bool, hidden: bool, kind: str) -> str:
-    """늘 밀리거나 늘 가려지는 분해를 알리는 글."""
-    how = " 또는 ".join(w for w, on in (("다른 구성원의 분해가 골라져", pushed), ("redefines 로 가려져", hidden)) if on)
-    return f"{how} {kind} 변이에 나타나지 않는다"
+def _always_removed(doc, owner: str, live, places: tuple) -> bool:
+    """적격인 변이에 나타나는 정의 owner 가 든 구성요소가 거기서 늘 빠지는데, 그 까닭을 다른 데서 알리지 않는가.
+
+    빠지지 않게 고르는 길마다 죽은 선택지로 알려진 대안이 들면 거기서 이미 알린 것이다. 그런 길이 처음부터 없거나(없음뿐인
+    specialization) 길 위의 대안들이 저마다는 적격인 변이에 쓰이는데 함께는 쓰이지 못하면 다른 데서 알리지 않는다.
+    places 는 folded.placed 가 낸 둘과 folded.bases_of 가 낸 것이다.
+    """
+    from . import folded
+    bases, present, bases_of = places
+    return owner in present and any(folded.stays(doc, b, owner, live) or not folded.stays(doc, b, owner)
+                                    for b in bases_of[owner] if b in bases)
+
+
+def _report_dead(m: Model, doc, rows, live, by_name: dict, diags: list, word: str, **more) -> None:
+    """죽은 선택지를 알린다. 열거하는 분석과 정의 표 위의 분석이 함께 쓴다.
+
+    rows 는 선택 지점들이다: (종류, 정의 또는 변수, 묶음, [(선택지, 어떤 변이에 나타나는가, 적격인 변이에 나타나는가)]).
+    그 지점의 선택지 가운데 하나라도 적격인 변이에 나타나면, 나타나지 않는 것마다 알린다. 하나도 나타나지 않으면 위쪽의
+    선택지가 알려지므로 되풀이하지 않는다. 다만 정의는 나타나는데 그 분해가 하나도 쓰이지 않으면 알린다. 분해가 하나뿐인
+    정의도 그렇다. 쓰이지 않는 길은 셋이다. 가려졌거나, 다른 구성원의 분해가 쓰였거나, 그것이 든 구성요소가 빠졌다.
+    live 는 적격인 변이들에서 일어난 일들(folded.Family.live_wf 의 꼴)이고 word 는 여기서 말하는 적격의 이름이다.
+    """
+    from . import folded
+    places = None
+    for kind, owner, group, options in rows:
+        unused = not any(good for _, _, good in options)
+        if unused and kind != "aspect":
+            continue
+        marks = {o: [x for x in ("hidden", "pushed") if (x, owner, o) in live] for o, _, _ in options} if unused else {}
+        if unused and not any(marks.values()):
+            places = places or (*folded.placed(doc, live), folded.bases_of(doc))
+            if not _always_removed(doc, owner, live, places):
+                continue
+            marks = {o: ["removed"] for o in marks}
+        named = "alternative" if kind == "spec" else kind
+        where = f"변수 {owner}" if kind == "variable" else f"{owner} 의 {group or '분해'}"
+        blocks = {"variable": "제약", "aspect": "규칙이나 제약이나 redefines", "count": "규칙이나 제약이나 변수 값"}.get(kind, "규칙이나 제약")
+        for option, some, good in options:
+            if good:
+                continue
+            reason = marks.get(option, [])
+            after = f". 그것을 쓰는 변이는 있으나 모두 {word} 변이가 아니다" if reason and some else ""
+            if reason == ["removed"]:
+                gone = f"{owner} 가 든 구성요소마다 없음 대안이 골라져 구성요소가 빠지므로"
+                why = f"{word} 변이에서는 {gone} 나타나지 않는다" if some else f"{gone} {word} 변이에 나타나지 않는다"
+            elif reason:
+                other = ("" if some else "규칙이나 제약 때문에 ") + "다른 구성원의 분해가 쓰여"
+                why = {"hidden": "redefines 로 가려져", "pushed": other}[reason[0]] if len(reason) == 1 else f"redefines 로 가려지거나 {other}"
+                why += f" {word} 변이에 나타나지 않는다"
+            else:
+                why = f"{word} 변이에 나타나지 않는다" if some else f"{blocks} 때문에 어떤 변이에도 나타나지 않는다"
+            element, path = _option_element(m, ChoicePoint(owner, named, group, ()), option)
+            element = element or m.root
+            diags.append(Diagnostic("warning", "DEAD", f"{where} 에서 선택지 {option} 은 {why}{after}", element, m.address(element), path,
+                                    scope="family", data={"owner": owner, "kind": named, "group": group, "option": option,
+                                                          "in_some_variant": some, "reason": reason}, **more))
 
 
 def _core_family(m: Model, doc, functions, result: Analysis, max_assignments: int = 200000) -> Analysis:
@@ -809,39 +861,43 @@ def _core_family(m: Model, doc, functions, result: Analysis, max_assignments: in
                                     layer="devs",
                                     data={"assignment": dict(f.assignment), "members": list(f.members),
                                           "decomposition": f.decomposition, "count": f.count, "possible": possible}))
-    # 죽은 선택지. 열거하는 분석(_family)과 같은 규칙이다. 선택지가 둘 이상인 선택 지점만 보고, 그 지점이 핵 적격인
-    # 변이에 나타나지 않으면 위쪽의 선택지가 알려지므로 되풀이하지 않는다. 다만 그 정의가 살아 있는 병합체에 있는데
-    # 분해가 한 번도 골라지지 않으면 다른 구성원의 분해에 늘 밀리는 것이므로 알린다
+    rows = []
     for kind, owner, group, options in folded.points(doc):
-        if len(options) < 2:
-            continue
         if kind == "variable":
             some, good = fam.values[owner]
-            alive = [(v, v in some, v in good) for v in options]
+            rows.append((kind, owner, group, [(v, v in some, v in good) for v in options]))
         else:
-            alive = [(o, (kind, owner, group, o) in fam.live, (kind, owner, group, o) in fam.live_wf) for o in options]
-        pushed = hidden = False
-        if not any(in_good for _, _, in_good in alive):
-            pushed = kind == "aspect" and ("pushed", owner) in fam.live_wf
-            hidden = kind == "aspect" and ("hidden", owner) in fam.live_wf
-            if not (pushed or hidden):
-                continue
-        for option, in_some, in_good in alive:
-            if in_good:
-                continue
-            where = f"변수 {owner}" if kind == "variable" else f"{owner} 의 {group or '분해'}"
-            why = "핵 적격인 변이에 나타나지 않는다" if in_some else "제약 때문에 어떤 변이에도 나타나지 않는다"
-            if pushed or hidden:
-                why = _pushed_why(pushed, hidden, "핵 적격인")
-            named = "alternative" if kind == "spec" else kind
-            element, path = _option_element(m, ChoicePoint(owner, named, group, ()), option)
-            element = element or doc_id
-            diags.append(Diagnostic("warning", "DEAD", f"{where} 에서 선택지 {option} 은 {why}", element, m.address(element),
-                                    path, scope="family", layer="core",
-                                    data={"owner": owner, "kind": named, "group": group, "option": option,
-                                          "in_some_variant": in_some}))
+            events = [(o, (kind, owner, group, o)) for o in options]
+            rows.append((kind, owner, group, [(o, e in fam.live, e in fam.live_wf) for o, e in events]))
+    _report_dead(m, doc, rows, fam.live_wf, by_name, diags, "핵 적격인", layer="core")
     _report_open(m, doc, fam.open_pairs_wf, by_name, diags, CORE_ONLY)
     return result
+
+
+def _split(T, V, q) -> tuple:
+    """변이 V 에서 구성요소 q 의 (병합체, 분해를 낸 구성원의 정의, 그 분해의 이름). 분해가 없으면 뒤의 둘은 None 이다."""
+    from . import folded
+    below = set(members(T, q))                               # 변수의 값 노드는 들지 않는다
+
+    def chosen(y) -> folded.Member:
+        return folded.Member(T.label(y), tuple((s[-1], chosen(c)) for s in T.specs(y) for c in T.children(s) if c in V and c in below))
+
+    return (chosen(q), *next(((T.label(y), split_count(a[-1])[0]) for y in below if y in V for a in real_aspects(T, y) if a in V), (None, None)))
+
+
+def _marks(doc, T, variants, owners: set) -> set:
+    """변이들에서 정의 owners 의 분해마다, 가려진 일과 다른 구성원의 분해가 쓰인 일. folded.Family.live 의 것과 같은 꼴이다.
+
+    owners 는 이 변이들에서 분해를 낸 적이 없는 정의들이다. 그래서 그 후보가 남아 있던 자리는 다른 구성원의 것으로 나뉘었다.
+    """
+    from . import folded
+    found: set = set()
+    for V in variants if owners else ():
+        for q in {component_of(T, a[:-1]) for a in V if a[-1] in (PUSHED, HIDDEN) and T.kind(a) == ASP and T.label(a[:-1]) in owners}:
+            mu, _, _ = _split(T, V, q)
+            found |= {("hidden", *x) for x in folded.hidden(doc, mu) if x[0] in owners}
+            found |= {("pushed", z, x.name) for z, x in folded.candidates(doc, mu) if z in owners}
+    return found
 
 
 def open_pairs(doc, T, variants, domains: Mapping, paths=()) -> dict:
@@ -856,10 +912,6 @@ def open_pairs(doc, T, variants, domains: Mapping, paths=()) -> dict:
     typed = {name: {str(v): (i, v) for i, v in enumerate(values)} for name, values in domains.items()}
     found: dict = {}                                     # 변수 값의 차례에서 (변수 값, 그 값의 변이들에서 일어난 일들)로
 
-    def chosen(V, y, below) -> folded.Member:
-        return folded.Member(T.label(y), tuple(
-            (s[-1], chosen(V, c, below)) for s in T.specs(y) for c in T.children(s) if c in V and c in below))
-
     for V in variants:
         roots = {component_of(T, a[:-1]) for a in V if a[-1] == PUSHED and T.kind(a) == ASP}
         if not roots:
@@ -869,12 +921,10 @@ def open_pairs(doc, T, variants, domains: Mapping, paths=()) -> dict:
         sigma = {name: v for name, (_, v) in zip(typed, at)}
         events = found.setdefault(tuple(i for i, _ in at), (sigma, set()))[1]
         for q in roots:
-            below = set(members(T, q))                   # 변수의 값 노드는 들지 않는다
-            owner, dec = next((T.label(y), split_count(a[-1])[0]) for y in below if y in V
-                              for a in real_aspects(T, y) if a in V)
+            mu, owner, dec = _split(T, V, q)
             path = component_path(T, q)
             events.add(("beside", path if path in named else None, (owner, dec),
-                        frozenset((z, x.name) for z, x in folded.candidates(doc, chosen(V, q, below)))))
+                        frozenset((z, x.name) for z, x in folded.candidates(doc, mu))))
     pairs: dict = {}
     for _, (sigma, events) in sorted(found.items(), key=lambda f: f[0]):     # 변수 값의 순서로. 첫 예가 folded.analyze 와 같다
         folded.mutual(events, sigma, pairs)
@@ -964,35 +1014,15 @@ def _family(m: Model, L: Layered, domains: dict, result: Analysis, doc) -> Analy
         return stop("error", "NOWF", f"변이 {len(vs)}개 가운데 적격인 것이 없다")
 
     # 죽은 선택지: 어떤 변이에도, 또는 어떤 적격 변이에도 나타나지 않는 선택지
-    base = choice_table(S, reduce(S), domains)
-    core = choice_table(S, SES(restrict(T, frozenset().union(*good))), domains)
-    result.table = core
     present = frozenset().union(*good)
-    for p_all, p_core in zip(base, core):
-        pushed = hidden = False
-        if not p_core.active:
-            # 이 지점 자체가 적격 변이에 없다. 위쪽 선택지가 보고된다. 다만 엔티티는 나타나는데 그 분해가 하나도
-            # 나타나지 않는다면, 다른 구성원의 분해가 늘 골라지거나(~) redefines 로 늘 가려지는(^) 것이다
-            # 늘 빠지는 구성요소의 분해도 나타나지 않는다. 그 원인은 위쪽의 대안 선택이므로 거기서 알린다
-            def marked(mark):
-                return p_core.kind == "aspect" and any(
-                    T.kind(q) == ENT and T.label(q) == p_core.owner and q + (mark,) in present for q in present)
-            pushed, hidden = marked(PUSHED), marked(HIDDEN)
-            if not (pushed or hidden):
-                continue
-        for (option, in_any), (_, in_good) in zip(p_all.options, p_core.options):
-            if in_good:
-                continue
-            element, path = _option_element(m, p_core, option)
-            where = f"{p_core.owner} 의 {p_core.group or '분해'}" if p_core.kind != "variable" \
-                else f"변수 {p_core.owner}"
-            why = "적격인 변이에 나타나지 않는다" if in_any else "제약 때문에 어떤 변이에도 나타나지 않는다"
-            if pushed or hidden:
-                why = _pushed_why(pushed, hidden, "적격인")
-            diags.append(Diagnostic("warning", "DEAD", f"{where} 에서 선택지 {option} 은 {why}",
-                                    element or doc_id, m.address(element or doc_id), path, scope="family",
-                                    data={"owner": p_core.owner, "kind": p_core.kind, "group": p_core.group,
-                                          "option": option, "in_some_variant": in_any}))
+    base = choice_table(S, reduce(S), domains, single=True)
+    core = choice_table(S, SES(restrict(T, present)), domains, single=True)
+    result.table = [p for p in core if len(p.options) > 1]
+    rows = [("spec" if p.kind == "alternative" else p.kind, p.owner, p.group,
+             [(o, some, alive) for (o, some), (_, alive) in zip(p.options, q.options)]) for p, q in zip(base, core)]
+    live = {(kind, owner, group, o) for kind, owner, group, options in rows for o, _, alive in options if alive}
+    live |= _marks(doc, T, good, {owner for kind, owner, _, options in rows if kind == "aspect" and not any(a for _, _, a in options)})
+    _report_dead(m, doc, rows, live, by_name, diags, "적격인")
     if len(good) > 1:                                        # 적격인 변이가 하나이면 고를 것이 없다
         _report_open(m, doc, open_pairs(doc, T, good, domains), by_name, diags)
     return result

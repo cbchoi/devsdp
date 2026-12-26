@@ -14,8 +14,10 @@ import collections
 import json
 import os
 import random
+import re
 import sys
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -27,7 +29,7 @@ from test_executor import UNIT, library_of, named  # noqa: E402
 from test_params import FUNCTIONS as VALUE_FUNCTIONS, with_values  # noqa: E402
 from test_parity import decorated, redefined  # noqa: E402
 
-from ses_core import direct, load_ses, load_ses_dict  # noqa: E402
+from ses_core import direct, folded, load_ses, load_ses_dict  # noqa: E402
 from ses_core import executor as X  # noqa: E402
 from ses_core.algebra import AlgebraError, occurrences, sem  # noqa: E402
 from ses_core.decisions import (Choice, DecisionSet, Override, apply, choice_table, component_path,  # noqa: E402
@@ -171,8 +173,18 @@ def inferred(doc, functions, L, ds) -> None:
             assert apply(L.ses, direct._with(ds, e, o)) is not None, (e.where, e.kind, o)
         STATS["infer_asked_aspect"] += e.kind == "aspect"
         return
-    except Contradiction:
+    except Contradiction as e:
         assert not any(mergeable(L, W) for W in left)            # 변이가 없거나, 남은 것이 모두 합칠 수 없다
+        if not left and (found := re.search(r"다음 결정.*다\. (.*)", str(e))):
+            least, unsure = direct._least(doc, ds, functions)    # 함께 따를 수 없는 것들. 그것들만으로 변이가 없고 하나라도 빼면 있다
+            assert apply(L.ses, least) is None and not unsure
+            for less in [replace(least, choose=tuple(c for c in least.choose if c is not one)) for one in least.choose] + \
+                        [replace(least, variables={k: v for k, v in least.variables.items() if k != one}) for one in least.variables]:
+                assert apply(L.ses, less) is not None, str(e)
+            assert all(f"{direct._place(c)} (" in found[1] for c in least.choose) and all(f"변수 {k} = " in found[1] for k in least.variables)
+            assert found[1].count("(") + found[1].count("변수 ") == len(least.choose) + len(least.variables)
+            STATS["least"] += 1
+            STATS["least_fewer"] += len(least.choose) + len(least.variables) < len(ds.choose) + len(ds.variables)
         STATS["infer_contradiction"] += 1
         STATS["infer_empty"] += not left
         return
@@ -319,6 +331,426 @@ def test_contradictions_are_reported_where_they_arise():
     with pytest.raises(Contradiction, match="제약 no_fast_with_three 을 어긴다"):
         direct.build(doc, shop(mode="a", n=3).decide(ALL_FAST).decide(STEEL))
     direct.build(doc, shop(mode="a", n=2).decide(ALL_FAST).decide(STEEL))
+
+
+POOL = {"ses": "1.0", "name": "Plant", "variables": {"mode": {"type": "enum", "values": ["a", "b"]}, "n": {"type": "int", "range": [1, 4]}},
+        "entities": {
+            "Plant": {"root": True, "aspects": {"plantDec": {"parts": ["Pool"]}}}, "M1": {}, "M2": {},
+            "Pool": {"multi_aspects": {"rep": {"part": "M1", "cardinality": {"var": "n"}}},
+                     "specializations": {"kind": {"alternatives": ["Dual", "Plain", "Own", "Same", "Two"]}}},
+            "Dual": {"extends": "Pool", "aspects": {"dualDec": {"parts": ["M1", "M2"], "rule": {"var": "mode", "eq": "a"}}}},
+            "Same": {"extends": "Pool", "redefines": ["rep"], "aspects": {"rep": {"parts": ["M2"]}, "more": {"parts": ["M2"]}}},
+            "Two": {"extends": "Pool", "multi_aspects": {"free": {"part": "M2", "cardinality": {"min": 1}}}},
+            "Own": {"extends": "Pool", "redefines": ["rep"], "aspects": {"ownDec": {"parts": ["M2"]}}},
+            "Plain": {"extends": "Pool"}}}
+AT, ON, NODE = dict(at="Dual"), dict(path=("Plant", "Pool")), dict(node=("Plant", "plantDec", "Pool", "kind", "Dual"))
+FALSE = "이 변수 값에서 [Dual/dualDec] 는 규칙이 거짓이어서 쓸 수 없다"
+COUNT = "multi-aspect rep 의 개수는 문서와 변수 값으로 [2] 인데 결정 at/Pool 는 [3] 를 남긴다"
+CONFLICT, RULE, ALONE = "결정들이 서로 어긋난다", "결정이 분해의 규칙과 어긋난다", "이 결정을 따르는 분해가 이 자리에 없다"
+
+
+@pytest.mark.parametrize("kind, mode, chosen, says, named, silent", [
+    # 정의의 결정 둘. 규칙은 걸리지 않았다. mode 가 b 여서 규칙이 거짓이어도 그렇다
+    ("Dual", "a", [dict(at="Dual", aspect=("dualDec",)), dict(at="Pool", aspect=("rep",))], CONFLICT,
+     ["at/Dual 는 Dual 의 분해 가운데 ['dualDec'] 를 쓰라고", "at/Pool 는 Pool 의 분해 가운데 ['rep'] 를 쓰라고", 'at/Pool 나 at/Dual 의 aspect 에 "~" 를 함께'],
+     ["규칙", "path"]),
+    # 규칙이 거짓인 쪽은 쓸 수 없다고 적고, 조언은 그대로 하면 풀리는 쪽만 든다
+    ("Dual", "b", [dict(at="Dual", aspect=("dualDec",)), dict(at="Pool", aspect=("rep",))], CONFLICT,
+     ["at/Dual", "at/Pool", FALSE, '써도 되면 at/Dual 의 aspect 에 "~" 를 함께'], [RULE]),
+    ("Dual", "b", [dict(at="Pool", aspect=("rep",)), dict(ON, aspect=("dualDec",))], CONFLICT, [direct.BOTH_APPLY, FALSE], [direct.PER_PLACE, '"~"']),
+    # 정의와 자리
+    ("Dual", "a", [dict(AT, aspect=("dualDec",)), dict(ON, aspect=("rep",))], CONFLICT,
+     ["path/Plant/Pool 는 이 구성요소를 나눌 분해로 ['rep'] 를", f"{direct.BOTH_APPLY}. {direct.PER_PLACE}", 'at/Dual 의 aspect 에 "~"'], ["규칙"]),
+    ("Dual", "a", [dict(AT, aspect=("dualDec", "~")), dict(ON, aspect=("rep",)), dict(at="Pool", aspect=("~",))], CONFLICT,
+     ["at/Pool 는 Pool 의 분해를 쓰지 말라고", "path/Plant/Pool"], ["at/Dual"]),
+    # 노드를 가리킨 결정. at 의 결정이 없는데 그것을 지우라고 하지 않는다. 그 정의에 없는 이름은 쓰지 말라는 말이다(정의 15)
+    ("Dual", "a", [dict(NODE, aspect=("dualDec",)), dict(ON, aspect=("rep",))], CONFLICT,
+     ["node/Plant/plantDec/Pool/kind/Dual 는 Dual 의 분해 가운데 ['dualDec'] 를", "node, path 로 적은 결정은 모두 적용되고"], ["(at)", "at 의"]),
+    ("Dual", "a", [dict(NODE, aspect=("rep",)), dict(at="Pool", aspect=("~",))], CONFLICT,
+     ["Dual 의 분해를 쓰지 말라고 한다(Dual 에 분해 ['rep'] 가 없다)"], ["['rep'] 를 쓰라고", "(at)"]),
+    # 둘 다 쓰지 말라고 했다. 걸리지 않은 결정은 적지 않는다
+    ("Dual", "a", [dict(AT, aspect=("~",)), dict(at="Pool", aspect=("~",)), dict(at="Pool", multi_aspect="rep", count=(1,))], CONFLICT,
+     ["Dual 의 분해를 쓰지 말라고", "Pool 의 분해를 쓰지 말라고"], ["개수", '"~"']),
+    # 규칙이 까닭이다
+    ("Dual", "b", [dict(AT, aspect=("dualDec",))], RULE, ["at/Dual", FALSE], [CONFLICT, "at/Pool"]),
+    ("Dual", "b", [dict(AT, aspect=("dualDec", "~")), dict(at="Pool", aspect=("~",))], RULE,
+     ["at/Pool 는 Pool 의 분해를 쓰지 말라고"], [CONFLICT, "at/Dual"]),
+    # 결정 하나로 막힌다
+    ("Plain", "a", [dict(at="Pool", aspect=("~",))], ALONE, ["후보 분해는 [Pool/rep] 이고"], [CONFLICT, "규칙"]),
+    ("Own", "a", [dict(ON, aspect=("rep",))], ALONE, ["후보 분해는 [Own/ownDec] 이고", "[Pool/rep] 는 redefines 로 가려져"], [CONFLICT, "규칙"]),
+    # 같은 이름으로 다시 적은 분해가 후보에 있으면 가려진 것은 상관이 없다
+    ("Same", "a", [dict(ON, aspect=("rep",)), dict(at="Same", aspect=("more",))], CONFLICT, ["후보 분해는 [Same/rep, Same/more] 이고"], ["redefines"]),
+    # 분해가 모두 가려진 구성원에 대한 정의의 결정에는 조건이 없다(정의 15). 막히지 않는다
+    ("Own", "a", [dict(at="Own", aspect=("ownDec",)), dict(at="Pool", aspect=("rep",))], None, [], []),
+    # 개수. 결정끼리 어긋난 것과 문서의 개수에 어긋난 것. 결정이 적은 개수에 문서가 허용하지 않는 것이 있으면 그것도 덧붙인다
+    ("Plain", "a", [dict(at="Pool", multi_aspect="rep", count=(2,)), dict(ON, multi_aspect="rep", count=(3,))], CONFLICT,
+     ["at/Pool 는 multi-aspect rep 의 개수로 [2] 를", "path/Plant/Pool 는 multi-aspect rep 의 개수로 [3] 를", "multi-aspect rep 의 개수는 문서와 변수 값으로 [2]이다"], ["인데"]),
+    # 개수만 정한 결정은 규칙과 어긋난 것이 아니다. 다른 후보의 규칙이 거짓인 것은 덧붙이기만 한다
+    ("Dual", "b", [dict(at="Pool", multi_aspect="rep", count=(3,))], COUNT, [FALSE], [CONFLICT, RULE]),
+    ("Dual", "b", [dict(at="Pool", multi_aspect="rep", count=(2,)), dict(ON, multi_aspect="rep", count=(3,))], CONFLICT, [FALSE, "문서와 변수 값으로 [2]이다"], [RULE, "인데"]),
+    ("Dual", "a", [dict(at="Pool", multi_aspect="rep", count=(3,)), dict(at="Pool", aspect=("rep",))], COUNT,
+     ["Pool 의 분해 가운데 ['rep'] 를 쓰라고", '"~"'], [CONFLICT, "규칙"]),
+    # 문서가 허용하는 개수를 두고 결정끼리 어긋난 것은 문서와 어긋났다고 하지 않는다
+    ("Two", "a", [dict(ON, multi_aspect="rep", count=(3,)), dict(at="Two", multi_aspect="free", count=(2,)), dict(ON, multi_aspect="free", count=(3,))],
+     COUNT.replace("at/Pool", "path/Plant/Pool"), ["at/Two 는 multi-aspect free 의 개수로 [2] 를", "path/Plant/Pool 는 multi-aspect free 의 개수로 [3] 를"], ["free 의 개수는 문서와"]),
+])
+def test_the_message_says_what_leaves_no_decomposition(kind, mode, chosen, says, named, silent):
+    """남는 분해가 없는 까닭. 결정끼리 어긋난 것을 규칙의 탓이라고 하지 않고, 걸리지 않은 결정을 적지 않는다."""
+    doc = load_ses_dict(POOL)
+    ds = DecisionSet().assign("mode", mode).assign("n", 2).decide(Choice(at="Pool", specialization="kind", alternative=(kind,)))
+    for what in chosen:
+        ds = ds.decide(Choice(**what))
+    if says is None:
+        direct.build(doc, ds, infer=True)
+        return
+    with pytest.raises(Contradiction) as e:
+        direct.build(doc, ds, infer=True)
+    text = str(e.value)
+    assert text.startswith(f"Plant/Pool: 남는 분해가 없다. {says}"), text
+    assert all(x in text for x in named) and not any(x in text for x in silent), text
+
+
+def test_the_message_tells_what_was_filled_in_from_what_was_written():
+    """남은 변이들에서 P 의 분해가 쓰이지 않는다는 것은 도구가 찾은 것이다. 사람이 적은 결정이라고 하지 않고, 그것을 고치라고도 하지 않는다."""
+    x = {"parts": ["X"]}
+    doc = load_ses_dict({"ses": "1.0", "name": "Line", "constraints": [{"name": "c", "forbid": {"selected": {"at": "P", "aspect": "a"}}}], "entities": {
+        "Line": {"root": True, "aspects": {"l": {"parts": [{"def": "P", "alias": "p0"}, {"def": "P", "alias": "p1"}]}}}, "X": {},
+        "P": {"aspects": {"a": x}, "specializations": {"k": {"alternatives": ["D", "E"], "default": "D"}}},
+        "D": {"extends": "P", "aspects": {"c": x}}, "E": {"extends": "P", "redefines": "*"}}})
+    ds = DecisionSet().decide(Choice(path=("Line", "p0"), aspect=("a",)))
+    with pytest.raises(Contradiction) as e:
+        direct.build(doc, ds, use_defaults=True, infer=True)
+    assert str(e.value).endswith("Line/p0: 남는 분해가 없다. 결정과 남은 변이들에서 정해진 것이 서로 어긋난다. 남은 변이들에서 정해진 것 at/P 는 P 의 분해를 쓰지 말라고 한다. "
+                                 "결정 path/Line/p0 는 이 구성요소를 나눌 분해로 ['a'] 를 쓰라고 한다. "
+                                 "이 자리의 후보 분해는 [P/a, D/c] 이고 그 가운데 꼭 하나를 쓴다"), str(e.value)
+    assert str(e.value).startswith(direct.DEFAULTS_CLASH)
+    direct.build(doc, ds.decide(Choice(at="P", specialization="k", alternative=("E",))))        # 글이 시키는 대로 하면 만들어진다
+
+
+PLACES = {"ses": "1.0", "name": "R", "variables": {"v": {"type": "int", "range": [1, 3], "default": 1}}, "entities": {
+    "R": {"root": True, "aspects": {"m": {"parts": ["First", "Pool"]}}}, "X": {},
+    "First": {"aspects": {"one": {"parts": ["X"], "rule": {"var": "v", "eq": 1}}, "two": {"parts": ["X"], "rule": {"not": {"var": "v", "eq": 1}}}}},
+    "Pool": {"aspects": {"own": {"parts": ["X"]}}, "specializations": {
+        "k": {"alternatives": ["Dual", "Plain", "Third"], "select": {"when": {"var": "v", "eq": 3}, "then": "Third"}}}},
+    "Dual": {"extends": "Pool", "aspects": {"b": {"parts": ["X"]}}}, "Plain": {"extends": "Pool"}, "Third": {"extends": "Pool"}}}
+DUAL = dict(at="Pool", specialization="k", alternative=("Dual",))
+RIVALS = [DUAL, dict(at="Dual", aspect=("b",)), dict(at="Pool", aspect=("own",))]
+TOGETHER = "다음 결정들은 함께 따를 수 없다. "
+NO_DUAL = {"name": "c1", "when": {"var": "v", "eq": 2}, "forbid": {"selected": "Pool/k=Dual"}}
+
+
+@pytest.mark.parametrize("constraints, chosen, given, defaults, says", [
+    # v 를 정하지 않아 막힌 자리까지 가지 못한다. 까닭이 아닌 결정은 적지 않는다
+    ([], [dict(at="First", aspect=("one", "two")), *RIVALS], {}, False,
+     TOGETHER + "at/Pool (k: ['Dual']), at/Dual (분해: ['b']), at/Pool (분해: ['own'])"),
+    ([NO_DUAL], [DUAL], {"v": (2,)}, False,
+     "결정을 따르는 어느 변이도 제약 c1 을 지키지 못한다. " + TOGETHER + "at/Pool (k: ['Dual']), 변수 v = [2]"),
+    # 기본값(v=1)으로 만들어 가면 First 에서 먼저 막히지만, 기본값이 없어도 변이가 없고 그 까닭은 Pool 에 있다
+    ([], [dict(at="First", aspect=("two",)), *RIVALS], {}, True, TOGETHER + "at/Pool (k: ['Dual']), at/Dual (분해: ['b']), at/Pool (분해: ['own'])"),
+    # 결정 하나로 막힌다
+    ([{"name": "c2", "forbid": {"selected": "Pool/k=Dual"}}], [DUAL], {}, False,
+     "결정을 따르는 어느 변이도 제약 c2 을 지키지 못한다. 다음 결정을 따르는 변이가 없다. at/Pool (k: ['Dual'])"),
+])
+def test_what_cannot_hold_together_is_named_while_something_is_still_open(constraints, chosen, given, defaults, says):
+    """정하지 않은 것이 남은 채로 변이가 없으면, 함께 따를 수 없는 결정들만 가려 적는다."""
+    doc = load_ses_dict({**PLACES, "constraints": constraints})
+    ds = DecisionSet(variables=given, choose=tuple(Choice(**x) for x in chosen))
+    with pytest.raises(Contradiction) as e:
+        direct.build(doc, ds, use_defaults=defaults, infer=True)
+    assert str(e.value) == says and direct.why_none(doc, ds) == says
+
+
+def test_what_was_not_checked_to_be_a_cause_is_said_so():
+    """변수 값의 조합이 많으면 변수를 빼 보지 못한다. 그런 것은 까닭이 아닐 수 있다고 적는다."""
+    d = json.loads(json.dumps(PLACES))
+    d["variables"].update({f"w{i}": {"type": "int", "range": [1, 10]} for i in range(4)})
+    d["entities"]["First"]["aspects"]["two"]["rule"] = {"any": [{"var": f"w{i}", "eq": 9} for i in range(4)]}
+    ds = DecisionSet(variables={f"w{i}": (1,) for i in range(4)}, choose=tuple(Choice(**x) for x in RIVALS))
+    text = direct.why_none(load_ses_dict(d), ds)
+    head, tail = text.split(". 이 가운데 ")
+    named = re.findall(r"변수 (w\d) = ", head)
+    assert head.startswith(TOGETHER + "at/Pool (k: ['Dual']), at/Dual (분해: ['b']), at/Pool (분해: ['own']), 변수 w") and 0 < len(named) < 4
+    assert tail == f"{', '.join(f'변수 {x}' for x in named)} 는 까닭이 아닐 수 있다. 변수 값의 조합이 많아 빼 보지 못했다"
+
+
+@pytest.mark.parametrize("chosen, v, says, silent", [
+    # 선택 규칙은 v 가 3 이면 Third 만 남긴다
+    ([dict(at="Pool", specialization="k", alternative=("Dual", "Third")), dict(path=("R", "Pool"), specialization="k", alternative=("Dual",))], 3,
+     "문서의 선택 규칙은 ['Third'] 를 남기고, 결정 path/R/Pool 는 ['Dual'] 를 남긴다. 둘이 어긋난다", "at/Pool"),
+    ([DUAL, dict(path=("R", "Pool"), specialization="k", alternative=("Plain",))], 2,
+     "결정 at/Pool 는 ['Dual'] 를 남긴다, 결정 path/R/Pool 는 ['Plain'] 를 남긴다. " + f"{direct.BOTH_APPLY}. {direct.PER_PLACE}", "선택 규칙"),
+    # 자리의 결정도 선택 규칙과 어긋난다. at 의 결정을 지워도 풀리지 않으므로 그렇게 하라고 하지 않는다
+    ([DUAL, dict(path=("R", "Pool"), specialization="k", alternative=("Plain",))], 3, direct.BOTH_APPLY, direct.PER_PLACE),
+    ([dict(path=("R", "Pool"), specialization="k", alternative=("Dual",)), dict(node=("R", "m", "Pool"), specialization="k", alternative=("Plain",))], 2,
+     "node, path 로 적은 결정은 모두 적용되고", "(at)"),
+])
+def test_the_message_on_a_choice_point_names_what_is_in_the_way(chosen, v, says, silent):
+    with pytest.raises(Contradiction) as e:
+        direct.build(load_ses_dict(PLACES), DecisionSet(variables={"v": (v,)}, choose=tuple(Choice(**x) for x in chosen)))
+    assert says in str(e.value) and silent not in str(e.value), str(e.value)
+
+
+def test_a_choice_point_blocked_by_what_the_tool_filled_in_gives_no_advice():
+    """도구가 채운 것이 걸리면 결정이라고 부르지 않고, at 의 결정을 지우라고 하지 않는다."""
+    found, own = Choice(**DUAL), Choice(path=("R", "Pool"), specialization="k", alternative=("Plain",))
+    options = ["Dual", "Plain", "Third"]
+    text = direct._clash([found, own], "alternative", options, options, (own,))
+    assert text == ("이 자리에 걸린 결정과 남은 변이들에서 정해진 것이 서로 어긋난다. "
+                    "남은 변이들에서 정해진 것 at/Pool 는 ['Dual'] 를 남긴다, 결정 path/R/Pool 는 ['Plain'] 를 남긴다")
+    # 사람의 결정만으로 막히면 그것만 적는다. 다른 순서로 적은 것도 사람의 결정이다
+    loose = replace(found, alternative=("Dual", "Plain"))
+    for here in ([loose, own], [own, loose]):
+        text = direct._clash(here, "alternative", ["Third"], options, (own,))
+        assert text == "문서의 선택 규칙은 ['Third'] 를 남기고, 결정 path/R/Pool 는 ['Plain'] 를 남긴다. 둘이 어긋난다"
+    assert direct._named(Choice(at="P", aspect=("b", "a")), (Choice(at="P", aspect=("a", "b")),)) == "결정 at/P"
+
+
+BODY = {"parts": ["X"]}
+ONE = {"root": True, "aspects": {"m": {"parts": ["P"]}}}
+
+
+def told_by(entities: dict, chosen: list, build=True, **extra) -> tuple:
+    """(문서, 결정 집합, 조립이 막힌 까닭의 글). build 가 거짓이면 변이가 없는 까닭의 글이다."""
+    values = extra.pop("values", {})
+    how = {k: extra.pop(k) for k in ("infer", "use_defaults") if k in extra}
+    doc = load_ses_dict({"ses": "1.0", "name": "R", "entities": {"R": ONE, "X": {}, **entities}, **extra})
+    ds = DecisionSet(variables={k: (v,) for k, v in values.items()}, choose=tuple(Choice(**c) for c in chosen))
+    if not build:
+        assert direct._family(doc, ds, None).variants == 0
+        return doc, ds, direct.why_none(doc, ds)
+    with pytest.raises(Contradiction) as e:
+        direct.build(doc, ds, **how)
+    return doc, ds, str(e.value)
+
+
+@pytest.mark.parametrize("v, after", [(1, ". 문서의 선택 규칙은 이 변수 값에서 ['E1'] 를 남긴다"), (2, "")])
+def test_one_decision_does_not_clash_with_itself(v, after):
+    """한 결정이 이 자리에 없는 대안만 남겼다. 같은 이름의 specialization 을 가진 다른 대안의 것이다. 어긋날 상대가 없다."""
+    text = told_by({
+        "P": {"specializations": {"k": {"alternatives": ["D", "E"]}}},
+        "D": {"extends": "P", "specializations": {"s": {"alternatives": ["D1"]}}}, "D1": {"extends": "D"},
+        "E": {"extends": "P", "specializations": {"s": {"alternatives": ["E1", "E2"], "select": {"when": {"var": "v", "eq": 1}, "then": "E1"}}}},
+        "E1": {"extends": "E"}, "E2": {"extends": "E"}},
+        [dict(at="P", specialization="k", alternative=("E",)), dict(path=("R", "P"), specialization="s", alternative=("D1",))],
+        variables={"v": {"type": "int", "range": [1, 2]}}, values={"v": v})[2]
+    assert text == ("R/P: specialization s 에 남는 대안이 없다. "
+                    "결정 path/R/P 는 ['D1'] 를 남기는데 이 자리에서 고를 수 있는 것은 ['E1', 'E2'] 이다" + after)
+
+
+def test_the_counts_the_document_allows_are_said_once():
+    here = [dict(path=("R", "P"), multi_aspect="r", count=c) for c in ((3, 9), (2, 9))]
+    many = {"P": {"multi_aspects": {"r": {"part": "X", "cardinality": {"min": 1, "max": 4}}}}}
+    assert told_by(many, here)[2] == (
+        "R/P: 남는 분해가 없다. 결정 path/R/P 는 multi-aspect r 의 개수로 [3, 9] 를 남긴다; 결정 path/R/P 는 multi-aspect r 의 개수로 [2, 9] 를 남긴다; "
+        "multi-aspect r 의 개수는 문서와 변수 값으로 1 이상 4 이하이다")
+    assert told_by(many, [dict(path=("R", "P"), multi_aspect="r", count=(9,))])[2] == (
+        "R/P: 남는 분해가 없다. multi-aspect r 의 개수는 문서와 변수 값으로 1 이상 4 이하 인데 결정 path/R/P 는 [9] 를 남긴다")
+
+
+def test_all_that_must_be_eased_together_are_named():
+    """한 정의에 대한 세 결정이 둘씩은 맞고 셋은 어긋난다. 셋 모두에 "~" 를 적어야 다른 정의의 분해를 쓸 수 있다."""
+    node = ("R", "m", "P", "k", "D")
+    doc, ds, text = told_by({"P": {"aspects": {"a": BODY}, "specializations": {"k": {"alternatives": ["D"]}}},
+                             "D": {"extends": "P", "aspects": {"b": BODY, "c": BODY, "d": BODY}}},
+                            [dict(at="D", aspect=("b", "c")), dict(node=node, aspect=("c", "d")), dict(at="D", aspect=("b", "d"))])
+    assert text.endswith('써도 되면 at/D, node/R/m/P/k/D 로 적은 결정 3개 모두의 aspect 에 "~" 를 함께 적는다'), text
+    for eased in ((0, 1), (0, 2), (1, 2), (0, 1, 2)):
+        choose = tuple(replace(c, aspect=(*c.aspect, "~")) if i in eased else c for i, c in enumerate(ds.choose))
+        assert ("남는 분해가 없다" in stopped(doc, replace(ds, choose=choose))) == (len(eased) == 2)
+
+
+def test_deleting_a_decision_is_not_advised_when_the_tool_can_fill_it_in_again():
+    """기본값 때문에 막힌 것은 기본값과 달라야 하는 것을 적으면 풀린다. at 의 결정을 지우면 도구가 같은 것을 다시 채워 또 막힐 수 있다."""
+    parts = {"R": {"root": True, "aspects": {"m": {"parts": [{"def": "P", "alias": "p0"}, {"def": "P", "alias": "p1"}]}}}}
+    either = {"k": {"alternatives": ["D", "E"], "default": "D"}}
+    how = dict(infer=True, use_defaults=True)
+    text = told_by({**parts, "P": {"aspects": {"a": BODY}, "specializations": either},
+                    "D": {"extends": "P", "aspects": {"c": BODY, "e": BODY}}, "E": {"extends": "P", "aspects": {"c": BODY}}},
+                   [dict(path=("R", "p0"), aspect=("c",)), dict(at="D", aspect=("~",))], **how)[2]
+    assert text.startswith(direct.DEFAULTS_CLASH) and text.endswith(direct.BOTH_APPLY), text
+    text = told_by({**parts, "P": {"specializations": either}, "E": {"extends": "P", "specializations": {"s": {"alternatives": ["E1", "E2"]}}},
+                    "D": {"extends": "P", "specializations": {"s": {"alternatives": ["D1", "D2"]}}},
+                    "E1": {"extends": "E"}, "E2": {"extends": "E"}, "D1": {"extends": "D"}, "D2": {"extends": "D"}},
+                   [dict(path=("R", "p0"), specialization="s", alternative=("D1", "E1")), dict(at="D", specialization="s", alternative=("D2",))], **how)[2]
+    assert text.startswith(direct.DEFAULTS_CLASH) and text.endswith(direct.BOTH_APPLY), text
+
+
+def test_a_place_without_a_decomposition_is_not_why_no_variant_is_left():
+    """분해를 정할 수 없는 구성요소를 가진 것도 변이다. 변이가 없는 까닭은 그 아래에서 어긋난 결정들이다."""
+    d = {"R": {"root": True, "aspects": {"m": {"parts": ["F", "P"]}}}, "F": {"aspects": {"two": {**BODY, "rule": {"var": "v", "eq": 2}}}},
+         "P": {"aspects": {"own": BODY}, "specializations": {"k": {"alternatives": ["D"]}}}, "D": {"extends": "P", "aspects": {"b": BODY}}}
+    chosen = [dict(at="D", aspect=("b",)), dict(at="P", aspect=("own",))]
+    v = dict(variables={"v": {"type": "int", "range": [1, 2]}}, values={"v": 1})
+    assert told_by(d, chosen, **v)[2].startswith("R/F: 분해를 정할 수 없다")
+    assert told_by(d, chosen, build=False, **v)[2] == TOGETHER + "at/D (분해: ['b']), at/P (분해: ['own'])"
+
+
+@pytest.mark.parametrize("top, unsure", [(3, ""), (2000, ". 이 가운데 at/H 는 까닭이 아닐 수 있다. 변수 값의 조합이 많아 빼 보지 못했다")])
+def test_what_fails_for_different_reasons_at_different_values_is_named_whole(top, unsure):
+    """v 가 1 이면 G 의 결정이, 크면 F 의 결정이 막는다. 한 값에서 가린 것으로는 모자라므로 모든 값에서 가린다. H 의 결정은 상관이 없다.
+
+    세는 일에는 한도가 있다. 그것을 넘으면 빼 보지 못한 것을 까닭이 아닐 수 있다고 적는다."""
+    low, high = {"var": "v", "le": 1}, {"not": {"var": "v", "le": 1}}
+    one = {"aspects": {"low": {**BODY, "rule": low}, "high": {**BODY, "rule": high}}}
+    text = told_by({"R": {"root": True, "aspects": {"m": {"parts": ["F", "G", "H"]}}}, "F": one, "G": one, "H": {"aspects": {"x": BODY, "y": BODY}}},
+                   [dict(at="H", aspect=("x",)), dict(at="F", aspect=("low",)), dict(at="G", aspect=("high",))], build=False,
+                   variables={"v": {"type": "int", "range": [1, top]}})[2]
+    named = ["at/F (분해: ['low'])", "at/G (분해: ['high'])"]
+    assert text == TOGETHER + ", ".join((["at/H (분해: ['x'])"] if unsure else []) + named) + unsure
+
+
+def test_decisions_are_sorted_out_at_a_value_that_has_a_variant():
+    """제약 때문에 v 가 1 이면 변이가 없다. 거기서는 어느 결정도 까닭으로 드러나지 않으므로 변이가 있는 값에서 가린다. 값이 많아도 한 번에 가려진다."""
+    text = told_by({"R": {"root": True, "aspects": {"m": {"parts": ["P", "H"]}}}, "H": {"aspects": {"x": BODY, "y": BODY}},
+                    "P": {"aspects": {"own": BODY}, "specializations": {"k": {"alternatives": ["D"]}}}, "D": {"extends": "P", "aspects": {"b": BODY}}},
+                   [dict(at="H", aspect=("x",)), dict(at="D", aspect=("b",)), dict(at="P", aspect=("own",))], build=False,
+                   variables={"v": {"type": "int", "range": [1, 4000]}},
+                   constraints=[{"name": x, "when": {"var": "v", "eq": 1}, "forbid": {"selected": {"at": "H", "aspect": x}}} for x in "xy"])[2]
+    assert text == TOGETHER + "at/D (분해: ['b']), at/P (분해: ['own'])"
+
+
+def test_a_huge_range_of_counts_is_not_listed():
+    """개수의 범위가 커도 까닭을 적는다. 범위의 수를 모두 늘어놓지 않는다."""
+    doc = load_ses_dict({"ses": "1.0", "name": "R", "entities": {
+        "R": {"root": True, "aspects": {"m": {"parts": ["P"]}}}, "M": {},
+        "P": {"multi_aspects": {"r": {"part": "M", "cardinality": {"min": 1, "max": 10 ** 12}}}}}})
+    at, here = Choice(at="P", multi_aspect="r", count=(2,)), Choice(path=("R", "P"), multi_aspect="r", count=(3,))
+    with pytest.raises(Contradiction) as e:
+        direct.build(doc, DecisionSet(choose=(at, here)))
+    assert "결정 path/R/P 는 multi-aspect r 의 개수로 [3] 를" in str(e.value) and len(str(e.value)) < 600
+    built = direct.build(doc, DecisionSet(choose=(replace(at, count=(3, 2)), here)))
+    assert any(n[-1] == "r[3]" for n in built.variant), built.variant
+
+
+def crowded_document(rng) -> dict:
+    """구성요소 하나에 분해를 가진 구성원이 여럿 드는 문서. 규칙, 변수가 정하는 개수, redefines 가 섞인다."""
+    rule = {"var": "mode", "eq": "a"}
+    names = iter("abcdefgh")
+    ents = {"R": {"root": True, "aspects": {"m": {"parts": ["P"]}}}, "X": {}}
+
+    def give(name: str, extends=None, inherited=()) -> list:
+        body, mine = {"extends": extends} if extends else {}, []
+        for _ in range(rng.choice([0, 1, 1, 2])):
+            x = next(names)
+            mine.append(x)
+            ruled = {"rule": rule if rng.random() < 0.5 else {"not": rule}} if rng.random() < 0.5 else {}
+            if rng.random() < 0.6:
+                body.setdefault("aspects", {})[x] = {"parts": ["X"], **ruled}
+            else:
+                body.setdefault("multi_aspects", {})[x] = {
+                    "part": "X", "cardinality": rng.choice([2, {"min": 1, "max": 2}, {"min": 1}, {"var": "n"}]), **ruled}
+        if inherited and rng.random() < 0.3:
+            body["redefines"] = rng.choice(["*", [rng.choice(list(inherited))]])
+        ents[name] = body
+        return mine
+
+    own = give("P")
+    ents["P"]["specializations"] = {"s": {"alternatives": ["S", "S2"]}, "t": {"alternatives": ["T", "T2"]}}
+    low = give("S", "P", own)
+    ents["S"]["specializations"] = {"u": {"alternatives": ["U", "U2"]}}
+    give("U", "S", own + low)
+    give("T", "P", own)
+    ents |= {"S2": {"extends": "P"}, "T2": {"extends": "P"}, "U2": {"extends": "S"}}
+    return {"ses": "1.0", "name": "R", "variables": {"mode": {"type": "enum", "values": ["a", "b"]}, "n": {"type": "int", "range": [1, 3]}},
+            "entities": ents}
+
+
+def stopped(doc, ds) -> str:
+    """조립이 막힌 까닭의 글. 막히지 않았으면 빈 글이다. 결정이 모자란 것은 막힌 것이 아니다."""
+    try:
+        direct.build(doc, ds)
+    except Contradiction as e:
+        return str(e)
+    except AlgebraError:
+        pass
+    return ""
+
+
+def follow_the_advice(doc, ds, text: str) -> None:
+    """글의 조언을 그대로 하면 그 자리에 남는 분해가 있다."""
+    drop = tuple(c for c in ds.choose if not (c.at is not None and f"결정 {direct._place(c)} 는" in text))
+    if direct.PER_PLACE in text:
+        assert "남는 분해가 없다" not in stopped(doc, replace(ds, choose=drop)), text
+        STATS["advice_path"] += 1
+    found = re.search(r'써도 되면 (.+) 의 aspect 에 "~" 를 함께', text)
+    if found:
+        for name in found[1].split(" 나 "):
+            (c,) = [c for c in ds.choose if direct._place(c) == name and c.kind == "aspect"]
+            assert "남는 분해가 없다" not in stopped(doc, ds.decide(replace(c, aspect=(*c.aspect, "~")))), text
+            STATS["advice_loose"] += 1
+
+
+@pytest.mark.parametrize("seed", range(400))
+def test_the_cause_is_what_is_in_the_way(seed, monkeypatch):
+    """남는 분해가 없는 까닭을, 결정의 뜻을 따로 구현한 쪽(folded.Restriction, 정의 15)으로 확인한다.
+
+    까닭으로 든 결정들만 있어도 남는 분해가 없고, 거기서 하나라도 빼면 남는 것이 있다. 규칙이나 문서의 개수를 까닭으로 들지
+    않았으면 그것이 어떻든 그렇고, 들었으면 그것을 풀어 주었을 때 모든 결정을 따르는 분해가 있다."""
+    rng = random.Random(seed)
+    d = crowded_document(rng)
+    open_ended = load_ses_dict(d)
+    for body in d["entities"].values():                          # 정의 표 쪽은 개수에 위가 있어야 한다. 결정이 적는 개수는 3 까지다
+        for ma in body.get("multi_aspects", {}).values():
+            if isinstance(ma["cardinality"], dict) and "min" in ma["cardinality"]:
+                ma["cardinality"].setdefault("max", 3)
+    doc = load_ses_dict(d)
+    told = []
+    blame = direct._blame
+    monkeypatch.setattr(direct, "_blame", lambda *a: told.append((a, blame(*a))) or told[-1][1])
+    s, pos = folded.Semantics(doc), ("R", "P")
+    owned = [(y, x) for y in ("P", "S", "T", "U") for x in folded.decompositions(doc.entities[y])]
+    for _ in range(12):
+        sigma = {"mode": rng.choice("ab"), "n": rng.randint(1, 3)}
+        picks = [Choice(path=pos, specialization=g, alternative=(rng.choice([g.upper(), g.upper() + "2"]),)) for g in "stu"]
+        chosen = {}
+        for _ in range(rng.randint(1, 5)):
+            y, x = rng.choice(owned) if owned else ("P", None)
+            if x is None:
+                break
+            to = dict(at=y) if rng.random() < 0.65 else dict(path=pos)
+            if hasattr(x, "cardinality") and rng.random() < 0.5:
+                c = Choice(**to, multi_aspect=x.name, count=tuple(rng.sample([1, 2, 3], rng.choice([1, 1, 2]))))
+            else:
+                mine = [z.name for z in folded.decompositions(doc.entities[y])]
+                c = Choice(**to, aspect=tuple(rng.sample(mine, rng.randint(1, len(mine)))) + (("~",) if rng.random() < 0.2 else ())
+                           if rng.random() < 0.8 else ("~",))
+            chosen[c.key] = c
+        ds = DecisionSet(variables={k: (v,) for k, v in sigma.items()}, choose=tuple(picks) + tuple(chosen.values()))
+        try:
+            full = folded.Restriction(doc, ds)
+        except AlgebraError:                                     # 가리키는 것이 없는 결정
+            continue
+        told.clear()
+        text = stopped(open_ended, ds)
+        if not told:
+            continue
+        (mu,) = [x for x in s.members("P", sigma) if all(full.alt_ok(pos, z.name, g, sub.name) for z in x.members() for g, sub in z.picks)]
+
+        def left(decisions, free) -> bool:
+            rest = folded.Restriction(doc, DecisionSet(choose=tuple(decisions)))
+            cand = folded.candidates(doc, mu)
+            firm = {z for z, _ in cand if rest.must_give(z)}
+            return any((x.rule is None or "rules" in free or folded.value(x.rule, sigma)) and rest.give_ok(pos, y, x.name) and firm <= {y}
+                       and (not hasattr(x, "cardinality") or
+                            any(rest.count_ok(pos, y, x.name, n) for n in ([1, 2, 3] if "counts" in free else s.counts(x, sigma))))
+                       for y, x in cand)
+
+        ((args, (blamed, keep)),) = told
+        mine = tuple(c for c in chosen.values() if rng.random() < 0.5)
+        for (doc_side, kept), written in ((told[0][1], None), (blame(*args[:3], mine), mine)):
+            kept = [c for c, _ in kept]
+            other = {"rules", "counts"} - set(doc_side)
+            assert not left(chosen.values(), ()) and not left(kept, other) and kept
+            assert all(left([c for c in kept if c is not one], other) for one in kept)
+            assert all(left(kept, other | {x}) for x in doc_side) and bool(doc_side) == left(chosen.values(), ("rules", "counts"))
+            if written and set(kept) - set(written):             # 사람이 적은 결정만으로 막히면 도구가 채운 것을 까닭으로 들지 않는다
+                assert left(written, other)
+                STATS["causes_found"] += 1
+        keep = [c for c, _ in keep]
+        follow_the_advice(open_ended, ds, text)
+        STATS["causes"] += 1
+        STATS["causes_" + ("_".join(blamed) or ("conflict" if len(keep) > 1 else "alone"))] += 1
+        STATS["causes_fewer"] += len(keep) < len(chosen)
 
 
 def test_decisions_that_do_not_fit_the_document_are_refused_like_in_the_family():
@@ -684,6 +1116,9 @@ def test_the_defaults_are_blamed_only_when_they_are_in_the_way(seed):
             assert len(left) > 1 and all(sem(apply(L.ses, direct._with(ds, e, o))) for o in e.options)
         except Contradiction as e:
             STATS["defaults_clash"] += bool(good)
+            written = {direct._place(c) for c in ds.choose}      # 찾아 채운 것을 사람이 적은 결정이라고 하지 않는다
+            assert set(re.findall(r"결정 ((?:at|path)/\S+) 는", str(e))) <= written, str(e)
+            STATS["defaults_clash_found"] += "남은 변이들에서 정해진 것" in str(e)
             assert str(e).startswith(direct.DEFAULTS_CLASH) == bool(good), (str(e), len(left), len(good))
         else:
             STATS["defaults_built"] += 1
@@ -847,7 +1282,11 @@ def test_direct_samples_are_not_vacuous():
     assert STATS["infer_asked_aspect"] >= 100, STATS
     assert STATS["shared"] >= 700 and STATS["shared_built"] >= 100, STATS
     assert STATS["defaults"] >= 400 and STATS["defaults_built"] >= 100 and STATS["defaults_asked"] >= 100, STATS
-    assert STATS["defaults_clash"] >= 10, STATS
+    assert STATS["defaults_clash"] >= 10 and STATS["defaults_clash_found"] >= 1, STATS
+    assert STATS["causes"] >= 400 and STATS["causes_fewer"] >= 100 and STATS["causes_found"] >= 50, STATS
+    assert STATS["advice_path"] >= 20 and STATS["advice_loose"] >= 50, STATS
+    assert STATS["least"] >= 20 and STATS["least_fewer"] >= 10, STATS
+    assert min(STATS["causes_" + k] for k in ("conflict", "alone", "rules", "counts", "rules_counts")) >= 5, STATS
 
 
 FLAGGED = {"ses": "1.0", "name": "Sys",

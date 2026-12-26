@@ -10,16 +10,17 @@ import random
 import sys
 
 import pytest
-import yaml
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 
+from bounded_check import dead_problem  # noqa: E402
 from docgen import rand_document, two_open_components  # noqa: E402
 from test_edit import CURRICULUM, DOCS, PLAIN, PROCESSING, damage, ident, rand_command, raw  # noqa: E402
 
 from ses_core import LoadError, load_ses_dict  # noqa: E402
 from ses_core import edit as E  # noqa: E402
+from ses_core import folded  # noqa: E402
 from ses_core.algebra import reduce, sem  # noqa: E402
 from ses_core.decisions import DecisionSet, apply, choice_table, family, split_count  # noqa: E402
 from ses_core.diagnose import (  # noqa: E402
@@ -514,11 +515,63 @@ def test_family_diagnostics_agree_with_direct_enumeration(seed):
         if any(lives(o, core_nodes) for o, _ in p.options):
             expected |= {(p.owner, p.kind, p.group, o) for o, _ in p.options if not lives(o, core_nodes)}
     got = {(x.data["owner"], x.data["kind"], x.data["group"], x.data["option"]) for x in a.of("DEAD")}
-    assert got == expected
+    # 하나도 나타나지 않는 분해들은 정의가 나타나면 알린다. 그것까지 나무에서 뜻대로 본 것과 맞는지는 dead_problem 이 본다
+    assert {x for x in got if x[1] != "aspect"} == {x for x in expected if x[1] != "aspect"} and expected <= got
+    assert dead_problem(load_ses_dict(d), T, good, [x.data for x in a.of("DEAD")]) == ""
     for x in a.of("DEAD"):
         assert m.find(x.address) == x.element and x.severity == "warning"
     FAMILY["dead"] += len(got)
     FAMILY["clean"] += not family_errors
+
+
+NEVER_USED: collections.Counter = collections.Counter()
+
+
+def absent_document(rng) -> dict:
+    """없음 대안과 redefines 가 많은 문서. 구성요소가 늘 빠지거나, 분해가 늘 가려지거나 밀리는 일이 흔하다."""
+    rule = lambda: {"rule": {"var": "v", "eq": rng.choice([1, 2, 9])}} if rng.random() < 0.3 else {}      # noqa: E731  9 는 늘 거짓이다
+    decs = lambda names: {x: {"parts": [rng.choice(["M", "M", "Bad"])], **rule()} for x in names if rng.random() < 0.6}                      # noqa: E731
+    hides = lambda inherited: ({} if not inherited or rng.random() < 0.6 else                             # noqa: E731
+                               {"redefines": rng.choice(["*", [rng.choice(sorted(inherited))]])})
+    top = decs(["a", "b"]) or {"a": {"parts": ["M"]}}
+    d = {"R": {"root": True, "aspects": {"m": {"parts": ["L", "G"] if rng.random() < 0.1 else ["L"]}}}, "M": {}, "Bad": {"aspects": {"never": {"parts": ["M"], "rule": {"var": "v", "eq": 9}}}}, "G": {"aspects": {"g": {"parts": ["L"]}}},
+         "L": {"aspects": top, "specializations": {"kind": {"alternatives": ["A", "B"]}}},
+         "A": {"extends": "L", "aspects": decs(["c"]), **hides(top)},
+         "B": {"extends": "L", "stereotype": "void"} if rng.random() < 0.4 else {"extends": "L", "aspects": decs(["d"])}}
+    if rng.random() < 0.7:
+        d["L"]["specializations"]["has"] = {"alternatives": ["Y", "Z"]}
+        d |= {"Y": {"extends": "L", "aspects": decs(["y"])}, "Z": {"extends": "L", "stereotype": "void"}}
+    if rng.random() < 0.4:
+        d["A"]["specializations"] = {"under": {"alternatives": ["A1", "A2"]}}
+        d |= {"A1": {"extends": "A", "aspects": decs(["e"]), **hides(d["A"]["aspects"])}, "A2": {"extends": "A", "stereotype": "void"}}
+    pick = [{"selected": f"{y}/{g}={x}"} for y in d for g, s in d[y].get("specializations", {}).items() for x in s["alternatives"]]
+    pick += [{"selected": {"at": y, "aspect": x}} for y in d if y not in ("R", "G", "Bad") for x in d[y].get("aspects", {})]
+    cons = [{"name": f"c{i}", "forbid": {"all": rng.sample(pick, rng.choice([1, 2, 2]))}} for i in range(rng.choice([0, 1, 1, 2, 3]))]
+    return {"ses": "1.0", "name": "R", "variables": {"v": {"type": "int", "range": [1, 2]}}, "entities": d, "constraints": cons}
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_every_reason_is_what_the_variants_show(seed):
+    """쓰이지 않는 분해의 까닭 셋(가려짐, 밀림, 빠짐)을 나무와 변이에서 뜻대로 본 것과 견준다. 작은 문서의 전수 검사에서
+    표본을 보니 늘 빠지는 구성요소의 분해를 알린 것이 없었다. 그래서 그런 것이 많은 문서로 여기서 따로 본다."""
+    rng = random.Random(seed)
+    for _ in range(20):
+        d = absent_document(rng)
+        m, S = E.from_dict(d), unfold_layered(load_ses_dict(d))
+        told, core = ([x.data for x in analyze(m, max_variants=n).of("DEAD")] for n in (5000, 0))
+        assert sorted(told, key=str) == sorted(core, key=str), d
+        good = [V for V in sem(S.ses) if not violations(S, V)]
+        assert (dead_problem(load_ses_dict(d), S.ses.tree, good, told) if good else told) in ("", []), d
+        for x in told:
+            NEVER_USED[" ".join(x["reason"]) or "-", x["in_some_variant"]] += 1
+
+
+def test_every_reason_occurs_in_the_sample():
+    if not NEVER_USED:
+        pytest.skip("앞의 시험과 함께 실행할 때만 센다")
+    for reason, floor in (("hidden", 45), ("pushed", 110), ("hidden pushed", 5), ("removed", 35)):
+        assert min(NEVER_USED[reason, True], NEVER_USED[reason, False]) >= 2, NEVER_USED       # 그것을 쓰는 변이가 있을 때와 없을 때
+        assert NEVER_USED[reason, True] + NEVER_USED[reason, False] >= floor, NEVER_USED
 
 
 def test_family_sample_is_not_vacuous():
@@ -527,6 +580,114 @@ def test_family_sample_is_not_vacuous():
     assert FAMILY["errors"] >= 50 and FAMILY["dead"] >= 60 and FAMILY["clean"] >= 80, FAMILY
     # 판 0.6: 오류가 규칙의 값에서 오므로 원인 하나가 모든 변이를 설명하는 일이 줄었다(판 0.5의 표본에서 30 이상, 지금 12)
     assert FAMILY["cause_shorter_than_witness"] >= 40 and FAMILY["cause_explains_all"] >= 10, FAMILY
+
+
+def lined(line: dict, constraints=(), **ents) -> dict:
+    """부분 Line 하나를 가진 문서."""
+    return {"ses": "1.0", "name": "Plant", "constraints": list(constraints), "entities": {
+        "Plant": {"root": True, "aspects": {"p": {"parts": ["Line"]}}}, "M": {}, "N": {}, "Line": line, **ents}}
+
+
+ONLY, OTHER = {"only": {"parts": ["M"]}}, {"parts": ["N"]}
+VOID = {"extends": "Line", "stereotype": "void"}
+KIND = {"kind": {"alternatives": ["A", "B"]}}
+
+
+@pytest.mark.parametrize("d, told", [
+    # 두 대안이 모두 가린다
+    (lined({"aspects": ONLY, "specializations": KIND}, A={"extends": "Line", "redefines": "*", "aspects": {"a": OTHER}},
+           B={"extends": "Line", "redefines": ["only"], "aspects": {"b": OTHER}}), [("Line", "only", ["hidden"], "redefines 로 가려져 적격인 변이에 나타나지 않는다")]),
+    # 제약이 다른 구성원의 분해만 남긴다
+    (lined({"aspects": ONLY, "specializations": KIND}, [{"name": "c", "forbid": {"selected": {"at": "Line", "aspect": "only"}}}],
+           A={"extends": "Line", "aspects": {"a": OTHER}}, B={"extends": "Line", "aspects": {"b": OTHER}}),
+     [("Line", "only", ["pushed"], "규칙이나 제약 때문에 다른 구성원의 분해가 쓰여 적격인 변이에 나타나지 않는다")]),
+    # 규칙이 늘 거짓이다
+    (dict(lined({"aspects": {"only": {"parts": ["M"], "rule": {"var": "v", "eq": 9}}}, "specializations": KIND},
+                A={"extends": "Line", "aspects": {"a": OTHER}}, B={"extends": "Line", "aspects": {"b": OTHER}}), variables={"v": {"type": "int", "range": [1, 2]}}),
+     [("Line", "only", ["pushed"], "규칙이나 제약 때문에 다른 구성원의 분해가")]),
+    # 그것을 쓰는 변이는 있으나 모두 적격이 아니다. 규칙도 제약도 없다. 그 안의 부품 Bad 에서 분해를 정할 수 없다
+    (dict(lined({"aspects": {"only": {"parts": ["Bad"]}}, "specializations": KIND}, A={"extends": "Line", "aspects": {"a": OTHER}},
+                B={"extends": "Line", "aspects": {"b": OTHER}}, Bad={"aspects": {"never": {"parts": ["M"], "rule": {"var": "v", "eq": 9}}}}),
+          variables={"v": {"type": "int", "range": [1, 2]}}),
+     [("Line", "only", ["pushed"], "은 다른 구성원의 분해가 쓰여 적격인 변이에 나타나지 않는다. 그것을 쓰는 변이는 있으나 모두 적격인 변이가 아니다")]),
+    # 까닭은 분해마다 다르다. covered 는 가려졌고 kept 는 제약이 막았다
+    (lined({"aspects": {"covered": {"parts": ["M"]}, "kept": {"parts": ["M"]}}, "specializations": {"kind": {"alternatives": ["A"]}}},
+           [{"name": "c", "forbid": {"selected": {"at": "Line", "aspect": "kept"}}}],
+           A={"extends": "Line", "redefines": ["covered"], "aspects": {"a": OTHER}}),
+     [("Line", "covered", ["hidden"], "은 redefines 로 가려져 적격인"), ("Line", "kept", ["pushed"], "은 규칙이나 제약 때문에 다른 구성원의")]),
+    # 한 대안은 밀고 한 대안은 가린다
+    (lined({"aspects": ONLY, "specializations": KIND}, [{"name": "c", "forbid": {"selected": {"at": "Line", "aspect": "only"}}}],
+           A={"extends": "Line", "aspects": {"a": OTHER}}, B={"extends": "Line", "redefines": "*", "aspects": {"b": OTHER}}),
+     [("Line", "only", ["hidden", "pushed"], "redefines 로 가려지거나 규칙이나 제약 때문에 다른 구성원의 분해가 쓰여")]),
+    # 고를 것이 없음뿐이면 다른 데서 알리지 않는다
+    (lined({"aspects": ONLY, "specializations": {"kind": {"alternatives": ["Z"]}}}, Z=VOID),
+     [("Line", "only", ["removed"], "Line 가 든 구성요소마다 없음 대안이 골라져 구성요소가 빠지므로")]),
+    # 빠지지 않게 하는 대안이 죽었으면 그것만 알린다. 그 아래의 분해는 되풀이하지 않는다
+    (lined({"aspects": ONLY, "specializations": {"kind": {"alternatives": ["A", "Z"]}}}, [{"name": "c", "require": {"selected": "Line/kind=Z"}}],
+           A={"extends": "Line"}, Z=VOID), [("Line", "A", [], "규칙이나 제약 때문에 어떤 변이에도")]),
+    # 대안은 저마다 쓰이는데 A 와 함께 빠지지 않는 고름이 없다. 죽은 대안이 없으므로 여기서 알린다
+    (lined({"specializations": {**KIND, "has": {"alternatives": ["Y", "Z"]}}},
+           [{"name": "c", "when": {"selected": "Line/kind=A"}, "require": {"selected": "Line/has=Z"}}],
+           A={"extends": "Line", "aspects": {"a": OTHER}}, B={"extends": "Line"}, Y={"extends": "Line"}, Z=VOID),
+     [("A", "a", ["removed"], "A 가 든 구성요소마다 없음 대안이 골라져")]),
+    # 그것을 쓰는 변이는 있으나 모두 적격이 아니다. 없음 대안은 까닭이 아니라 결과이므로 그렇게 덧붙인다
+    (dict(lined({"specializations": {**KIND, "has": {"alternatives": ["Y", "Z"]}}},
+                A={"extends": "Line", "aspects": {"a": {"parts": ["Bad"]}}}, B={"extends": "Line"}, Y={"extends": "Line"}, Z=VOID,
+                Bad={"aspects": {"never": {"parts": ["M"], "rule": {"var": "v", "eq": 9}}}}), variables={"v": {"type": "int", "range": [1, 2]}}),
+     [("A", "a", ["removed"], "은 적격인 변이에서는 A 가 든 구성요소마다 없음 대안이 골라져 구성요소가 빠지므로 나타나지 않는다. 그것을 쓰는 변이는 있으나 모두 적격인 변이가 아니다")]),
+    # 하나도 쓰이지 않는 multi-aspect 의 개수는 되풀이해 알리지 않는다. 늘 빠지는 것도, 다른 분해에 밀린 것도 그렇다
+    (lined({"multi_aspects": {"r": {"part": "M", "cardinality": {"min": 1, "max": 2}}}, "specializations": {"kind": {"alternatives": ["Z"]}}}, Z=VOID),
+     [("Line", "r", ["removed"], "Line 가 든 구성요소마다")]),
+    (lined({"aspects": ONLY, "multi_aspects": {"r": {"part": "M", "cardinality": {"min": 1, "max": 2}}}},
+           [{"name": "c", "forbid": {"selected": {"at": "Line", "aspect": "r"}}}]), [("Line", "r", [], "때문에 어떤 변이에도")]),
+    # 제약 없이 선택 규칙만으로도 그렇게 된다
+    (dict(lined({"specializations": {"kind": {"alternatives": ["A", "B"], "select": {"when": {"var": "v", "eq": 1}, "then": "A", "else": "B"}},
+                                     "has": {"alternatives": ["Z", "Y"], "select": {"when": {"var": "v", "eq": 1}, "then": "Z", "else": "Y"}}}},
+                A={"extends": "Line", "aspects": {"a": OTHER}}, B={"extends": "Line"}, Y={"extends": "Line"}, Z=VOID),
+          variables={"v": {"type": "int", "range": [1, 2]}}), [("A", "a", ["removed"], "A 가 든 구성요소마다")]),
+    # 나타나지 않는 정의의 분해는 알리지 않는다. 없음뿐인 specialization 옆의 죽은 대안 A, 그리고 하나도 놓이지 않는 부품 K
+    (lined({"specializations": {**KIND, "has": {"alternatives": ["Z"]}}}, [{"name": "c", "require": {"selected": "Line/kind=B"}}],
+           A={"extends": "Line", "aspects": {"a": OTHER}}, B={"extends": "Line"}, Z=VOID),
+     [("Line", "A", [], "규칙이나 제약 때문에 어떤 변이에도")]),
+    (lined({"multi_aspects": {"r": {"part": "K", "cardinality": 0}}}, K={"aspects": ONLY, "specializations": {"kind": {"alternatives": ["Z"]}}},
+           Z={"extends": "K", "stereotype": "void"}), []),
+    # 규칙이 늘 거짓인 분해 옆에 쓰이는 분해가 있다. 제약은 없다
+    (dict(lined({"aspects": {**ONLY, "never": {"parts": ["N"], "rule": {"var": "v", "eq": 9}}}}), variables={"v": {"type": "int", "range": [1, 2]}}),
+     [("Line", "never", [], "규칙이나 제약이나 redefines 때문에")]),
+    # 개수를 정하는 변수의 값이 까닭이다. 규칙도 제약도 없다. 안쪽의 개수가 2이면 바깥의 개수도 2이다
+    (dict(lined({"multi_aspects": {"r": {"part": "K", "cardinality": {"var": "n"}}}}, K={"multi_aspects": {"q": {"part": "M", "cardinality": {"var": "n"}}}}),
+          variables={"n": {"type": "int", "range": [0, 2]}}), [("K", 0, [], "규칙이나 제약이나 변수 값 때문에 어떤 변이에도")]),
+    # 쓰이는 분해가 하나이면 알릴 것이 없다
+    (lined({"aspects": ONLY, "specializations": KIND}, A={"extends": "Line"}, B={"extends": "Line", "redefines": "*", "aspects": {"b": OTHER}}), []),
+])
+def test_a_decomposition_that_is_never_used_is_reported_even_when_it_is_the_only_one(d, told):
+    """분해가 하나뿐인 정의도 그것이 쓰이지 않으면 알린다(13 문서 6.6절). 전에는 선택지가 둘 이상인 지점만 보았다."""
+    m = E.from_dict(d)
+    for a in (analyze(m), analyze(m, max_variants=0)):
+        found = [(x.data["owner"], x.data["option"], x.data["reason"], x.message.replace("핵 적격", "적격")) for x in a.of("DEAD")]
+        assert [x[:3] for x in found] == [x[:3] for x in told] and all(t[3] in f[3] for f, t in zip(found, told)), found
+        for x in a.of("DEAD"):
+            assert m.find(x.address) == x.element and x.severity == "warning"
+        assert a.variants is None or all(len(p.options) > 1 for p in a.table)       # 고를 것이 없는 지점은 표에 없다
+
+
+def test_a_failure_in_the_report_is_told_and_not_raised(monkeypatch):
+    """죽은 선택지를 가리다가 실패해도 예외가 새지 않는다. 어떤 문서에도 답한다는 약속이다. 열거하지 않는 분석도 그렇다."""
+    def broken(*a):
+        raise RecursionError("너무 깊다")
+    monkeypatch.setattr(folded, "placed", broken)
+    d = lined({"aspects": ONLY, "specializations": {"kind": {"alternatives": ["Z"]}}}, Z=VOID)
+    for n in (5000, 0):
+        assert ["RecursionError" in x.message for x in analyze(E.from_dict(d), max_variants=n).of("ANALYZE")] == [True]
+
+
+def test_a_long_chain_of_alternatives_is_judged_without_recursion():
+    """대안의 대안이 400겹이어도 구성요소가 빠지지 않게 고를 수 있는지를 정한다."""
+    n = 400
+    line = {"aspects": ONLY, "specializations": {"kind": {"alternatives": ["L0"]}}}
+    chain = {f"L{i}": {"extends": f"L{i - 1}" if i else "Line", "specializations": {f"k{i}": {"alternatives": [f"L{i + 1}"]}}} for i in range(n)}
+    gone, kept = (load_ses_dict(lined(line, **chain, **{f"L{n}": {"extends": f"L{n - 1}", **last}})) for last in ({"stereotype": "void"}, {}))
+    assert not folded.stays(gone, "Line") and folded.stays(kept, "Line") and folded.stays(kept, "Line", f"L{n}")
 
 
 def open_lines(a) -> list:
@@ -584,7 +745,7 @@ def test_core_analysis_beyond_the_limit_agrees_on_redefines_and_constraints(seed
     assert open_lines(core) == open_lines(full)
     FAMILY["red_open"] += bool(core.of("OPEN"))
     FAMILY["red_docs"] += 1
-    FAMILY["red_marked_dead"] += sum("골라져" in x.message or "가려져" in x.message for x in core.of("DEAD"))
+    FAMILY["red_marked_dead"] += sum(bool(x.data["reason"]) for x in core.of("DEAD"))
     FAMILY["red_k1"] += len(core.of("K1"))
 
 

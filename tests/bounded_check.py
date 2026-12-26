@@ -42,13 +42,15 @@ for _p in (HERE, os.path.dirname(HERE)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from ses_core import LoadError, classic, load_ses_dict  # noqa: E402
+from ses_core import LoadError, classic, edit, load_ses_dict  # noqa: E402
 from ses_core import folded as F  # noqa: E402
 from ses_core import model as m  # noqa: E402
-from ses_core.algebra import ASP, ENT, AlgebraError, sem  # noqa: E402
-from ses_core.diagnose import open_pairs  # noqa: E402
+from ses_core.algebra import ASP, ENT, SPEC, AlgebraError, sem  # noqa: E402
+from ses_core.decisions import split_count  # noqa: E402
+from ses_core.diagnose import analyze, open_pairs  # noqa: E402
+from ses_core.skeleton import GONE as MARK_GONE  # noqa: E402
 from ses_core.skeleton import UNDECIDED as MARK_UNDECIDED  # noqa: E402
-from ses_core.skeleton import component_path, core_violations, skeleton  # noqa: E402
+from ses_core.skeleton import MARKERS, component_of, component_path, core_violations, skeleton  # noqa: E402
 from ses_core.unfold import unfold_annotated, variable_domains  # noqa: E402
 
 import bounded_literal  # noqa: E402
@@ -265,9 +267,8 @@ def seen_in(doc, s, variants) -> tuple:
         having = {id(c): {y for y, _ in s.candidates(c.member)} for c in places if c.state != F.GONE}
         events = {(k, y, g, c) for _, k, y, g, c in s.choices(kappa)}
         events |= {("stuck", c.member.name, tuple(sorted(having[id(c)]))) for c in places if c.state == F.STUCK}
-        events |= {("pushed", z) for c in places if c.state == F.SPLIT for z in having[id(c)] if z != c.owner}
-        events |= {("hidden", y) for c in places if c.state != F.GONE for y in c.member.names()
-                   if F.decompositions(doc.entities[y]) and y not in having[id(c)]}
+        events |= {("pushed", z, x.name) for c in places if c.state == F.SPLIT for z, x in s.candidates(c.member) if z != c.owner}
+        events |= {("hidden", *z) for c in places if c.state != F.GONE for z in s.hidden(c.member)}
         if kappa.state == F.GONE:
             events.add(F.ROOT_GONE)
         some |= events
@@ -352,6 +353,87 @@ def rows_problem(doc, s, rows, pairs: dict, named, variants) -> str:
 # ---------------------------------------------------------------------------
 # 검사들
 # ---------------------------------------------------------------------------
+
+def dead_problem(doc, T, good: list, found: list) -> str:
+    """알린 죽은 선택지들 found 가 뜻과 다르면 그 까닭. 펼친 나무 T 와 적격인 변이들 good 만 보고 판정한다.
+
+    found 는 진단 DEAD 의 data 들이다. 보는 것은 다섯이다.
+      (1) 알린 것은 적격인 변이에 없고, 그 정의는 적격인 변이에 나타난다. 분해가 아니면 같은 지점의 다른 것이 쓰인다.
+      (2) 선택지 하나라도 적격인 변이에 있는 지점에서는 없는 것을 모두 알렸다.
+      (3) 적격인 변이에 없는 선택지마다, 뿌리에서 거기로 가는 길에서 처음으로 없는 것을 알렸다. 아니면 그것은 분해이고,
+          그 구성요소가 빠지지 않게 고르는 길마다 알린 대안이 든다(그것이 까닭이다).
+      (4) 늘 빠져서 알린 분해는 (3)처럼 풀이되지 않는다.
+      (5) 하나도 쓰이지 않는 분해들에 적은 까닭이 적격인 변이들에서 그 분해마다 일어난 것과 같다.
+    """
+    present = frozenset().union(*good)
+
+    def options(a) -> set:
+        """노드 a 를 고르는 것이 뜻하는 선택지들."""
+        up = a[:-1]
+        if a in T.kinds and T.kind(a) == ASP:
+            if a[-1] in MARKERS:
+                return set()
+            name, n = split_count(a[-1])
+            return {(T.label(up), "aspect", "", name)} | ({(T.label(up), "count", name, n)} if n is not None else set())
+        if len(a) > 2 and T.kind(up) == SPEC and not (len(up) == 2 and up[-1].startswith("$")):
+            return {(T.label(a[:-2]), "alternative", up[-1], a[-1])}
+        return {(up[-1][1:], "variable", "", a[-1])} if len(up) == 2 and T.kind(up) == SPEC else set()
+
+    def merged(y) -> list:
+        """구성원 노드 y 와 그 아래의 대안을 고르는 길마다, 골라진 구성원 노드들."""
+        return [[y] + [z for part in picks for z in part]
+                for picks in product(*([z for c in T.children(s) for z in merged(c)] for s in T.specs(y)
+                                       if not s[-1].startswith("$")))]                 # 뿌리에 달린 변수는 대안이 아니다
+
+    def void(y) -> bool:
+        return doc.entities[T.label(y)].stereotype == m.Stereotype.VOID
+
+    def explained(y) -> bool:
+        """구성원 노드 y 가 든 구성요소가 늘 빠지는 까닭이 알린 대안들인가."""
+        q = component_of(T, y)
+        kept = [c for c in merged(q) if y in c and not any(map(void, c))]
+        return bool(kept) and all(any(options(z) & told for z in c) for c in kept)
+
+    reasons = {(x["owner"], x["kind"], x["group"], str(x["option"]) if x["kind"] == "variable" else x["option"]): x["reason"] for x in found}
+    told = set(reasons)
+    alive = set().union(*(options(a) for a in present if len(a) > 1))
+    if told & alive:
+        return f"적격인 변이에 있는 것을 알렸다: {sorted(told & alive, key=str)[:3]}"
+    seen = {T.label(y) for y in present if T.kind(y) == ENT}
+    absent = [o for o in told if o[1] != "variable" and o[0] not in seen]
+    if absent:
+        return f"적격인 변이에 나타나지 않는 정의의 것을 알렸다: {absent[:3]}"
+    every = set().union(*(options(a) for a in T.kinds if len(a) > 1))
+    points = {x[:3] for x in alive}                          # 선택지 하나라도 적격인 변이에 있는 지점들
+    silent = {x for x in every - alive - told if x[:3] in points}
+    idle = {x for x in told if x[1] != "aspect" and x[:3] not in points}
+    if idle:
+        return f"선택지가 하나도 쓰이지 않는 지점의 것을 되풀이해 알렸다: {sorted(idle, key=str)[:3]}"
+    if silent:
+        return f"선택지 하나가 쓰이는 지점에서 쓰이지 않는 것을 알리지 않았다: {sorted(silent, key=str)[:3]}"
+    for a in T.kinds:
+        first = next((a[:i] for i in range(2, len(a) + 1) if options(a[:i]) - alive), None)      # 길에서 처음으로 없는 것
+        if first and not options(first) & told and not (T.kind(first) == ASP and explained(first[:-1])):
+            return f"죽은 선택지 {'/'.join(a)} 로 가는 길에 알린 것이 없다"
+    for one in told:
+        owner, kind, _, option = one
+        why = set()
+        if kind == "aspect" and one[:3] not in points:
+            for V in good:                                   # 아래에서 고른 구성원이 가렸거나, 다른 구성원의 분해가 쓰였다
+                for a in V:
+                    if len(a) > 1 and T.kind(a) == ASP and T.label(a[:-1]) == owner and a[-1] != MARK_GONE:
+                        below = [doc.entities[T.label(z)].redefines for z in V if T.kind(z) == ENT and len(z) > len(a) - 1
+                                 and z[:len(a) - 1] == a[:-1] and not (len(z) == 3 and z[1].startswith("$"))    # 변수의 값 노드는 정의가 아니다
+                                 and component_of(T, z) == component_of(T, a[:-1])]
+                        why.add("hidden" if any(r == "*" or option in (r or ()) for r in below) else "pushed")
+            if not why:
+                why = {"removed"}
+                if all(explained(y) for y in T.kinds if T.kind(y) == ENT and T.label(y) == owner):
+                    return f"늘 빠지는 까닭을 이미 알린 {owner} 의 분해를 되풀이해 알렸다"
+        if reasons[one] != sorted(why):
+            return f"{one} 의 까닭을 {reasons[one]} 라고 했으나 {sorted(why)} 이다"
+    return ""
+
 
 def check_document(d: dict, functions=None) -> tuple:
     stats: collections.Counter = collections.Counter()
@@ -511,6 +593,23 @@ def check_document(d: dict, functions=None) -> tuple:
             found = open_pairs(doc, S.tree, sem(S), variable_domains(doc))
             if found != fam.open_pairs:
                 fail("T6-open-diagnose", f"열거하는 진단 {found} analyze {fam.open_pairs}")
+            # 죽은 선택지(13 문서 6.6절). 열거하는 진단과 정의 표 위의 진단이 같고, 나무에서 뜻대로 본 것과 맞는다
+            edited = edit.from_dict(stripped(d))
+            told, core = ([x.data for x in analyze(edited, max_variants=n, functions=functions).of("DEAD")] for n in (5000, 0))
+            if sorted(told, key=str) != sorted(core, key=str):
+                fail("T6-dead-same", f"열거하는 진단 {told} 정의 표 위의 진단 {core}")
+            good_sets = [V for V, ok in zip(mine, wf_flags) if ok]
+            wrong = dead_problem(doc, S.tree, good_sets, told) if good_sets else "알렸다" if told else ""
+            if wrong:
+                fail("T6-dead", wrong)
+            stats["docs_with_dead"] += bool(told)
+            stats["dead_options"] += len(told)
+            alone = {y for y, e in doc.entities.items() if len(F.decompositions(e)) == 1}
+            stats["dead_alone"] += sum(t["kind"] == "aspect" and t["owner"] in alone for t in told)
+            stats["dead_reasons"] += sum(bool(t["reason"]) for t in told)
+            stats["dead_two_reasons"] += sum(len(t["reason"]) == 2 for t in told)
+            stats["dead_apart"] += len({t["owner"] for t in told for u in told if t["owner"] == u["owner"] and t["reason"] and u["reason"]
+                                        and t["reason"] != u["reason"]})
         stats["docs_with_open"] += bool(fam.open_pairs_wf)
         stats["open_pairs"] += len(fam.open_pairs_wf)
     except Exception as e:                                   # noqa: BLE001

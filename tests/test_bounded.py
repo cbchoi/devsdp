@@ -87,6 +87,9 @@ def test_the_documents_are_not_vacuous():
     assert STATS["stuck_components"] >= 500 * floor and STATS["gone_components"] >= 7000 * floor
     assert STATS["docs_with_redefines"] >= 1700 * floor and STATS["clusters_hidden"] >= 3500 * floor
     assert STATS["docs_with_selected"] >= 1000 * floor and STATS["docs_with_path_selected"] >= 500 * floor
+    assert STATS["docs_with_dead"] >= 1300 * floor and STATS["dead_options"] >= 2200 * floor
+    assert STATS["dead_alone"] >= 800 * floor and STATS["dead_reasons"] >= 950 * floor
+    assert STEP == 13 or STATS["dead_two_reasons"] >= 40         # 까닭이 둘인 것은 드물어 표본에는 없다. 무작위 문서의 시험이 따로 본다
     assert STATS["classic_models"] >= 16000 * floor
     assert STATS["clusters"] >= 14000 * floor
     assert STATS["variants"] == STATS["unfolded_variants"] == STATS["literal_tree_variants"]

@@ -321,6 +321,35 @@ def can_abstain(doc: m.SesDocument, base: str, y: str) -> bool:
     return False
 
 
+def placed(doc: m.SesDocument, live) -> tuple:
+    """변이들에서 일어난 일들(Family.live 의 꼴)로부터 (바탕으로 놓인 정의들, 구성원으로 든 정의들). 빠진 구성요소의 것도 든다."""
+    bases = {doc.root.name}
+    for e in live:
+        if e[0] == "aspect" and e[3] in doc.entities[e[1]].aspects:
+            bases |= {p.def_name for p in doc.entities[e[1]].aspects[e[3]].parts}
+        elif e[0] == "count" and e[3] > 0:
+            bases.add(doc.entities[e[1]].multi_aspects[e[2]].part.def_name)
+    return bases, bases | {e[3] for e in live if e[0] == "spec"}
+
+
+def stays(doc: m.SesDocument, d: str, y: Optional[str] = None, alive=None) -> bool:
+    """정의 d 아래의 대안을 잘 고르면 구성요소가 빠지지 않는가. y 를 주면 y 도 구성원이 되게 골라야 한다.
+
+    alive 를 주면 그 안의 대안 ("spec", 정의, specialization, 대안)만 고를 수 있다. 대안의 사슬이 길 수 있으므로 되부르지 않는다.
+    """
+    below, seen = [d], {d}                                       # 위의 것이 아래의 것보다 앞에 놓인다. 대안의 바탕은 하나뿐이다(W6')
+    for z in below:
+        for sp in doc.entities[z].specializations.values():
+            below += [a for a in sp.alternatives if not (a in seen or seen.add(a))]
+    kept: dict = {}                                              # 정의에서 (빠지지 않게 고를 수 있는가, 그러면서 y 도 들 수 있는가)로
+    for z in reversed(below):
+        e = doc.entities[z]
+        ways = [[kept[a] for a in sp.alternatives if alive is None or ("spec", z, sp.name, a) in alive] for sp in e.specializations.values()]
+        whole = e.stereotype != m.Stereotype.VOID and all(any(k for k, _ in way) for way in ways)
+        kept[z] = whole, whole and (z == y or any(w for way in ways for _, w in way))
+    return kept[d][y is not None]
+
+
 def bases_of(doc: m.SesDocument) -> dict:
     """정의마다, 그것을 구성원으로 가질 수 있는 구성요소의 바탕들."""
     out: dict = {}
@@ -952,12 +981,12 @@ class Evaluator:
                     nxt[key] = p_add(nxt[key], q) if key in nxt else q
             acc = nxt
         # d 자신의 분해 가운데 아래의 구성원이 가리지 않은 것이 후보에 든다. 위로는 d 의 redefines 를 더해 넘긴다.
-        # 분석할 때는(live) 분해가 모두 가려진 구성원도 적어 둔다. 늘 가려지는 분해를 죽은 선택지로 알리는 데 쓴다
+        # 분석할 때는(live) 가려진 분해도 적어 둔다. 늘 가려지는 분해를 죽은 선택지로 알리는 데 쓴다
         mine, red = decompositions(ent), redefined(ent)
         out: dict = {}
         for (g, o, r, h), p in acc.items():
             shown = {(d, x.name) for x in mine if not hides(r, x.name)}
-            hid = h | {d} if self.live and mine and not shown else h
+            hid = h | {(d, x.name) for x in mine if hides(r, x.name)} if self.live else h
             key = (g, o | shown, r | red, hid)
             out[key] = p_add(out[key], p) if key in out else p
         return out
@@ -988,7 +1017,7 @@ class Evaluator:
         for (gone, cand, _, hid), p in self.cluster(d, pos, sigma, memo).items():
             key = (gone, frozenset() if gone else cand)
             if hid and not gone:
-                p = p_seen(p, (), [("hidden", z) for z in hid])
+                p = p_seen(p, (), [("hidden", *z) for z in hid])
             merged[key] = p_add(merged[key], p) if key in merged else p
         for (gone, cand), p in merged.items():
             owners = sorted({y for y, _ in cand})    # 후보를 가진 구성원들
@@ -1010,7 +1039,7 @@ class Evaluator:
                 for y, x in dec:
                     if limit and (any(z != y for z in bound) or not limit.give_ok(pos, y, x.name)):
                         continue                         # 결정이 금한 분해: 무게 0
-                    pushed = [("pushed", z) for z in owners if z != y] if self.live else ()   # 분해를 내지 않은 주인들
+                    pushed = [("pushed", *z) for z in cand if z[0] != y] if self.live else ()   # 분해를 내지 않은 구성원의 후보들
                     if rivals is not None:                   # 쌍마다 적으면 일의 수가 분해의 수의 제곱이 된다. Dec 를 통째로 적는다
                         pushed = [*pushed, ("beside", place, (y, x.name), rivals)]
                     if isinstance(x, m.Aspect):

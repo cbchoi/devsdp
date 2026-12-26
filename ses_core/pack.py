@@ -1014,6 +1014,10 @@ def _check(root: str, record: bool, executors: Optional[tuple]) -> Report:
                 # 개수에 상한이 없는 족은 셀 수 없다. 문서가 틀린 것은 아니다. 사례는 개수를 정하므로 그대로 본다
                 say("warning", "P1", pack.document, "족을 셀 수 없다. " + text + ". 사례는 그대로 본다. 족의 검사를 받으려면 "
                     "cardinality 에 max 를 적는다", kind="family_unbounded", diagnostic=d.code, address=d.address)
+            elif d.code == "DEAD":                           # 쓰이지 않는 선택지. address 는 그 선택지이고 틀린 곳은 아닐 수 있다
+                say("warning", "P1", pack.document, text, kind="dead_option", diagnostic=d.code, address=d.address, owner=d.data["owner"],
+                    choice=d.data["kind"], group=d.data["group"], option=d.data["option"], in_some_variant=d.data["in_some_variant"],
+                    reason=d.data["reason"])
             elif d.severity in ("error", "warning"):
                 say(d.severity, "P1", pack.document, text, kind="document_diagnostic", diagnostic=d.code, address=d.address)
                 broken = broken or d.severity == "error"

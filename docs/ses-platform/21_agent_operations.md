@@ -193,6 +193,7 @@
 |---|---|---|---|
 | P1 | document_load | 문서를 읽을 수 없다. 형식이 틀렸거나 무결성을 어겼다 | 없다. 글이 정의와 항목을 적는다 |
 | P1 | family_violation | 족의 어떤 변이가 조립되지 않는다. 경고다. 사례가 그 변이를 고르지 않으면 묶음은 통과한다 | `diagnostic`, `address` |
+| P1 | dead_option | 적격인 변이에 나타나지 않는 선택지. 경고다. `address`는 그 선택지이고 틀린 곳은 다른 데 있을 수 있다. 2026-12-26까지는 `document_diagnostic`이었다 | `diagnostic`, `address`, `owner`, `choice`, `group`, `option`, `in_some_variant`, `reason`(13 문서 6.6절) |
 | P1 | open_choice | 물려받은 분해와 자기 분해처럼 서로 다른 정의의 분해가 함께 남아 하나를 골라야 한다. 알림이다 | `diagnostic`, `address`, 그리고 `between_members`의 항목과 같은 것 |
 | P2 | model_base_load | 모델 베이스 파일을 실을 수 없다 | `line` |
 | P2 | lint | 전역 난수나 벽시계를 쓴다. 경고다. 사례는 그대로 돌린다 | `file`, `line` |
@@ -201,7 +202,7 @@
 | P3 | binding_params | 바인딩의 `params`가 모듈에 없는 매개변수나 문서에 없는 속성을 가리킨다 | `definition`, 그리고 `param`과 `params` 또는 `attribute`와 `attributes` |
 | P1 | too_many_replicas | 복제본의 수가 묶음의 한도를 넘을 수 있다 | `limit` |
 | P4 | undecided | 결정이 모자라다 | `path`, `choice`, `group`, `options`, `options_count` |
-| P4 | contradiction | 결정들이 서로 어긋나거나 규칙과 제약에 걸린다. 글이 어긋난 자리와 결정들을 적는다 | 없다 |
+| P4 | contradiction | 결정들이 서로 어긋나거나 규칙과 제약에 걸린다. 조립은 변수의 값을 먼저 보고 뿌리에서 아래로, 적힌 순서대로 내려간다. 정하지 않은 것보다 어긋난 자리를 먼저 만나면 글이 그 자리와 까닭이 되는 결정들을 적는다. 모두 정했고 제약만 어겼으면 제약의 이름을 적는다. 정하지 않은 것을 먼저 만나면 자리는 적지 못하고, 변이를 모두 지우는 제약의 이름과 함께 따를 수 없는 결정들과 변수 값을 적는다. 까닭이 아닌 것은 하나씩 빼며 가린다. 변수 값의 조합이 많으면 다 가리지 못하고, 그때는 글이 어느 것을 확인하지 못했는지 적는다. 결정과 변수 값이 모두 40개를 넘으면 그 결정들을 가리지 않으므로, 까닭이 되는 제약도 없으면 일반적인 글만 나온다. 노드를 가리킨 결정이 있거나 변수 값의 조합이 20만을 넘으면, 정하지 않은 것이 남은 동안에는 변이가 없다는 것을 알지 못한다. 그때는 이 종류가 아니라 `undecided`가 나온다 | 없다 |
 | P4 | misfit | 결정이 문서에 없는 이름을 가리킨다. 자리로 적은 `set`의 속성 이름이 틀린 것 포함 | 없다 |
 | P4 | unused_decision | 쓰이지 않은 결정. 경고다. 그 자리나 정의가 이 변이에 없다 | `decision` |
 | P5 | not_assembled | 변이가 조립되지 않는다. 결합이나 포트가 틀렸다 | `layer`, `check`, `detail`, `component` |

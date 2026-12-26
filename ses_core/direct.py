@@ -185,22 +185,205 @@ def _place(c: Choice) -> str:
     return f"{kind}/{'/'.join(map(str, where)) if isinstance(where, tuple) else where}"
 
 
-def _clash(here: list, field: str, ruled: list, declared: list) -> str:
-    """한 선택 지점에 남는 것이 없는 까닭. 걸린 결정마다 무엇을 남기는지와, 규칙이 남기는 것을 적는다.
+FOUND = "남은 변이들에서 정해진 것"
+
+
+def _written(c: Choice, mine: Optional[tuple]) -> bool:
+    """결정 c 는 사람이 적은 것인가. mine 은 사람이 적은 결정들이고, 주지 않으면 모두 사람이 적은 것이다.
+
+    거짓이면 도구가 남은 변이들을 보고 채운 것이다(_narrowed). 같은 것을 다른 순서로 적은 것은 같은 결정이다.
+    """
+    return mine is None or any(c.key == x.key and set(c.keep) == set(x.keep) for x in mine)
+
+
+def _named(c: Choice, mine: Optional[tuple]) -> str:
+    """글에서 결정을 부르는 이름."""
+    return f"{'결정' if _written(c, mine) else FOUND} {_place(c)}"
+
+
+def _whose(cs: list, mine: Optional[tuple]) -> str:
+    """어긋난 것들을 묶어 부르는 말. 사람이 적지 않은 것을 결정이라고 하지 않는다."""
+    written = [_written(c, mine) for c in cs]
+    return "결정" if all(written) else f"결정과 {FOUND}" if any(written) else FOUND
+
+
+BOTH_APPLY = "정의로 적은 결정(at)과 자리로 적은 결정(path)은 둘 다 적용되고 서로 덮지 않는다"
+PER_PLACE = "자리마다 다르게 하려면 at 의 결정을 지우고 자리마다 path 로 적는다"      # mine 을 주면 적지 않는다. 지워도 도구가 다시 채울 수 있다
+
+
+def _together(kinds: set) -> list:
+    """가리키는 법이 다른 결정들이 한 자리에서 어긋났을 때 덧붙일 말."""
+    if len(kinds) < 2:
+        return []
+    return [BOTH_APPLY if kinds == {"at", "path"} else f"{', '.join(sorted(kinds))} 로 적은 결정은 모두 적용되고 서로 덮지 않는다"]
+
+
+def _clash(here: list, field: str, ruled: list, declared: list, mine: Optional[tuple] = None) -> str:
+    """한 선택 지점에 남는 것이 없는 까닭. 까닭이 되는 결정마다 무엇을 남기는지와, 규칙이 남기는 것을 적는다.
 
     정의로 적은 결정(at)과 자리로 적은 결정(path)은 둘 다 적용된다. 자리의 결정이 정의의 결정을 덮지 않는다.
     그래서 둘이 다른 것을 남기면 그 자리에 남는 것이 없다. 이 글은 그 경우를 바로 알아보게 하려는 것이다.
     """
-    kept = ", ".join(f"결정 {_place(c)} 는 {list(getattr(c, field))} 를 남긴다" for c in here)
+    def left(cs: list, options: list) -> bool:
+        return any(all(x in getattr(c, field) for c in cs) for x in options)
+
     if not ruled:
         return "문서의 선택 규칙이 이 변수 값에서 아무것도 남기지 않는다"
+    alone = not left(here, declared)                             # 규칙이 없어도 남는 것이 없다. 결정들끼리 어긋난 것이다
+    keep = list(here)
+    for one in sorted(reversed(here), key=lambda c: _written(c, mine)):      # 까닭이 아닌 것을 뺀다. 도구가 채운 것부터다
+        trial = [c for c in keep if c is not one]
+        if not left(trial, declared if alone else ruled):
+            keep = trial
+    kept = ", ".join(f"{_named(c, mine)} 는 {list(getattr(c, field))} 를 남긴다" for c in keep)
+    if not alone:
+        return f"문서의 선택 규칙은 {list(ruled)} 를 남기고, {kept}. " + ("둘이 어긋난다" if len(keep) == 1 else "함께 따를 수 없다")
+    whose = _whose(keep, mine)
+    if len(keep) == 1:                                           # 하나가 이 자리에 없는 것만 남긴다. 어긋날 상대가 없다
+        out = [f"{_named(keep[0], mine)} 는 {list(getattr(keep[0], field))} 를 남기는데 이 자리에서 고를 수 있는 것은 {_few(declared)} 이다"]
+    else:
+        out = [f"이 자리에 걸린 {'결정들' if whose == '결정' else whose}이 서로 어긋난다. {kept}"]
     if len(ruled) < len(declared):
-        return f"문서의 선택 규칙은 {list(ruled)} 를 남기고, {kept}. 둘이 어긋난다"
-    text = f"이 자리에 걸린 결정들이 서로 어긋난다. {kept}"
-    if len({c.key[0] for c in here}) > 1:
-        text += (". 정의로 적은 결정(at)과 자리로 적은 결정(path)은 둘 다 적용되고 서로 덮지 않는다. 자리마다 다르게 "
-                 "하려면 at 의 결정을 지우고 자리마다 path 로 적는다")
-    return text
+        out.append(f"문서의 선택 규칙은 이 변수 값에서 {list(ruled)} 를 남긴다")
+    if whose == "결정":                                          # 사람이 적지 않은 것이 걸렸으면 결정을 고치라는 조언이 맞지 않는다
+        kinds = {c.key[0] for c in keep}
+        out += _together(kinds)
+        if mine is None and {"at", "path"} <= kinds and left([c for c in here if c.at is None or c not in keep], ruled):
+            out.append(PER_PLACE)
+    return ". ".join(out)
+
+
+@dataclass(frozen=True)
+class _Candidate:
+    """한 구성요소의 후보 분해 하나와, 이 변수 값에서 문서가 그것에 허용하는 것."""
+    owner: str                  # 그 분해를 적은 구성원의 정의
+    name: str
+    ruled: bool                 # 규칙이 참이거나 규칙이 없는가
+    counts: object              # 문서와 변수 값이 남기는 개수들. 복제가 아니면 None. 범위로 적은 것은 _Counts
+
+
+def _admits(c: Choice, said_of: Optional[str], owner: str, name: str, names: dict) -> bool:
+    """구성요소가 구성원 owner 의 분해 name 으로 나뉘는 것을, 분해의 결정 c 가 허용하는가 (theory.md 정의 15).
+
+    said_of 는 c 가 말하는 구성원이다. 자리(path)를 가리킨 결정은 구성요소에 대한 말이므로 None 이다. 다른 구성원에 대한
+    결정은, 그 구성원이 분해를 내지 않아도 되는가를 정한다. names 는 정의에서 그것이 적은 분해들의 이름으로다.
+    """
+    if said_of is None or said_of == owner:
+        return name in c.aspect
+    return NO_DECOMPOSITION in c.aspect or not set(c.aspect) & names[said_of]
+
+
+def _leaves(cands: list, said: list, names: dict, free: tuple = ()) -> bool:
+    """결정들 said 를 모두 따르는 후보 분해가 남는가. free 에 든 것("rules", "counts")은 문서가 허용한다고 친다."""
+    def fits(x: _Candidate) -> bool:
+        if not x.ruled and "rules" not in free:
+            return False
+        if not all(_admits(c, of, x.owner, x.name, names) for c, of in said if c.kind == "aspect"):
+            return False
+        asked = [c.count for c, of in said if of == (x.owner, x.name)]
+        if x.counts is None or not asked:
+            return True
+        return any(all(n in a for a in asked) and ("counts" in free or n in x.counts) for n in asked[0])
+
+    return any(map(fits, cands))
+
+
+def _blame(cands: list, said: list, names: dict, mine: Optional[tuple] = None) -> tuple:
+    """후보 분해가 하나도 남지 않은 까닭: (문서의 것 가운데 걸린 것, 걸린 결정들). 앞의 것에는 "rules" 와 "counts" 가 들 수 있다.
+
+    cands 는 후보(_Candidate)들이고 said 는 이 자리에 걸린 (결정, 그것이 말하는 것)들이다. 말하는 것은 분해의 결정이면
+    구성원의 이름이나 None 이고 개수의 결정이면 (구성원, multi-aspect)다.
+
+    문서가 허용하지 않는 것(거짓인 규칙, 문서의 개수)을 풀어 주어도 남는 분해가 없으면 결정들만으로 이미 어긋난 것이다.
+    풀어 주었을 때 남는 것이 있으면 풀어 준 것이 까닭에 든다. 둘을 함께 풀어야만 남으면, 그때 남는 후보는 규칙이 거짓인
+    것이므로 규칙만 까닭으로 든다. 그다음, 하나씩 빼도 여전히 남는 분해가 없는 결정을 뺀다.
+    도구가 채운 것부터 빼므로, 사람이 적은 결정만으로 막히면 그것들만 남는다.
+    """
+    both = ("rules", "counts")
+    blamed = (tuple(x for x in both if _leaves(cands, said, names, (x,))) or ("rules",)) if _leaves(cands, said, names, both) else ()
+    free = tuple(x for x in both if x not in blamed)
+    keep = list(said)
+    for one in sorted(reversed(said), key=lambda x: _written(x[0], mine)):
+        trial = [x for x in keep if x is not one]
+        if not _leaves(cands, trial, names, free):
+            keep = trial
+    return blamed, keep
+
+
+def _no_decomposition(cands: list, said: list, names: dict, hidden: list, mine: Optional[tuple] = None) -> str:
+    """후보 분해가 하나도 남지 않은 까닭을 글로. 인자는 _blame 과 같고 hidden 은 redefines 로 가려진 분해들이다."""
+    blamed, keep = _blame(cands, said, names, mine)
+    whose = _whose([c for c, _ in keep], mine)
+
+    def text(c: Choice, of) -> str:
+        name = _named(c, mine)
+        if c.kind == "multi_aspect":
+            given = next(x.counts for x in cands if (x.owner, x.name) == of)
+            if "counts" in blamed and not any(n in given for n in c.count):
+                return f"multi-aspect {of[1]} 의 개수는 문서와 변수 값으로 {_few(given)} 인데 {name} 는 {list(c.count)} 를 남긴다"
+            return f"{name} 는 multi-aspect {of[1]} 의 개수로 {list(c.count)} 를 남긴다"
+        want = [x for x in c.aspect if x != NO_DECOMPOSITION and (of is None or x in names[of])]
+        if of is None:
+            return f"{name} 는 이 구성요소를 " + (f"나눌 분해로 {want} 를 쓰라고 한다" if want else "나누지 말라고 한다")
+        if want and NO_DECOMPOSITION in c.aspect:
+            return f"{name} 는 {of} 의 분해를 쓴다면 {want} 를 쓰라고 한다(쓰지 않아도 된다)"
+        if want:
+            return f"{name} 는 {of} 의 분해 가운데 {want} 를 쓰라고 한다"
+        other = [x for x in c.aspect if x != NO_DECOMPOSITION]       # 노드를 가리킨 결정은 그 정의에 없는 이름을 적을 수 있다
+        return f"{name} 는 {of} 의 분해를 쓰지 말라고 한다" + (f"({of} 에 분해 {other} 가 없다)" if other else "")
+
+    def tell(xs) -> str:
+        return "[" + ", ".join(f"{x.owner}/{x.name}" for x in xs) + "]"
+
+    counted = [text(c, of) for c, of in keep if c.kind == "multi_aspect"]
+    for x in cands:                                              # 결정이 적은 개수 가운데 문서가 허용하지 않는 것이 있는데 위의 글이 그것을 적지 않았으면
+        asked = [n for c, of in keep if of == (x.owner, x.name) for n in c.count]
+        if not asked:
+            continue
+        told = f"multi-aspect {x.name} 의 개수는 문서와 변수 값으로 {_few(x.counts)}"
+        if not all(n in x.counts for n in asked) and not any(t.startswith(told) for t in counted):
+            counted.append(told + "이다")
+    others = [text(c, of) for c, of in keep if c.kind == "aspect"]
+    if not others and blamed == ("counts",) and len({of for _, of in keep}) == 1:
+        return "; ".join(counted)
+    if "rules" in blamed and others:                             # 분해에 대한 결정이 없으면 규칙과 어긋난 것이 아니라 개수가 어긋난 것이다
+        head = [f"{whose}이 분해의 규칙과 어긋난다"]
+    elif "counts" in blamed:
+        head = []                                                # 개수의 글이 무엇과 무엇이 어긋났는지를 적는다
+    elif len(keep) > 1:
+        head = ["결정들이 서로 어긋난다" if whose == "결정" else f"{whose}이 서로 어긋난다"]
+    else:
+        head = [f"{'이 결정' if whose == '결정' else whose}을 따르는 분해가 이 자리에 없다"]
+    out = head + counted + others + [f"이 자리의 후보 분해는 {tell(cands)} 이고 그 가운데 꼭 하나를 쓴다"]
+    if not all(x.ruled for x in cands):
+        out.append(f"이 변수 값에서 {tell(x for x in cands if not x.ruled)} 는 규칙이 거짓이어서 쓸 수 없다")
+    covered = [f"{y}/{x}" for y, x in hidden if any(
+        x in c.aspect and (of == y if of is not None else all(z.name != x for z in cands)) for c, of in keep if c.kind == "aspect")]
+    if covered:
+        out.append(f"[{', '.join(covered)}] 는 redefines 로 가려져 후보가 아니다")
+    if whose != "결정":
+        return ". ".join(out)                                    # 사람이 적지 않은 것이 걸렸다. 결정을 고치라는 조언이 맞지 않는다
+
+    # 조언은 그대로 했을 때 이 자리에 분해가 남는 것만 적는다
+    if not blamed:
+        kinds = {c.key[0] for c, _ in keep}
+        out += _together(kinds)
+        if mine is None and {"at", "path"} <= kinds and _leaves(cands, [x for x in said if x[0].at is None or x not in keep], names):
+            out.append(PER_PLACE)
+    firm = [c for c, of in keep if c.kind == "aspect" and of is not None and set(c.aspect) & names[of] and NO_DECOMPOSITION not in c.aspect]
+
+    def eased(which: list) -> bool:
+        """which 의 결정들에 "~" 를 더하면 남는 분해가 있는가."""
+        return _leaves(cands, [(replace(c, aspect=(*c.aspect, NO_DECOMPOSITION)) if c in which else c, of) for c, of in said], names)
+
+    helps = [c for c in firm if eased([c])]
+    if helps or (len(firm) > 1 and eased(firm)):
+        # 하나로는 안 되면 모두 고쳐야 한다. 정의가 다른 둘은 그것만으로 어긋나므로, 셋 이상이면 모두 한 정의에 대한 것이다
+        where = " 나 ".join(map(_place, helps)) + " " if helps else f"{', '.join(dict.fromkeys(map(_place, firm)))} 로 적은 결정 {len(firm)}개 모두"
+        kind = "정의로 적은 결정" if all(c.at is not None for c in firm) else "정의나 노드로 적은 결정"
+        out.append(f"{kind}은 그 정의의 분해를 꼭 쓰라는 말이다. 다른 정의의 분해를 써도 되면 {where}의 aspect 에 "
+                   f"\"{NO_DECOMPOSITION}\" 를 함께 적는다")
+    return ". ".join(out)
 
 
 def _sigma(doc: m.SesDocument, ds: DecisionSet, use_defaults: bool) -> dict:
@@ -226,18 +409,87 @@ def _sigma(doc: m.SesDocument, ds: DecisionSet, use_defaults: bool) -> dict:
     return sigma
 
 
-def why_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions=None, use_defaults: bool = False) -> str:
-    """결정을 따르는 변이가 없을 때, 조립이 처음 막히는 자리와 까닭. 찾지 못하면 빈 글이다.
+class _Stuck(Contradiction):
+    """후보의 규칙이 모두 거짓인 자리에서 조립이 멈췄다. 그런 구성요소를 가진 것도 변이이므로(정의 4) 변이가 없는 까닭은 아니다."""
 
-    족을 센 쪽(folded)은 수만 안다. 어느 자리에서 무엇이 어긋나는지는 변이 하나를 만들어 보는 쪽이 안다.
+
+def why_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions=None, use_defaults: bool = False) -> str:
+    """결정을 따르는 변이가 없을 때의 까닭. 찾지 못하면 빈 글이다.
+
+    조립이 막히면 그 자리와 거기서 어긋난 것을 적는다. 정하지 않은 것이 남아 막힌 자리까지 가지 못하면 족을 세어,
+    변이를 모두 지우는 제약과 함께는 따를 수 없는 결정들을 적는다. 분해를 정할 수 없는 자리에서 조립이 멈췄을 때도 그렇다.
     """
+    stopped = ""
     try:
         _build(doc, ds, None, functions, use_defaults)
+    except _Stuck as e:
+        stopped = str(e)
     except Contradiction as e:
         return str(e)
     except Exception:                                            # noqa: BLE001  모자란 것과 그 밖의 것은 까닭이 아니다
         pass
-    return _constraint_that_leaves_none(doc, ds, functions)
+    return ". ".join(x for x in (_constraint_that_leaves_none(doc, ds, functions), _decisions_that_leave_none(doc, ds, functions)) if x) or stopped
+
+
+def _first_values(doc: m.SesDocument, ds: DecisionSet, functions) -> Optional[dict]:
+    """결정을 따르는 변이가 있는 변수 값의 조합 하나. 없거나 셀 수 없으면 None."""
+    from . import folded
+    try:
+        return next((sigma for sigma, n, _ in folded.Evaluator(doc, functions, decisions=ds).per_assignment() if n), None)
+    except (AlgebraError, AttributeError, TypeError):
+        return None
+
+
+def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> tuple:
+    """(변이가 남지 않게 하는 결정들만 남긴 것, 그 가운데 까닭인지 확인하지 못한 것들의 이름). 변수의 값을 정한 것도 든다.
+
+    남긴 것만으로 변이가 없다. 확인한 것은 하나라도 빼면 변이가 있다. 하나씩 빼며 족을 센다.
+
+    정의와 자리의 결정은 먼저 변수 값의 한 조합에서 가린다. 결정이 없으면 변이가 있는 조합이다. 거기서 빼면 변이가 생기는 것은 모든 조합에서도 그렇다. 그래서 거기서
+    남은 것만으로 모든 조합에 변이가 없으면 그것이 답이고, 모든 조합을 세는 일은 한 번이다. 아니면 모든 조합에서 하나씩 빼 본다.
+    그다음 변수를 빼 본다. 변수를 풀면 셀 것이 는다. 빼 보며 센 조합이 모두 CAUSE_ASSIGNMENTS 를 넘게 되면 남기고 이름을 적는다.
+    변이가 남거나, 족을 셀 수 없거나, 결정이 아주 많으면 아무것도 내지 않는다.
+    """
+    if ds is None or len(ds.choose) + len(ds.variables) > INFER_OPTIONS or getattr(_family(doc, ds, functions), "variants", 1):
+        return DecisionSet(), []
+    unsure: list = []
+    budget = CAUSE_ASSIGNMENTS
+
+    def without(ds: DecisionSet, name: str, trial: DecisionSet) -> DecisionSet:
+        """trial 에도 변이가 없으면 trial, 있거나 모르면 ds."""
+        nonlocal budget
+        fam = _family(doc, trial, functions, budget)
+        if fam is None:
+            unsure.append(name)
+            return ds
+        budget -= fam.assignments
+        return ds if fam.variants else trial
+
+    def fewer(ds: DecisionSet) -> DecisionSet:
+        for c in reversed(ds.choose):
+            ds = without(ds, _place(c), replace(ds, choose=tuple(x for x in ds.choose if x is not c)))
+        return ds
+
+    first = _first_values(doc, replace(ds, choose=()), functions)
+    some = replace(ds, choose=() if first is None else fewer(replace(ds, variables={v: (x,) for v, x in first.items()})).choose)
+    ds = some if getattr(_family(doc, some, functions), "variants", 1) == 0 else fewer(ds)
+    for v in list(ds.variables):
+        ds = without(ds, f"변수 {v}", replace(ds, variables={k: x for k, x in ds.variables.items() if k != v}))
+    return ds, unsure
+
+
+def _decisions_that_leave_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> str:
+    """함께는 따를 수 없는 결정들을 글로. 결정이 하나도 없어도 변이가 없으면 문서의 탓이므로 빈 글이다."""
+    ds, unsure = _least(doc, ds, functions)
+    what = {"specialization": "{}", "multi_aspect": "{} 의 개수", "aspect": "분해"}
+    told = [f"{_place(c)} ({what[c.kind].format(c.specialization or c.multi_aspect)}: {list(c.keep)})" for c in ds.choose]
+    told += [f"변수 {name} = {_few(values)}" for name, values in ds.variables.items()]
+    if not told:
+        return ""
+    out = ("다음 결정들은 함께 따를 수 없다. " if len(told) > 1 else "다음 결정을 따르는 변이가 없다. ") + ", ".join(told)
+    if unsure:
+        out += f". 이 가운데 {', '.join(dict.fromkeys(unsure))} 는 까닭이 아닐 수 있다. 변수 값의 조합이 많아 빼 보지 못했다"
+    return out
 
 
 def _constraint_that_leaves_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> str:
@@ -267,6 +519,7 @@ def _constraint_that_leaves_none(doc: m.SesDocument, ds: Optional[DecisionSet], 
 
 
 INFER_ASSIGNMENTS = 200000         # 정해진 것을 찾아 줄 때 돌아보는 변수 값의 조합의 한도
+CAUSE_ASSIGNMENTS = 5000          # 까닭이 되는 결정을 가리며 돌아보는 변수 값의 조합을 모두 더한 것의 한도
 INFER_STEPS = 200                  # 자리마다 하나씩 채워 갈 때의 걸음 수의 한도
 INFER_OPTIONS = 40                 # 한 선택 지점에서 하나씩 시험해 보는 선택지의 수의 한도
 DEFAULTS_CLASH = ("문서의 기본값을 쓰면 만들 수 있는 변이가 없다. 결정을 따르는 변이는 남아 있으므로, 기본값과 달라야 하는 것을 결정으로 적는다. "
@@ -274,13 +527,13 @@ DEFAULTS_CLASH = ("문서의 기본값을 쓰면 만들 수 있는 변이가 없
 MAYBE_DEFAULTS = ". 문서의 기본값을 쓴 탓일 수 있다"
 
 
-def _family(doc: m.SesDocument, ds: DecisionSet, functions):
+def _family(doc: m.SesDocument, ds: DecisionSet, functions, limit: Optional[int] = None):
     """결정 집합을 따르는 족을 정의 표 위에서 분석한 것. 셀 수 없으면 None."""
     from . import folded
     if any(c.node is not None for c in ds.choose):
         return None
     try:
-        return folded.analyze(doc, functions, ds, max_assignments=INFER_ASSIGNMENTS)
+        return folded.analyze(doc, functions, ds, max_assignments=INFER_ASSIGNMENTS if limit is None else limit)
     except (folded.TooManyAssignments, AlgebraError, AttributeError, TypeError):
         return None
 
@@ -383,16 +636,16 @@ def build(doc: m.SesDocument, ds: Optional[DecisionSet] = None, profile: Profile
             raise Contradiction(f"{asked}{MAYBE_DEFAULTS}") from asked
         except Contradiction:
             pass
-    if fam is None or (fam.variants == 0 and isinstance(asked, Contradiction)):
+    if fam is None:
         raise asked
-    if fam.variants == 0:
-        raise Contradiction("결정을 따르는 변이가 없다. 결정들이 서로 어긋나거나 규칙과 제약에 걸린다")
+    if fam.variants == 0:                                        # 기본값을 쓰지 않아도 막힌다. 까닭도 기본값 없이 찾는다
+        raise Contradiction(why_none(doc, given, functions) or "결정을 따르는 변이가 없다. 결정들이 서로 어긋나거나 규칙과 제약에 걸린다")
     use_defaults = use_defaults and fam.variants > 1
     more = _narrowed(doc, given, fam)                            # 모든 남은 변이가 따르는 결정만 더한다. 족은 그대로다
     budget = INFER_STEPS
     while True:
         try:
-            built = _build(doc, more, profile, functions, use_defaults)
+            built = _build(doc, more, profile, functions, use_defaults, given.choose)
             break
         except Undecided as e:
             # 조립이 물은 자리. 선택지마다 그것을 고른 족을 세어, 변이가 남는 선택지만 남긴다
@@ -416,7 +669,9 @@ def build(doc: m.SesDocument, ds: Optional[DecisionSet] = None, profile: Profile
                  tuple(k for k in built.unused if k in mine))       # 찾아 준 결정이 쓰이지 않았다고 알리지 않는다
 
 
-def _build(doc: m.SesDocument, ds: Optional[DecisionSet], profile: Profile, functions, use_defaults: bool) -> Built:
+def _build(doc: m.SesDocument, ds: Optional[DecisionSet], profile: Profile, functions, use_defaults: bool,
+           mine: Optional[tuple] = None) -> Built:
+    """결정 집합 ds 로 변이 하나를 만든다. mine 은 그 가운데 사람이 적은 결정들이다. 막힌 까닭을 적을 때만 쓴다."""
     ds = ds or DecisionSet()
     _check(doc, ds)
     sigma = _sigma(doc, ds, use_defaults)
@@ -453,7 +708,7 @@ def _build(doc: m.SesDocument, ds: Optional[DecisionSet], profile: Profile, func
                 options = [sp.default]
             if not options:
                 raise Contradiction(f"{'/'.join(cp)}: specialization {sp.name} 에 남는 대안이 없다. "
-                                    + _clash(here, "alternative", ruled, list(sp.alternatives)))
+                                    + _clash(here, "alternative", ruled, list(sp.alternatives), mine))
             if len(options) > 1:
                 raise Undecided(cp, "alternative", sp.name, options)
             sp_path = path + (sp.name,)
@@ -486,49 +741,47 @@ def _build(doc: m.SesDocument, ds: Optional[DecisionSet], profile: Profile, func
         if not cand:
             return
         node = {e.name: y for e, y in owners}
-        wins, pushable = {}, {}
-        place = None                                             # 자리를 가리킨 분해의 결정이 남기는 이름들
-        for e, y in owners:                                      # 분해에 대한 결정: 남길 분해와, 밀려나도 되는가
-            names = {a.name for a in fams[e.name]}
-            wins[e.name], pushable[e.name] = names, True
+        names = {e.name: {a.name for a in fams[e.name]} for e, _ in owners}
+        said: list = []                                          # 분해에 대한 (결정, 그것이 말하는 구성원)들
+        for e, y in owners:
             for c in decisions(e.name, y, cp, "aspect"):
-                want = set(c.aspect)
-                if c.path is not None:                           # 자리의 구성요소에 대한 말이다 (theory.md 정의 15)
-                    place = want if place is None else place & want
-                    continue
-                wins[e.name] = wins[e.name] & want
-                pushable[e.name] = pushable[e.name] and (NO_DECOMPOSITION in want or not (want & names))
+                one = (c, None if c.path is not None else e.name)    # 자리를 가리킨 것은 구성요소에 대한 말이다 (theory.md 정의 15)
+                if one not in said and (one[1] is None or e.name in live):    # 분해가 모두 가려진 구성원에게는 할 말이 없다
+                    said.append(one)
         options = []
-        clashes: list = []
         dec = [(e, a) for e, _, a in cand if a.rule is None or _eval(a.rule, sigma, functions)]
         if not dec:
-            raise Contradiction(f"{'/'.join(cp)}: 분해를 정할 수 없다. 후보 분해 "
+            raise _Stuck(f"{'/'.join(cp)}: 분해를 정할 수 없다. 후보 분해 "
                                 f"{[f'{e.name}/{a.name}' for e, _, a in cand]} 의 규칙이 모두 거짓이다")
         for e, a in dec:
-            if a.name not in wins[e.name] or (place is not None and a.name not in place) or \
-                    not all(pushable[z] for z in live if z != e.name):
+            if not all(_admits(c, of, e.name, a.name, names) for c, of in said):
                 continue
             if isinstance(a, m.Aspect):
                 options.append((e, a, None))
                 continue
             card = a.cardinality
-            if isinstance(card, m.RangeCard) and card.max is None:
-                counts = None                                    # 상한이 없다. 결정이 개수를 정해야 한다
+            here = decisions(e.name, node[e.name], cp, "multi_aspect", a.name)
+            if isinstance(card, m.RangeCard) and (card.max is None or here):
+                # 상한이 없으면 결정이 개수를 정해야 한다. 상한이 있어도 아주 클 수 있으므로 결정이 있으면 거기서 고른다
+                counts = sorted({n for n in here[0].count if n in _Counts(doc, a)}) if here else None
             else:
                 counts = counts_of(a, sigma)
-            given = counts
-            here = decisions(e.name, node[e.name], cp, "multi_aspect", a.name)
             for c in here:
-                counts = [n for n in (c.count if counts is None else counts) if n in c.count and n in _Counts(doc, a)]
+                counts = [n for n in counts if n in c.count]
             if counts is None:
                 raise Undecided(cp, "count", a.name, [f"{card.min} 이상"])
-            if not counts and here:                              # 개수가 어긋났다. 무엇과 무엇이 어긋났는지를 남긴다
-                clashes.append(f"multi-aspect {a.name} 의 개수는 문서와 변수 값으로 {_few(given) if given is not None else _Counts(doc, a)} 인데 "
-                               + ", ".join(f"결정 {_place(c)} 는 {list(c.count)} 를 남긴다" for c in here))
             options += [(e, a, n) for n in counts]
         if not options:
-            raise Contradiction(f"{'/'.join(cp)}: 남는 분해가 없다. " + ("; ".join(clashes) if clashes else
-                                "결정이 분해의 규칙과 어긋난다"))
+            cands = []
+            for e, _, a in cand:
+                multi = isinstance(a, m.MultiAspect)
+                span = multi and isinstance(a.cardinality, m.RangeCard)      # 범위는 늘어놓지 않는다. 아주 클 수 있다
+                cands.append(_Candidate(e.name, a.name, any(a is x for _, x in dec),
+                                        None if not multi else _Counts(doc, a) if span else counts_of(a, sigma)))
+                if multi:
+                    said += [(c, (e.name, a.name)) for c in decisions(e.name, node[e.name], cp, "multi_aspect", a.name)]
+            hid = [(e.name, a.name) for e, y in owners for a in fams[e.name] if hidden(e, y, a.name)]
+            raise Contradiction(f"{'/'.join(cp)}: 남는 분해가 없다. {_no_decomposition(cands, said, names, hid, mine)}")
         if len(options) > 1:
             names = list(dict.fromkeys(a.name for _, a, _ in options))
             if len(names) > 1:

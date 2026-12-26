@@ -321,7 +321,7 @@ def test_a_decision_on_a_decomposition_requires_that_member_to_give_it():
     fam = F.analyze(doc, None, both)
     assert (fam.variants, fam.wellformed) == (1, 1)
     assert ("spec", "R", "s", "E") in fam.live and ("spec", "R", "s", "D") not in fam.live
-    assert ("pushed", "E") in fam.live
+    assert ("pushed", "E", "b") in fam.live
     # 규칙이 모두 거짓이면 분해를 정할 수 없다. 그런 변이만 가려내는 결정
     d = merged({"a": {"parts": ["P"], "rule": {"var": "v", "eq": 1}}}, {"b": {"parts": ["Q"], "rule": {"var": "v", "eq": 1}}})
     d["variables"] = {"v": {"type": "int", "range": [1, 2]}}

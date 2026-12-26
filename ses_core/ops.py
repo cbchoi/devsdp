@@ -67,6 +67,10 @@ NEXT = {
     "declaration": "pack.yaml 을 고친다",
     "document_load": "문서 파일을 고친다. 줄이 어느 정의의 무엇인지 적는다",
     "document_diagnostic": "문서 파일을 고친다. data.address 가 틀린 곳이다",
+    "dead_option": "data.address 는 적격인 변이에 나타나지 않는 선택지이고, 틀린 곳은 그것이 아닐 수 있다. 쓰려던 것이면 그것을 "
+                   "막은 쪽을 고친다. data.in_some_variant 가 참이면 그것을 쓰는 변이가 모두 적격이 아닌 것이므로 family_violation 의 줄이 알리는 "
+                   "곳을 고친다. 거짓이면 제약, 규칙, 선택 규칙, 변수의 값, redefines, 없음 대안 가운데 있다. 쓰지 않을 것이면 지우고, 그것을 이름으로 가리키는 "
+                   "redefines 와 제약도 함께 고친다. 뜻한 것이면 두어도 된다",
     "document_expression": "문서의 식이나 제약을 고친다",
     "document_note": "할 일이 없다",
     "open_choice": "둘 다 뜻한 것이면 두어도 된다. 사례에서 고르려면 choose 에 적는다. 자리 하나에서 고르려면 {path: 자리, aspect: 그 분해} 다. "
@@ -106,8 +110,8 @@ NEXT = {
                  "그 밖에는 choose 에 적는다. data.path 가 자리이고 path 에 그대로 적는다. 그 정의가 놓인 모든 자리를 같이 정하려면 "
                  "at 에 정의의 이름을 적는다. data.group 이 specialization 이나 multi_aspect 의 이름, data.options 가 고를 수 있는 "
                  "것이다. 한 번에 한 곳만 알린다. 남은 선택 지점을 모두 보려면 pack_choices 를 부른다",
-    "contradiction": "결정들이 서로 어긋나거나 규칙과 제약에 걸린다. pack_choices 로 결정을 하나씩 빼며 본다. 글이 문서의 기본값을 "
-                     "말하면 결정을 빼기 전에, 기본값과 달라야 하는 대안이나 변수 값을 결정으로 더해 본다",
+    "contradiction": "결정들이 서로 어긋나거나 규칙과 제약에 걸린다. 글이 결정의 이름을 적었으면 그 가운데 하나를 고치거나 지운다. 까닭이 아닐 수 있다고 "
+                     "적은 것은 뒤로 미룬다. 이름을 적지 않았으면 pack_choices 로 결정을 하나씩 빼며 본다. 글이 문서의 기본값을 말하면 결정을 빼기 전에, 기본값과 달라야 하는 대안이나 변수 값을 결정으로 더해 본다",
     "misfit": "결정이 가리키는 이름을 문서의 것으로 고친다",
     "unused_decision": "그 결정을 지우거나 가리키는 곳을 고친다",
     "defaults_ignored": "할 일이 없다. 조립은 pack_build 로 본다",

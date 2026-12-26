@@ -288,6 +288,21 @@ def test_a_choice_between_members_is_in_the_check_and_in_the_choices(lab):
     assert "family_violation" in {f.get("kind") for f in env["findings"]} and not [f for f in env["findings"] if f.get("kind") == "open_choice"]
 
 
+def test_an_option_that_is_never_used_is_not_called_the_wrong_place(lab):
+    """죽은 선택지의 address 는 쓰이지 않는 선택지이고, 고칠 곳은 다른 데 있을 수 있다. 줄이 그렇게 적는다."""
+    path = os.path.join(lab, "lab", "lab.ses.yaml")
+    edit(path, "    specializations:\n      speed:", "    aspects: {baseDec: {parts: [Tool]}}\n    specializations:\n      speed:")
+    edit(path, "\n  Sink:\n", "\n  Tool: {}\n\n  Sink:\n")
+    for name in ("Fast", "Slow"):
+        edit(path, f"  {name}:\n    extends: Worker\n", f"  {name}:\n    extends: Worker\n    redefines: [baseDec]\n    aspects: {{own{name}: {{parts: [Tool]}}}}\n")
+    env = call("pack_check", {"dir": "lab"}, root=lab)
+    (f,) = [f for f in env["findings"] if f.get("kind") == "dead_option"]
+    assert (f["severity"], f["code"], f["where"]) == ("warning", "P1", "lab.ses.yaml") and "redefines 로 가려져" in f["message"]
+    assert f["data"] == {"diagnostic": "DEAD", "address": "entities/Worker/aspects/baseDec", "owner": "Worker", "choice": "aspect", "group": "",
+                         "option": "baseDec", "in_some_variant": False, "reason": ["hidden"]}
+    assert "틀린 곳은 그것이 아닐 수 있다" in f["next"]
+
+
 def test_build_gives_the_structure_of_one_variant(lab):
     r = call("pack_build", {"dir": "lab", "case": "slow"}, root=lab)["result"]
     assert (r["components"], r["nodes"], r["truncated"], r["variables"]) == (4, 7, False, {})
