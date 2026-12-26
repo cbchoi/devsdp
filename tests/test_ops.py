@@ -199,7 +199,7 @@ def test_a_choice_between_members_is_in_the_check_and_in_the_choices(lab):
          "    aspects: {baseDec: {parts: [Tool]}}\n    specializations:\n      speed:")
     edit(os.path.join(lab, "lab", "lab.ses.yaml"), "\n  Sink:\n", "\n  Tool: {}\n\n  Sink:\n")
     want = {"component": "Worker", "member": "Fast", "own": ["ownDec"], "others": [{"owner": "Worker", "aspect": "baseDec"}],
-            "inherited": True, "places": [], "elsewhere": True, "assignment": {}}
+            "inherited": True, "places": [], "elsewhere": True, "excluded": [], "assignment": {}}
     r = call("pack_choices", {"dir": "lab", "case": "fast"}, root=lab)["result"]
     assert r["variants"]["value"] == 2 and {p["state"] for p in r["points"]} == {"decided"}
     assert r["between_members"] == [want]
@@ -208,6 +208,28 @@ def test_a_choice_between_members_is_in_the_check_and_in_the_choices(lab):
     assert [(f["severity"], f["code"], f["where"]) for f in found] == [("info", "P1", "lab.ses.yaml")]
     assert {k: found[0]["data"][k] for k in want} == want and found[0]["data"]["address"] == "entities/Fast"
     assert "redefines" in found[0]["next"]
+
+    # next 와 formats 가 적은 결정의 꼴이 그대로 받아들여지고 그 선택을 닫는다. member 의 이름으로 물려받은 것을 고를 수는 없다
+    def after(**choice) -> dict:
+        with open(os.path.join(lab, "lab", "some.yaml"), "w", encoding="utf-8") as f:
+            json.dump({"decisions": "1.0", "choose": [{"at": "Worker", "specialization": "speed", "alternative": "Fast"}, choice]}, f)
+        return call("pack_choices", {"dir": "lab", "decisions": "some.yaml"}, root=lab)
+    for choice in ({"at": "Fast", "aspect": "ownDec"}, {"at": "Fast", "aspect": "~"}, {"at": "Worker", "aspect": "baseDec"},
+                   {"path": ["Line", "Worker"], "aspect": "baseDec"}):
+        r = after(**choice)["result"]
+        assert r["variants"]["value"] == 1 and r["between_members"] == [], choice
+    assert not after(at="Fast", aspect="baseDec")["ok"]
+    assert all(form in found[0]["next"] for form in ("{at: data.member, aspect: 그 분해}", "{path: 자리, aspect: 그 분해}", '"~"'))
+    assert '"~"' in call("formats", {}, root=lab)["result"]["shapes"]["decisions.choose"]
+
+    # 이 표는 남은 변이를 모두 본다. 부적격인 변이로만 고를 수 있는 것도 남은 것이다. pack_check 는 적격인 변이만 본다
+    edit(os.path.join(lab, "lab", "lab.ses.yaml"), "\n  Tool: {}\n",
+         "\n  Tool:\n    aspects: {never: {parts: [Bolt], rule: {var: v, eq: 9}}}\n  Bolt: {}\n")
+    edit(os.path.join(lab, "lab", "lab.ses.yaml"), "\nentities:\n", "\nvariables:\n  v: {type: int, range: [1, 1]}\nentities:\n")
+    edit(os.path.join(lab, "lab", "lab.ses.yaml"), "aspects: {baseDec: {parts: [Tool]}}", "aspects: {baseDec: {parts: [Bolt]}}")
+    assert call("pack_choices", {"dir": "lab"}, root=lab)["result"]["between_members"] == [{**want, "assignment": {"v": 1}}]
+    env = call("pack_check", {"dir": "lab"}, root=lab)
+    assert "family_violation" in {f.get("kind") for f in env["findings"]} and not [f for f in env["findings"] if f.get("kind") == "open_choice"]
 
 
 def test_build_gives_the_structure_of_one_variant(lab):

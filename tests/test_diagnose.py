@@ -23,7 +23,7 @@ from ses_core import edit as E  # noqa: E402
 from ses_core.algebra import reduce, sem  # noqa: E402
 from ses_core.decisions import DecisionSet, apply, choice_table, family, split_count  # noqa: E402
 from ses_core.diagnose import (  # noqa: E402
-    PROFILE_CODES, analyze, check_document, effective_kind, provenance, unfolded_size)
+    CORE_ONLY, PROFILE_CODES, analyze, check_document, effective_kind, provenance, unfolded_size)
 from ses_core.edit import MISSING, EditError, Editor, Insert, Ref, Set  # noqa: E402
 from ses_core.extension import violations  # noqa: E402
 from ses_core.profile import load_profile  # noqa: E402
@@ -530,8 +530,9 @@ def test_family_sample_is_not_vacuous():
 
 
 def open_lines(a) -> list:
-    """구성원 사이의 열린 선택의 줄들. 차례까지 견준다."""
-    return [(x.element, x.message, x.related, json.dumps(x.data, sort_keys=True)) for x in a.of("OPEN")]
+    """구성원 사이의 열린 선택의 줄들. 차례까지 견준다. 열거하지 않은 분석은 핵 적격만 보았다고 덧붙인다."""
+    assert all(x.message.endswith(CORE_ONLY) == (a.variants is None) for x in a.of("OPEN"))
+    return [(x.element, x.message.removesuffix(CORE_ONLY), x.related, json.dumps(x.data, sort_keys=True)) for x in a.of("OPEN")]
 
 
 @pytest.mark.parametrize("seed", range(200))
@@ -636,7 +637,7 @@ def test_a_choice_between_an_inherited_and_an_own_decomposition_is_reported():
     [(severity, address, data)] = open_of(pool_document())
     assert (severity, address) == ("info", "entities/Dual")
     assert data == {"component": "Pool", "member": "Dual", "own": ["dualDec"], "others": [{"owner": "Pool", "aspect": "servers"}],
-                    "inherited": True, "places": [], "elsewhere": True, "assignment": {"n": 1}}
+                    "inherited": True, "places": [], "elsewhere": True, "excluded": [], "assignment": {"n": 1}}
     a = analyze(E.from_dict(pool_document()))
     assert not a.errors and not any(p.kind == "aspect" for p in a.table)
     x, = a.of("OPEN")
@@ -664,6 +665,10 @@ def test_a_choice_that_is_closed_is_not_reported(closed):
 
 def test_a_choice_that_is_open_for_some_variable_values_names_one():
     d = pool_document()
+    d["constraints"] = [{"name": "c", "when": {"var": "n", "eq": 1}, "forbid": {"selected": {"path": ["Pool"], "aspect": "dualDec"}}}]
+    [(_, _, data)] = open_of(d)                              # Pool 은 이 자리에만 놓인다. 그 밖의 자리는 없다
+    assert (data["places"], data["elsewhere"], data["excluded"], data["assignment"]) == ([["Pool"]], False, [], {"n": 2})
+    del d["constraints"]
     d["entities"]["Dual"]["aspects"]["dualDec"]["rule"] = {"var": "n", "eq": 2}
     [(_, _, data)] = open_of(d)
     assert data["assignment"] == {"n": 2}
@@ -679,7 +684,7 @@ def test_a_choice_between_siblings_says_that_redefines_cannot_close_it():
     [(_, address, data)] = open_of(d)
     assert address == "entities/A"
     assert data == {"component": "R", "member": "A", "own": ["a", "a2"], "others": [{"owner": "B", "aspect": "b"}],
-                    "inherited": False, "places": [], "elsewhere": True, "assignment": {}}
+                    "inherited": False, "places": [], "elsewhere": True, "excluded": [], "assignment": {}}
     message = analyze(E.from_dict(d)).of("OPEN")[0].message
     assert "redefines 로는 가릴 수 없다" in message and "변수 값의 예" not in message
 
@@ -690,9 +695,9 @@ def test_every_derived_definition_on_a_chain_has_its_own_line():
         "A": {"extends": "R", "aspects": {"a": {"parts": ["P"]}}, "specializations": {"t": {"alternatives": ["B", "C"]}}},
         "B": {"extends": "A", "aspects": {"b": {"parts": ["P"]}}},
         "C": {"extends": "A", "redefines": ["r"], "aspects": {"c": {"parts": ["P"]}}}, "P": {}}}
-    pairs = lambda data: (data["member"], data["own"], [(o["owner"], o["aspect"]) for o in data["others"]])     # noqa: E731
+    pairs = lambda data: (data["component"], data["member"], data["own"], [(o["owner"], o["aspect"]) for o in data["others"]])     # noqa: E731
     assert [pairs(data) for _, _, data in open_of(d)] == [
-        ("A", ["a"], [("R", "r")]), ("B", ["b"], [("R", "r"), ("A", "a")]), ("C", ["c"], [("A", "a")])]
+        ("R", "A", ["a"], [("R", "r")]), ("R", "B", ["b"], [("R", "r"), ("A", "a")]), ("R", "C", ["c"], [("A", "a")])]
 
 
 def test_an_open_choice_counts_only_wellformed_variants():
@@ -725,12 +730,38 @@ def test_named_places_are_looked_at_one_by_one():
     d["name"] = "Line"
     d["entities"]["Line"] = {"root": True, "aspects": {"flow": {"parts": [{"def": "Pool", "alias": "first"}, {"def": "Pool", "alias": "second"}]}}}
     d["constraints"] = [{"name": "c", "forbid": {"selected": {"path": ["Line", "first"], "aspect": "dualDec"}}}]
+    where = lambda data: (data["places"], data["elsewhere"], data["excluded"], data["assignment"])     # noqa: E731
     [(_, address, data)] = open_of(d)
-    assert address == "entities/Dual" and data["places"] == [] and data["elsewhere"] is True
-    d["constraints"][0]["when"] = {"var": "n", "eq": 1}      # n 이 1 일 때만 막는다. 2 이면 첫 풀에서도 열려 있다
-    [(_, _, data)] = open_of(d)
-    assert data["places"] == [["Line", "first"]] and data["elsewhere"] is True and data["assignment"] == {"n": 1}
-    assert "Dual 의 구성요소 (자리 그 밖의 자리, Line/first)에는" in analyze(E.from_dict(d)).of("OPEN")[0].message
+    assert address == "entities/Dual" and where(data) == ([], True, [["Line", "first"]], {"n": 1})
+    assert "Dual 의 구성요소 (Line/first 를 뺀 자리)에는" in analyze(E.from_dict(d)).of("OPEN")[0].message
+    d["constraints"][0]["when"] = {"var": "n", "eq": 1}      # n 이 1 일 때만 막는다. 2 이면 첫 풀에서도 열려 있다. 예가 달라 줄을 나눈다
+    assert [where(data) for _, _, data in open_of(d)] == [
+        ([], True, [["Line", "first"]], {"n": 1}), ([["Line", "first"]], False, [], {"n": 2})]
+    assert "Dual 의 구성요소 (자리 Line/first)에는" in analyze(E.from_dict(d)).of("OPEN")[1].message
+
+
+def test_one_wellformed_variant_leaves_nothing_to_choose():
+    """결합의 위반이 변이를 하나만 남기면 고를 것이 없다. 이름으로 불리지 않은 두 자리가 서로 다른 분해를 골랐어도 그렇다.
+    적격인 변이가 둘 이상이면, 자리마다는 정해졌어도 한데 본 자리들에서 열린 것으로 알린다(13 문서 6.8절)."""
+    port = lambda way, **more: {"direction": way, "type": "J", **more}                                  # noqa: E731
+    out = lambda name: {"parts": [{"def": "K", "alias": "k"}], "couplings": [{"from": f"k.{name}", "to": name}]}     # noqa: E731
+    d = {"ses": "1.0", "name": "R", "port_types": {"J": {"fields": {"id": "int"}}}, "entities": {
+        "R": {"root": True, "aspects": {"main": {                       # x1 은 r 을 가진 P, x2 는 u 를 가진 Q 여야 한다
+            "parts": [{"def": "X", "alias": "x1"}, {"def": "X", "alias": "x2"}, {"def": "S", "alias": "s"}],
+            "couplings": [{"from": "x1.r", "to": "s.a"}, {"from": "x2.u", "to": "s.b"}]}}},
+        "S": {"ports": {"a": port("in"), "b": port("in")}},
+        "X": {"ports": {"p": port("out"), "q": port("out")}, "aspects": {"base": out("p")},
+              "specializations": {"s": {"alternatives": ["Y"]}, "t": {"alternatives": ["P", "Q"]}}},
+        "Y": {"extends": "X", "aspects": {"own": out("q")}},
+        "P": {"extends": "X", "ports": {"p": port("out", required=True), "r": port("out")}},           # base 만 p 를 채운다
+        "Q": {"extends": "X", "ports": {"q": port("out", required=True), "u": port("out")}},           # own 만 q 를 채운다
+        "K": {"ports": {"p": port("out"), "q": port("out")}}}}
+    a = analyze(E.from_dict(d))
+    assert (a.variants, a.wellformed) == (16, 1) and not a.of("OPEN")
+    d["entities"]["S"]["specializations"] = {"k": {"alternatives": ["S1", "S2"]}}
+    d["entities"].update(S1={"extends": "S"}, S2={"extends": "S"})
+    a = analyze(E.from_dict(d))
+    assert (a.variants, a.wellformed) == (32, 2) and [x.address for x in a.of("OPEN")] == ["entities/Y"]
 
 
 def test_limits_and_empty_families():

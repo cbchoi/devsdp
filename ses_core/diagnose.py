@@ -840,14 +840,16 @@ def _core_family(m: Model, doc, functions, result: Analysis, max_assignments: in
                                     path, scope="family", layer="core",
                                     data={"owner": owner, "kind": named, "group": group, "option": option,
                                           "in_some_variant": in_some}))
-    _report_open(m, doc, fam.open_pairs_wf, by_name, diags)
+    _report_open(m, doc, fam.open_pairs_wf, by_name, diags, CORE_ONLY)
     return result
 
 
 def open_pairs(doc, T, variants, domains: Mapping, paths=()) -> dict:
     """구성원 사이의 열린 선택을 변이들에서 구한다. 뜻과 꼴은 folded.Family.open_pairs 와 같다(folded.mutual 의 앞의 글).
 
-    paths 는 따로 볼 자리들이다. 문서의 제약이 이름으로 부른 자리에 더한다.
+    paths 는 따로 볼 자리들이다. 문서의 제약이 이름으로 부른 자리에 더한다. 이름으로 불리지 않은 자리들은 한데 본다.
+    그래서 결합, 속성, 프로파일의 위반이 지운 변이나 펼친 나무의 노드를 가리킨 결정이 있으면, 선택을 묻는 제약이
+    있을 때처럼 두 분해를 고른 변이가 다른 선택에서도 다를 수 있다. folded 는 그런 위반과 그런 결정을 보지 않는다.
     """
     from . import folded
     named = folded.named_places(doc, paths)
@@ -871,18 +873,22 @@ def open_pairs(doc, T, variants, domains: Mapping, paths=()) -> dict:
             owner, dec = next((T.label(y), split_count(a[-1])[0]) for y in below if y in V
                               for a in real_aspects(T, y) if a in V)
             path = component_path(T, q)
-            events |= {("beside", path if path in named else None, (owner, dec), (z, x.name))
-                       for z, x in folded.candidates(doc, chosen(V, q, below)) if z != owner}
+            events.add(("beside", path if path in named else None, (owner, dec),
+                        frozenset((z, x.name) for z, x in folded.candidates(doc, chosen(V, q, below)))))
     pairs: dict = {}
     for _, (sigma, events) in sorted(found.items(), key=lambda f: f[0]):     # 변수 값의 순서로. 첫 예가 folded.analyze 와 같다
         folded.mutual(events, sigma, pairs)
     return pairs
 
 
-def _report_open(m: Model, doc, pairs: dict, by_name: dict, diags: list) -> None:
-    """구성원 사이의 열린 선택을 알린다. 틀린 것이 아니라 고를 것이 남았다는 알림이다."""
+# 한도를 넘어 변이를 열거하지 않고 본 것에 붙이는 글
+CORE_ONLY = ". 핵 적격만 보았다. 결합, 속성, 프로파일의 위반이 지울 선택일 수 있다"
+
+
+def _report_open(m: Model, doc, pairs: dict, by_name: dict, diags: list, scope: str = "") -> None:
+    """구성원 사이의 열린 선택을 알린다. 틀린 것이 아니라 고를 것이 남았다는 알림이다. scope 는 무엇만 보았는가다."""
     from . import folded
-    for c in folded.open_choices(doc, pairs):
+    for c in folded.open_choices(doc, pairs, folded.named_places(doc)):
         element = by_name.get(c.member) or m.root
         mine = ", ".join(c.own)
         theirs = ", ".join(f"{x} ({y})" for y, x in c.others)
@@ -894,6 +900,7 @@ def _report_open(m: Model, doc, pairs: dict, by_name: dict, diags: list) -> None
                     "서로의 바탕이 아니어서 redefines 로는 가릴 수 없다. 규칙이나 결정으로 고른다")
         if c.example:
             text += f". 변수 값의 예: {c.example}"
+        text += scope
         others = tuple(dict.fromkeys(by_name[y] for y, _ in c.others if y in by_name))
         diags.append(Diagnostic("info", "OPEN", text, element, m.address(element), related=others, scope="family", layer="core",
                                 data=open_data(c)))
@@ -904,6 +911,7 @@ def open_data(c) -> dict:
     return {"component": c.component, "member": c.member, "own": list(c.own),
             "others": [{"owner": y, "aspect": x} for y, x in c.others], "inherited": c.inherited,
             "places": [list(p) for p in c.places if p is not None], "elsewhere": None in c.places,
+            "excluded": [list(p) for p in c.excluded],
             "assignment": dict(c.example)}
 
 
@@ -985,5 +993,6 @@ def _family(m: Model, L: Layered, domains: dict, result: Analysis, doc) -> Analy
                                     element or doc_id, m.address(element or doc_id), path, scope="family",
                                     data={"owner": p_core.owner, "kind": p_core.kind, "group": p_core.group,
                                           "option": option, "in_some_variant": in_any}))
-    _report_open(m, doc, open_pairs(doc, T, good, domains), by_name, diags)
+    if len(good) > 1:                                        # 적격인 변이가 하나이면 고를 것이 없다
+        _report_open(m, doc, open_pairs(doc, T, good, domains), by_name, diags)
     return result

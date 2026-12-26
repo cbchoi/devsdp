@@ -294,8 +294,9 @@ def test_check_and_choices_show_a_choice_between_an_inherited_and_an_own_decompo
     first, last = out.splitlines()
     assert code == 0 and first.startswith("info OPEN entities/Dual: Dual 의 구성요소에는 자기 분해 dualDec 와 물려받은 분해 serversMAsp (ServerPool) 가")
     assert last == "변이 28개, 그 가운데 적격 28개"
-    line = "Dual 의 분해와 물려받은 분해{}: 열림. 남은 선택지 dualDec (Dual), serversMAsp (ServerPool)"
-    assert ses("choices", POOL)[1].splitlines()[-1] == line.format("")
+    line = "Dual 의 분해와 물려받은 분해{}: 열림. 남은 선택지 dualDec (Dual), serversMAsp (ServerPool). 변수 값의 예: " \
+        "{{'num_servers': {}, 'policy': 'fifo'}}"
+    assert ses("choices", POOL)[1].splitlines()[-1] == line.format("", 1)
 
     def left(*choose) -> list:
         f = written(tmp_path, "some.yaml", {"decisions": "1.0", "variables": {"num_servers": 2, "policy": "fifo"}, "choose": [
@@ -304,19 +305,52 @@ def test_check_and_choices_show_a_choice_between_an_inherited_and_an_own_decompo
         assert code == 0
         return out.splitlines()
     rows = left()
-    assert rows[0] == "남은 변이 2개" and rows[-1] == line.format("") and sum("열림" in x for x in rows) == 1
+    assert rows[0] == "남은 변이 2개" and rows[-1] == line.format("", 2) and sum("열림" in x for x in rows) == 1
     for at in ({"at": "Dual"}, {"path": ["ProcessingOO", "ServerPool"]}):
         rows = left({**at, "aspect": "dualDec"})
         assert rows[0] == "남은 변이 1개" and not any("열림" in x for x in rows)
     assert left({"at": "Dual", "aspect": "~"})[0] == "남은 변이 1개"
     # 자리를 가리킨 결정이 있으면 그 자리는 따로 본다
     rows = left({"path": ["ProcessingOO", "ServerPool"], "specialization": "poolKind", "alternative": "Dual"})
-    assert rows[-1] == line.format(" (자리 ProcessingOO/ServerPool)")
+    assert rows[-1] == line.format(" (자리 ProcessingOO/ServerPool)", 2)
     # 펼친 나무의 노드를 가리킨 결정이 있으면 족을 펼쳐서 본다. 답은 같다
     node = {"node": ["ProcessingOO"], "aspect": "pipelineDec"}
-    assert left(node)[-1] == line.format("") and left(node, {"at": "Dual", "aspect": "dualDec"})[0] == "남은 변이 1개"
+    assert left(node)[-1] == line.format("", 2) and left(node, {"at": "Dual", "aspect": "dualDec"})[0] == "남은 변이 1개"
+    place = {"path": ["ProcessingOO", "ServerPool"], "specialization": "poolKind", "alternative": "Dual"}
+    assert left(node, place)[-1] == line.format(" (자리 ProcessingOO/ServerPool)", 2)
     f = written(tmp_path, "node.yaml", {"decisions": "1.0", "choose": [node]})
     assert ses("choices", POOL, "--decisions", f, "--max-variants", 5)[1].splitlines()[-1] == "구성원 사이의 열린 선택은 보지 않았다"
+
+
+def test_choices_show_every_remaining_choice_between_members(tmp_path):
+    """형제 사이의 선택에는 다른 쪽 정의의 이름을 적는다. 부적격인 변이로만 고를 수 있는 것도 남은 것이다. check 는 그것을 알리지 않는다."""
+    part = {"parts": ["P"]}
+    never = {"parts": ["P"], "rule": {"var": "n", "eq": 9}}
+    f = written(tmp_path, "siblings.ses.yaml", {"ses": "1.0", "name": "R", "variables": {"n": {"type": "int", "range": [1, 1]}}, "entities": {
+        "R": {"root": True, "specializations": {"s": {"alternatives": ["Z"]}, "t": {"alternatives": ["B"]}}},
+        "Z": {"extends": "R", "aspects": {"z": part}}, "B": {"extends": "R", "aspects": {"b": {"parts": ["X"]}}},
+        "X": {"aspects": {"x": never}}, "P": {}}})
+    line = "Z 와 B 의 분해{}: 열림. 남은 선택지 z (Z), b (B). 변수 값의 예: {{'n': 1}}"
+    assert ses("choices", f)[1].splitlines()[-1] == line.format("")      # b 의 부분 X 는 분해를 정할 수 없다. 그 변이는 부적격이지만 남아 있다
+    node = written(tmp_path, "node.yaml", {"decisions": "1.0", "choose": [{"node": ["R"], "specialization": "t", "alternative": "B"}]})
+    assert ses("choices", f, "--decisions", node)[1].splitlines()[-1] == line.format(" (자리 R)")
+    assert "OPEN" not in ses("check", f)[1] and "OPEN" not in ses("check", f, "--max-variants", 0)[1]
+
+
+def test_choices_say_which_places_a_line_does_not_speak_of(tmp_path):
+    """자리를 가리킨 결정이 그 자리의 선택을 닫으면, 남은 줄은 그 자리를 뺀 자리의 것이다. 두 길이 같은 글을 낸다."""
+    part = {"parts": ["P"]}
+    f = written(tmp_path, "line.ses.yaml", {"ses": "1.0", "name": "Line", "entities": {
+        "Line": {"root": True, "aspects": {"flow": {"parts": [{"def": "Pool", "alias": "first"}, {"def": "Pool", "alias": "second"}]}}},
+        "Pool": {"aspects": {"rep": part}, "specializations": {"kind": {"alternatives": ["Dual"]}}},
+        "Dual": {"extends": "Pool", "aspects": {"dual": part}}, "P": {}}})
+    line = "Dual 의 분해와 물려받은 분해{}: 열림. 남은 선택지 dual (Dual), rep (Pool)"
+    assert ses("choices", f)[1].splitlines()[-1] == line.format("")
+    at_first = {"path": ["Line", "first"], "aspect": "dual"}
+    for choose in ([at_first], [at_first, {"node": ["Line"], "aspect": "flow"}]):
+        ds = written(tmp_path, "some.yaml", {"decisions": "1.0", "choose": choose})
+        rows = ses("choices", f, "--decisions", ds)[1].splitlines()
+        assert rows[0] == "남은 변이 2개" and rows[-1] == line.format(" (Line/first 를 뺀 자리)")
 
 
 def test_the_module_can_be_run_as_a_program():

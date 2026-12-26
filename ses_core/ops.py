@@ -69,8 +69,10 @@ NEXT = {
     "document_diagnostic": "문서 파일을 고친다. data.address 가 틀린 곳이다",
     "document_expression": "문서의 식이나 제약을 고친다",
     "document_note": "할 일이 없다",
-    "open_choice": "둘 다 뜻한 것이면 두어도 된다. 사례의 결정이나 문서의 규칙으로 고른다. 물려받지 않으려던 것이면 data.inherited 가 "
-                   "참일 때 data.member 의 redefines 에 data.others 의 aspect 를 적는다",
+    "open_choice": "둘 다 뜻한 것이면 두어도 된다. 사례에서 고르려면 choose 에 적는다. data.own 의 것을 남기려면 {at: data.member, "
+                   "aspect: 그 분해}, data.others 의 것을 남기려면 {path: 자리, aspect: 그 분해} 다. data.member 의 것을 모두 물리려면 "
+                   "{at: data.member, aspect: \"~\"} 다. 같은 component 의 줄은 한 번의 선택일 수 있으므로 하나를 적고 pack_choices 를 "
+                   "다시 부른다. 물려받지 않으려던 것이면 data.inherited 가 참일 때 data.member 의 redefines 에 data.others 의 aspect 를 적는다",
     "family_violation": "사례가 그 변이를 고르지 않으면 두어도 된다. 족 전체를 맞추려면 문서의 결합이나 규칙을 고친다",
     "family_unbounded": "족의 검사를 받으려면 문서의 cardinality 에 max 를 적는다",
     "no_wellformed_variant": "문서의 결합이나 규칙을 고친다. family_violation 의 줄이 어긋난 곳을 알린다",
@@ -533,7 +535,7 @@ def _pack_choices(root: str, args: dict) -> tuple:
         if len(options) > OPTIONS_LIMIT:
             point["truncated"] = True
         points.append(point)
-    between = [open_data(c) for c in folded.open_choices(doc, fam.open_pairs)]
+    between = [open_data(c) for c in folded.open_choices(doc, fam.open_pairs, fam.named)]
     if not fam.variants:
         why = direct.why_none(doc, ds, functions)                # 어느 자리에서 무엇이 어긋나는가
         say("error", "P4" if ds is not None else "P1", where, "남은 변이가 없다" + (f". {why}" if why else ""),
@@ -728,7 +730,9 @@ SHAPES = {
     "decisions.variables": "{변수: 값}",
     "decisions.choose": "목록. {at: 정의, specialization: 이름, alternative: 대안} 은 그 정의가 놓인 모든 자리에, "
                         "{path: [뿌리, 부분, 복제본], specialization: 이름, alternative: 대안} 은 그 자리 하나에 적용된다. at 과 path 는 "
-                        "둘 다 적용되고 서로 덮지 않는다. 개수는 {at: 정의, multi_aspect: 이름, count: 수}, 분해는 {at: 정의, aspect: 이름}",
+                        "둘 다 적용되고 서로 덮지 않는다. 개수는 {at: 정의, multi_aspect: 이름, count: 수}, 분해는 {at: 정의, aspect: 이름}. "
+                        "분해의 at 은 그 분해를 적은 정의이고, 그 정의는 후보를 가진 모든 자리에서 그 분해를 낸다. 이름 \"~\" 는 그 정의가 "
+                        "분해를 내지 않는다는 뜻이다",
     "decisions.set": "목록. {at: 정의, attribute: 속성, value: 값} 또는 {path: [뿌리, 부분, 복제본], attribute: 속성, value: 값}. "
                      "같은 속성이면 path 의 값이 그 자리에서 쓰인다. 대안이 가진 속성은 대안의 이름으로 적는다",
     "decisions.target": "문서의 name",
@@ -820,7 +824,8 @@ OPERATIONS = {op.name: op for op in (
         "remaining_count, options, options_count). state 는 open, decided, decided_per_place, none_left 가운데 하나. "
         "표는 정의마다 한 줄이다. decided_per_place 는 변이가 하나로 정해졌고 그 정의가 놓인 자리마다 다른 것을 골랐다는 뜻이다. "
         "between_members(서로 다른 정의의 분해가 함께 남아 하나를 골라야 하는 곳마다 component, member, own, others, inherited, "
-        "places, elsewhere, assignment). points 가 모두 정해졌어도 이것이 남으면 변이가 여럿이다",
+        "places, elsewhere, excluded, assignment). points 가 모두 정해졌어도 이것이 남으면 변이가 여럿이다. 같은 component 의 "
+        "줄은 한 번의 선택일 수 있으므로 하나를 정하고 다시 부른다",
         False, _pack_choices),
     Operation(
         "pack_build",

@@ -17,7 +17,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 
-from bounded_check import has_selected, open_in, seen_in, swaps_in  # noqa: E402
+from bounded_check import asked_places, has_selected, open_in, rows_problem, seen_in, swaps_in  # noqa: E402
 from test_parity import decorated, redefined, with_paths  # noqa: E402
 
 from ses_core import classic, load_ses_dict  # noqa: E402
@@ -156,11 +156,11 @@ def test_family_analysis_sees_what_enumeration_sees(seed):
     STATS["root_gone_docs"] += F.ROOT_GONE in fam.examples
 
 
-@pytest.mark.parametrize("seed", range(400))
-def test_open_choices_between_members_are_what_enumeration_sees(seed):
-    """구성원 사이의 열린 선택. 뜻을 글자 그대로 열거한 것과 같고, 선택을 묻는 제약이 없으면 그 분해만 다른 두 변이가
-    있는 쌍들과 같다. 적어 둔 변수 값에서 정말로 두 분해가 다 쓰인다."""
-    d, doc, functions = sample(seed)
+def compare_open(doc, functions=None) -> list:
+    """구성원 사이의 열린 선택을, 뜻을 글자 그대로 열거한 것과 견주고 적격인 쪽의 줄들을 낸다.
+
+    선택을 묻는 제약이 없으면 그 분해만 다른 두 변이가 있는 쌍들과도 같다. 적어 둔 변수 값에서 정말로 두 분해가 다 쓰인다.
+    """
     s = F.Semantics(doc, functions)
     listed = [(sigma, kappa) for sigma, kappa in s.variants()]
     good = [(sigma, kappa) for sigma, kappa in listed if s.well_formed(kappa)]
@@ -173,18 +173,103 @@ def test_open_choices_between_members_are_what_enumeration_sees(seed):
         for pair, sigma in pairs.items():
             assert pair in open_in(doc, s, [v for v in variants if v[0] == sigma])
         STATS["open_wider_than_swaps"] += swaps != want
-    # 쌍들을 모은 줄들이 쌍을 빠뜨리지도 더하지도 않는다
-    rows = F.open_choices(doc, fam.open_pairs_wf)
-    got = {(p, *sorted(((c.member, own), other))) for c in rows for p in c.places for own in c.own for other in c.others}
-    assert got >= set(fam.open_pairs_wf)
+        # 쌍들을 모은 줄들이 쌍과 그 변수 값을 빠뜨리지도 더하지도 않는다
+        assert not rows_problem(doc, s, F.open_choices(doc, pairs, fam.named), pairs, asked_places(doc), variants)
+    rows = F.open_choices(doc, fam.open_pairs_wf, fam.named)
     for c in rows:
         assert c.inherited == all(is_base(doc, y, c.member) for y, _ in c.others)
         assert is_base(doc, c.component, c.member) or c.component == c.member
-        assert any(pair in open_in(doc, s, [v for v in good if v[0] == c.example]) for pair in fam.open_pairs_wf)
         STATS["open_inherited" if c.inherited else "open_siblings"] += 1
         STATS["open_named_place"] += any(p is not None for p in c.places)
+        STATS["open_excluded"] += bool(c.excluded)
     STATS["docs_with_open"] += bool(rows)
     STATS["open_only_ill"] += len(set(fam.open_pairs) - set(fam.open_pairs_wf))
+    return rows
+
+
+@pytest.mark.parametrize("seed", range(400))
+def test_open_choices_between_members_are_what_enumeration_sees(seed):
+    _, doc, functions = sample(seed)
+    compare_open(doc, functions)
+
+
+def leaf(*names) -> dict:
+    """부분 하나짜리 aspect 들."""
+    return {name: {"parts": ["P"]} for name in names}
+
+
+def at_value(v: int, *names) -> dict:
+    """변수 n 이 v 일 때만 쓰는 aspect 들."""
+    return {name: {"parts": ["P"], "rule": {"var": "n", "eq": v}} for name in names}
+
+
+def line_of(*parts) -> dict:
+    """Pool 을 여러 자리에 놓은 문서. Pool 의 대안 Dual 이 물려받은 rep 옆에 자기 분해 dual 을 가진다."""
+    return {"ses": "1.0", "name": "Line", "variables": {"n": {"type": "int", "range": [1, 2]}}, "entities": {
+        "Line": {"root": True, "aspects": {"flow": {"parts": [{"def": "Pool", "alias": p} for p in parts]}}},
+        "Pool": {"aspects": leaf("rep"), "specializations": {"kind": {"alternatives": ["Dual"]}}},
+        "Dual": {"extends": "Pool", "aspects": leaf("dual")}, "P": {}}}
+
+
+def no_dual(at: str, **when) -> dict:
+    return {"name": f"no_{at}", "forbid": {"selected": {"path": ["Line", at], "aspect": "dual"}}, **when}
+
+
+def test_open_choices_split_into_lines_that_are_true_as_they_stand():
+    """무작위 표본에 드문 모양들. 줄에 든 것은 어느 둘을 잡아도 적어 둔 변수 값과 자리에서 함께 남는다."""
+    def rows(d: dict) -> list:
+        return [(c.component, c.member, c.own, c.others, c.places, c.excluded, c.example) for c in compare_open(load_ses_dict(d))]
+
+    # 형제. 이름의 차례가 아니라 문서에 적힌 차례로 앞의 것이 member 다
+    siblings = {"ses": "1.0", "name": "R", "entities": {
+        "R": {"root": True, "specializations": {"s": {"alternatives": ["Z"]}, "t": {"alternatives": ["B", "C"]}}},
+        "Z": {"extends": "R", "aspects": leaf("z2", "z")}, "B": {"extends": "R", "aspects": leaf("b")}, "C": {"extends": "R"}, "P": {}}}
+    assert rows(siblings) == [("R", "Z", ("z2", "z"), (("B", "b"),), (None,), (), {})]
+    # 변수 값마다 다른 둘이 남는다. x 와 r2, y 와 r1 은 함께 남지 않으므로 한 줄에 적지 않는다
+    ruled = {"ses": "1.0", "name": "R", "variables": {"n": {"type": "int", "range": [1, 2]}}, "entities": {
+        "R": {"root": True, "aspects": {**at_value(2, "r2"), **at_value(1, "r1")}, "specializations": {"s": {"alternatives": ["A"]}}},
+        "A": {"extends": "R", "aspects": {**at_value(2, "y"), **at_value(1, "x")}}, "P": {}}}
+    assert rows(ruled) == [("R", "A", ("x",), (("R", "r1"),), (None,), (), {"n": 1}), ("R", "A", ("y",), (("R", "r2"),), (None,), (), {"n": 2})]
+    # 같은 변수 값에서도 짝마다 남는 자리가 다르면 나눈다. 규칙이 없는 z 는 두 값 모두에서 남지만 첫 값의 줄에 든다
+    ruled["entities"]["A"]["aspects"] = {**at_value(2, "y"), **leaf("z")}
+    assert rows(ruled) == [("R", "A", ("z",), (("R", "r1"),), (None,), (), {"n": 1}), ("R", "A", ("y", "z"), (("R", "r2"),), (None,), (), {"n": 2})]
+    # 변수가 없어도 짝이 다르면 나눈다. 아래의 대안이 저마다 다른 것을 가려 a1 과 r2, a2 와 r1 은 함께 후보가 되지 못한다
+    hiding = {"ses": "1.0", "name": "R", "entities": {
+        "R": {"root": True, "aspects": leaf("r1", "r2"), "specializations": {"s": {"alternatives": ["A"]}}},
+        "A": {"extends": "R", "aspects": leaf("a1", "a2"), "specializations": {"t": {"alternatives": ["B", "C"]}}},
+        "B": {"extends": "A", "redefines": ["a2", "r2"]}, "C": {"extends": "A", "redefines": ["a1", "r1"]}, "P": {}}}
+    assert rows(hiding) == [("R", "A", (f"a{i}",), (("R", f"r{i}"),), (None,), (), {}) for i in (1, 2)]
+    # 이름으로 불린 자리. 닫힌 자리는 뺀 자리로 적고, 변수 값의 예가 다른 자리는 다른 줄에 적는다. Line 은 Pool 이 놓이는 자리가 아니다
+    d = line_of("c", "b", "a", "z")
+    d["constraints"] = [no_dual("b"), no_dual("c", when={"var": "n", "eq": 1}), no_dual("a", when={"var": "n", "eq": 9})]
+    row = ("Pool", "Dual", ("dual",), (("Pool", "rep"),))
+    a, b, c = (("Line", x) for x in "abc")
+    assert rows(d) == [(*row, (None, a), (b, c), {"n": 1}), (*row, (c,), (), {"n": 2})]
+    texts = [c.where() for c in compare_open(load_ses_dict(d))]
+    assert texts == [" (Line/b, Line/c 를 뺀 자리)", " (자리 Line/c)"]
+    # 모든 자리에서 열려 있으면 자리를 적지 않는다. 자리가 많으면 앞의 다섯만 글에 적고 자료에는 모두 둔다
+    d["constraints"] = [no_dual("a", when={"var": "n", "eq": 9})]
+    assert [c.where() for c in compare_open(load_ses_dict(d))] == [""]
+    many = line_of(*"gfedcba")
+    many["constraints"] = [no_dual(x, when={"var": "n", "eq": 9}) for x in "fedcbag"]
+    [only] = compare_open(load_ses_dict(many))
+    assert only.places == tuple(("Line", x) for x in "abcdefg") and only.where() == " (자리 Line/a, Line/b, Line/c, Line/d, Line/e 외 2곳)"
+    assert STATS["open_siblings"] and STATS["open_excluded"]
+
+
+def test_an_open_choice_can_be_tied_to_another_choice():
+    """선택을 묻는 제약이 있으면 두 분해를 고른 변이가 다른 선택에서도 다를 수 있다. 그래도 하나를 골라야 하는 것은 같다."""
+    d = line_of("p")
+    d["entities"]["Line"]["aspects"]["flow"]["parts"].append("K")
+    d["entities"].update(K={"specializations": {"k": {"alternatives": ["X", "Y"]}}}, X={"extends": "K"}, Y={"extends": "K"})
+    d["constraints"] = [{"name": x, "when": {"selected": y}, "require": {"selected": f"K/k={z}"}}
+                        for x, y, z in (("one", {"at": "Dual", "aspect": "dual"}, "X"), ("two", {"at": "Pool", "aspect": "rep"}, "Y"))]
+    doc = load_ses_dict(d)
+    [row] = compare_open(doc)
+    assert (row.own, row.others, row.places) == (("dual",), (("Pool", "rep"),), (None,))
+    s = F.Semantics(doc)
+    listed = list(s.variants())
+    assert len(listed) == 4 and open_in(doc, s, listed) and not swaps_in(doc, s, listed)      # 변수 값마다 둘
 
 
 def is_base(doc, y: str, z: str) -> bool:
@@ -560,3 +645,4 @@ def test_folded_samples_are_not_vacuous():
     assert STATS["counted"] >= 3000 and STATS["docs_with_selected"] >= 200 and STATS["docs_with_paths"] >= 60, STATS
     assert STATS["models"] >= 1500 and STATS["docs_with_hidden"] >= 5 and STATS["clusters"] >= 2000, STATS
     assert STATS["docs_with_dead"] >= 100 and STATS["dead_but_in_some_variant"] >= 20 and STATS["stuck_places"] >= 15, STATS
+    assert STATS["open_inherited"] >= 60 and STATS["docs_with_open"] >= 45 and STATS["open_named_place"] >= 5, STATS

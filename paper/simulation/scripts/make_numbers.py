@@ -110,12 +110,15 @@ def macros() -> dict:
     e3 = load("e3_scale.json")
     if e3:
         out["EthreeLimit"] = f"{e3['limit_s']:.0f}"
+        out["EthreeRuns"] = thousands(e3["runs"])
         for shape, key in (("pool", "Pool"), ("chain", "Chain")):
             rows = [r for r in e3["rows"] if r["shape"] == shape]
             big = rows[-1]
             out[f"Ethree{key}Max"] = thousands(big["size"])
             out[f"Ethree{key}MaxDigits"] = thousands(big["family"]["digits"])
             out[f"Ethree{key}MaxSeconds"] = f"{big['family']['seconds']:.2f}"
+            out[f"Ethree{key}MaxSecondsLow"] = f"{big['family']['seconds_min']:.2f}"
+            out[f"Ethree{key}MaxSecondsHigh"] = f"{big['family']['seconds_max']:.2f}"
             out[f"Ethree{key}MaxMB"] = f"{big['family']['peak_mb']:.1f}"
             done = [r for r in rows if isinstance(r["enumeration"], dict) and "seconds" in r["enumeration"]]
             cut = [r for r in rows if isinstance(r["enumeration"], dict) and "stopped" in r["enumeration"]]

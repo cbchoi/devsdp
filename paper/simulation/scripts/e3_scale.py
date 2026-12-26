@@ -8,8 +8,8 @@
 
 판정은 편집기의 진단(diagnose.analyze)이 정의 표 위의 길로 내는 것이다. max_nodes=0 으로 그 길을 고정한다.
 작은 문서에서 진단은 원래 펼친 나무를 먼저 만들므로, 고정하지 않으면 작은 크기에서 오히려 느리게 잰다.
-시간은 세 번 재어 중앙값을 적는다. 변이 수, 핵 적격 변이 수,
-분해를 정하지 못하는 곳(K1), 죽은 선택지(DEAD). 열거하는 쪽은 펼친 나무의 변이를 모두 늘어놓고 핵 적격을
+시간은 열한 번 재어 중앙값, 가장 짧은 것, 가장 긴 것을 적는다. 진단은 변이 수, 핵 적격 변이 수, 분해를 정하지
+못하는 곳(K1), 죽은 선택지(DEAD), 구성원 사이의 열린 선택(OPEN)을 낸다. 열거하는 쪽은 펼친 나무의 변이를 모두 늘어놓고 핵 적격을
 본다. 열거는 한 점에 LIMIT 초를 넘기면 그 뒤의 크기를 돌리지 않는다.
 
 쓰는 법: python paper/simulation/scripts/e3_scale.py   (결과: results/e3_scale.json)
@@ -33,6 +33,7 @@ sys.path.insert(0, ROOT)
 
 OUT = os.path.join(ROOT, "paper", "simulation", "results")
 LIMIT = 60.0
+RUNS = 11
 MEMORY = 3 * 2 ** 30
 POOL_N = [1, 2, 3, 4, 5, 6, 10, 30, 100, 300, 1000, 3000, 10000]
 CHAIN_D = [1, 2, 3, 4, 5, 6, 8, 10, 20, 40, 80, 160, 320]
@@ -69,12 +70,12 @@ def family_level(d: dict) -> dict:
     from ses_core import edit as E
     from ses_core.diagnose import analyze
     times = []
-    for _ in range(3):
+    for _ in range(RUNS):
         gc.collect()
         started = time.perf_counter()
         a = analyze(E.from_dict(d), max_nodes=0)
         times.append(time.perf_counter() - started)
-    seconds = sorted(times)[1]
+    times.sort()
     gc.collect()
     tracemalloc.start()
     analyze(E.from_dict(d), max_nodes=0)
@@ -84,10 +85,10 @@ def family_level(d: dict) -> dict:
     core = a.core
     text = str(core.variants)
     short = text if len(text) <= 60 else f"{text[:6]}...({len(text)} digits)"   # 큰 수는 앞자리와 자리 수만 남긴다
-    return {"seconds": seconds, "peak_mb": peak / 2 ** 20, "variants": short,
+    return {"seconds": times[RUNS // 2], "seconds_min": times[0], "seconds_max": times[-1], "peak_mb": peak / 2 ** 20, "variants": short,
             "digits": len(text), "wellformed": str(core.wellformed) if len(text) <= 60 else None,
             "wellformed_equals_variants": core.wellformed == core.variants,
-            "k1": len(a.of("K1")), "dead": len(a.of("DEAD"))}
+            "k1": len(a.of("K1")), "dead": len(a.of("DEAD")), "open": len(a.of("OPEN"))}
 
 
 def _enumerate(d: dict, q) -> None:
@@ -160,7 +161,7 @@ def main() -> int:
     rows = run("pool", POOL_N, pool) + run("chain", CHAIN_D, chain)
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "e3_scale.json"), "w") as f:
-        json.dump({"limit_s": LIMIT, "python": platform.python_version(), "machine": platform.machine(),
+        json.dump({"limit_s": LIMIT, "runs": RUNS, "python": platform.python_version(), "machine": platform.machine(),
                    "cpus": os.cpu_count(), "rows": rows}, f, indent=1)
     return 0
 

@@ -984,15 +984,16 @@ class Evaluator:
                 # 분해를 정하지 못한다. 분해를 내야 하는 구성원이 있거나 자리의 결정이 금하면 무게 0 이다
                 stuck_ok = ambiguous and not bound and (limit is None or limit.stuck_ok(pos))
                 body = self.ill(("stuck", d, tuple(owners))) if stuck_ok else {}
-                rivals = dec if self.live and len({y for y, _ in dec}) > 1 else ()
-                self.contested = self.contested or bool(rivals)
+                # 서로 다른 구성원의 분해가 함께 Dec 에 들었으면 그 Dec 다. 열린 선택(open_pairs)을 찾는 데 쓴다
+                rivals = frozenset((y, x.name) for y, x in dec) if self.live and len({y for y, _ in dec}) > 1 else None
+                self.contested = self.contested or rivals is not None
                 place = pos if pos in self.focus else None
                 for y, x in dec:
                     if limit and (any(z != y for z in bound) or not limit.give_ok(pos, y, x.name)):
                         continue                         # 결정이 금한 분해: 무게 0
                     pushed = [("pushed", z) for z in owners if z != y] if self.live else ()   # 분해를 내지 않은 주인들
-                    # 이 분해를 냈을 때 함께 Dec 에 있던 다른 구성원의 분해들. 열린 선택(open_pairs)을 찾는 데 쓴다
-                    pushed = [*pushed, *(("beside", place, (y, x.name), (z, w.name)) for z, w in rivals if z != y)]
+                    if rivals is not None:                   # 쌍마다 적으면 일의 수가 분해의 수의 제곱이 된다. Dec 를 통째로 적는다
+                        pushed = [*pushed, ("beside", place, (y, x.name), rivals)]
                     if isinstance(x, m.Aspect):
                         inner = self.one
                         for part in x.parts:
@@ -1157,6 +1158,7 @@ class Family:
     examples: dict                    # 부적격의 원인(ROOT_GONE 또는 ("stuck", 정의, 주인들))에서 그것이 일어난 변수 값 하나로
     open_pairs: dict = field(default_factory=dict)       # 서로 다른 구성원의 분해 둘이 함께 남은 곳. mutual 의 꼴
     open_pairs_wf: dict = field(default_factory=dict)    # 핵 적격인 변이만 보았을 때의 그것
+    named: frozenset = frozenset()                       # 그때 따로 본 자리들(named_places)
 
     def dead(self, doc: m.SesDocument) -> list:
         """핵 적격인 변이에 나타나지 않는 선택지: (종류, 정의, 묶음, 선택지, 어떤 변이에는 나타나는가)."""
@@ -1207,7 +1209,8 @@ def analyze(doc: m.SesDocument, functions=None, decisions=None, max_assignments:
                     values[name][1].add(v)
         mutual(beside, sigma, pairs)
         mutual(beside_wf, sigma, pairs_wf)
-    return Family(assignments, variants, wellformed, frozenset(live), frozenset(live_wf), values, examples, pairs, pairs_wf)
+    return Family(assignments, variants, wellformed, frozenset(live), frozenset(live_wf), values, examples, pairs, pairs_wf,
+                  frozenset(ev.focus))
 
 
 # ---------------------------------------------------------------------------
@@ -1226,40 +1229,53 @@ def analyze(doc: m.SesDocument, functions=None, decisions=None, max_assignments:
 # ---------------------------------------------------------------------------
 
 def mutual(beside: set, sigma: dict, into: dict) -> None:
-    """한 변수 값에서 일어난 ("beside", 자리, 낸 것, 함께 있던 것)들에서, 양쪽이 다 일어난 쌍을 into 에 적는다.
+    """한 변수 값에서 일어난 ("beside", 자리, 낸 것, 그때의 Dec)들에서, 양쪽이 다 일어난 쌍을 into 에 적는다.
 
+    Dec 는 (구성원, 분해)들의 집합이다. 후보들의 집합을 주어도 같다. 규칙이 거짓인 후보는 낸 것이 되지 못하기 때문이다.
     열쇠는 (자리 또는 None, (구성원, 분해), (구성원, 분해))이고 앞의 것이 글자의 순서로 앞선다. 값은 그 일이 있는
     첫 변수 값이다.
     """
-    for _, place, a, b in beside:
-        if a < b and ("beside", place, b, a) in beside:
-            into.setdefault((place, a, b), dict(sigma))
+    near: dict = {}                                  # (자리, 낸 것)에서 그때 함께 Dec 에 있던 것들로
+    for _, place, a, dec in beside:
+        near.setdefault((place, a), set()).update(dec)
+    for (place, a), others in near.items():
+        for b in others:
+            if a[0] != b[0] and a < b and a in near.get((place, b), ()):
+                into.setdefault((place, a, b), dict(sigma))
 
 
 @dataclass(frozen=True)
 class OpenChoice:
-    """함께 남아 하나를 골라야 하는, 구성원 둘의 분해."""
+    """함께 남아 하나를 골라야 하는, 구성원 둘의 분해. 한 줄에 든 own 의 것과 others 의 것은 어느 둘을 잡아도
+    example 의 변수 값에서, places 의 모든 자리에서 열려 있다."""
     component: str                    # 놓인 정의. 두 구성원이 이 정의의 구성요소에서 합쳐진다
     member: str                       # 물려받은 쪽의 정의. 형제이면 문서에 먼저 적힌 쪽
     own: tuple                        # 그 정의가 적은 분해들
     others: tuple                     # ((다른 구성원, 분해), ...)
     inherited: bool                   # 다른 구성원이 모두 member 의 바탕인가. 아니면 서로 다른 specialization 의 대안들이다
     places: tuple                     # 이름으로 불린 자리들. None 은 그 밖의 자리 전부다
+    excluded: tuple                   # places 에 None 이 있을 때, component 가 놓일 수 있으나 이 줄이 말하지 않는 자리들
     example: dict                     # 그 일이 있는 변수 값 하나
 
     def where(self) -> str:
-        """어느 자리인지를 적은 글. 자리를 가를 까닭이 없었으면 빈 글이다."""
-        if self.places == (None,):
-            return ""
-        names = ["그 밖의 자리" if p is None else "/".join(p) for p in self.places]
-        return f" (자리 {', '.join(names[:5])}{f' 외 {len(names) - 5}곳' if len(names) > 5 else ''})"
+        """어느 자리인지를 적은 글. component 가 놓이는 자리 모두이면 빈 글이다."""
+        def few(paths) -> str:
+            return ", ".join("/".join(p) for p in paths[:5]) + (f" 외 {len(paths) - 5}곳" if len(paths) > 5 else "")
+
+        if None not in self.places:
+            return f" (자리 {few(self.places)})"
+        return f" ({few(self.excluded)} 를 뺀 자리)" if self.excluded else ""
 
 
-def open_choices(doc: m.SesDocument, pairs: dict) -> list:
-    """쌍들(Family.open_pairs)을 사람이 볼 줄로 모은다. 물려받은 것은 파생 정의마다, 형제는 두 정의마다 모은다."""
+def open_choices(doc: m.SesDocument, pairs: dict, named) -> list:
+    """쌍들(Family.open_pairs)을 사람이 볼 줄로 모은다. named 는 그 쌍들을 구할 때 따로 본 자리들(named_places)이다.
+
+    물려받은 것은 파생 정의마다, 형제는 두 정의마다 모은다. 적어 둔 변수 값이 다르거나, own 과 others 의 짝 가운데
+    열려 있지 않은 것이 있으면 줄을 나눈다. 그래서 줄이 말하는 쌍은 주어진 쌍과 꼭 같다.
+    """
     ents = doc.entities
     order = {name: i for i, name in enumerate(ents)}
-    rank = {(name, x.name): i for name, e in ents.items() for i, x in enumerate(decompositions(e))}
+    rank = {(name, x.name): (order[name], i) for name, e in ents.items() for i, x in enumerate(decompositions(e))}
 
     def bases(name: str) -> list:
         out = []
@@ -1268,28 +1284,39 @@ def open_choices(doc: m.SesDocument, pairs: dict) -> list:
             out.append(name)
         return out
 
-    def by_text(a: tuple) -> tuple:
-        return order[a[0]], rank[a]
-
-    groups: dict = {}                                # (자리, 정의, 형제이면 다른 정의)에서 ((자기 것, 다른 것), 변수 값)들로
+    turn: dict = {}                                  # 변수 값에서 그 차례로. 쌍들은 변수 값의 차례로 들어 있다
+    groups: dict = {}                                # (정의, 형제이면 다른 정의, 자리, 변수 값의 차례)에서 (자기 것에서 다른 것들로)로
     for (place, a, b), sigma in pairs.items():
         if a[0] in bases(b[0]):
             a, b = b, a
         kin = b[0] in bases(a[0])
         if not kin and order[b[0]] < order[a[0]]:
             a, b = b, a
-        groups.setdefault((place, a[0], None if kin else b[0]), []).append((a, b, sigma))
-    rows: dict = {}
-    for (place, member, other), found in groups.items():
-        found.sort(key=lambda f: (by_text(f[0]), by_text(f[1])))
-        own = tuple(dict.fromkeys(a[1] for a, _, _ in found))
-        others = tuple(sorted({b for _, b, _ in found}, key=by_text))
-        rows.setdefault((member, other, own, others), []).append((place, found[0][2]))
+        n = turn.setdefault(tuple(sigma.items()), len(turn))
+        groups.setdefault((a[0], None if kin else b[0], place, n), {}).setdefault(a, set()).add(b)
+    rows: dict = {}                                  # 줄에서 그것이 선 자리들로
+    for (member, other, place, n), near in groups.items():
+        alike: dict = {}                             # 함께 남은 것들이 같은 자기 분해끼리 묶는다
+        for a in sorted(near, key=rank.get):
+            alike.setdefault(tuple(sorted(near[a], key=rank.get)), []).append(a)
+        for others, own in alike.items():
+            rows.setdefault((member, other, n, tuple(own), others), []).append(place)
+
+    def by_text(row: tuple) -> tuple:
+        member, other, n, own, others = row
+        return order[member], order.get(other, -1), n, [rank[a] for a in own], [rank[b] for b in others]
+
+    examples = [dict(sigma) for sigma in turn]
+    stands: dict = {}                                # 놓인 정의에서, 따로 본 자리 가운데 그것이 놓일 수 있는 자리들로
     out = []
-    for (member, other, own, others), at in sorted(rows.items(), key=lambda r: (order[r[0][0]], order.get(r[0][1], -1), r[0][2:])):
-        at.sort(key=lambda p: (p[0] is not None, p[0] or ()))
-        out.append(OpenChoice(([member] + bases(member))[-1], member, own, others, other is None,
-                              tuple(p for p, _ in at), at[0][1]))
+    for row in sorted(rows, key=by_text):
+        member, other, n, own, others = row
+        places = tuple(sorted(rows[row], key=lambda p: (p is not None, p or ())))
+        component = ([member] + bases(member))[-1]
+        if component not in stands:
+            stands[component] = [p for p in sorted(named) if component in possible_bases(doc, p)]
+        excluded = tuple(p for p in stands[component] if p not in places) if None in places else ()
+        out.append(OpenChoice(component, member, tuple(x for _, x in own), others, other is None, places, excluded, examples[n]))
     return out
 
 

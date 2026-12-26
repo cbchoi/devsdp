@@ -248,7 +248,8 @@ def _print_open(rows, out) -> None:
     for c in rows:
         what = f"{c.member} 의 분해와 물려받은 분해" if c.inherited else f"{c.member} 와 {c.others[0][0]} 의 분해"
         left = [f"{x} ({y})" for y, x in [(c.member, x) for x in c.own] + list(c.others)]
-        print(f"{what}{c.where()}: 열림. 남은 선택지 {', '.join(left)}", file=out)
+        print(f"{what}{c.where()}: 열림. 남은 선택지 {', '.join(left)}"
+              + (f". 변수 값의 예: {c.example}" if c.example else ""), file=out)
 
 
 def cmd_choices(args, out) -> int:
@@ -267,7 +268,7 @@ def cmd_choices(args, out) -> int:
             return FAILED
         print(f"남은 변이 {_count(fam.variants)}개", file=out)
         _print_table([ChoicePoint(*row) for row in folded.choice_rows(doc, fam)], out, single=fam.variants == 1)
-        _print_open(folded.open_choices(doc, fam.open_pairs), out)
+        _print_open(folded.open_choices(doc, fam.open_pairs, fam.named), out)
         if doc.profile:                                      # 이 표는 선택의 핵만 본다. 프로파일의 규칙이 지우는 변이도 센다
             print(f"문서가 프로파일 {doc.profile} 을 가리킨다. 이 표는 프로파일의 규칙을 보지 않았다. ses check --profile 로 본다",
                   file=out)
@@ -285,7 +286,7 @@ def cmd_choices(args, out) -> int:
         return OK
     T, chosen = S.tree, _decisions(args.decisions).choose
     places = [component_path(T, c.node) if c.node is not None else c.path for c in chosen if c.at is None]
-    _print_open(folded.open_choices(doc, open_pairs(doc, T, sem(pruned), domains, places)), out)
+    _print_open(folded.open_choices(doc, open_pairs(doc, T, sem(pruned), domains, places), folded.named_places(doc, places)), out)
     return OK
 
 

@@ -1,5 +1,6 @@
 {
  "limit_s": 60.0,
+ "runs": 11,
  "python": "3.13.18",
  "machine": "x86_64",
  "cpus": 4,
@@ -8,20 +9,23 @@
    "shape": "pool",
    "size": 1,
    "family": {
-    "seconds": 0.0014747780001016508,
-    "peak_mb": 0.07871150970458984,
+    "seconds": 0.001117598999371694,
+    "seconds_min": 0.0010907690002568415,
+    "seconds_max": 0.00854533999972773,
+    "peak_mb": 0.0757284164428711,
     "variants": "7",
     "digits": 1,
     "wellformed": "6",
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": {
     "structural": "32",
     "tree_nodes": 19,
-    "seconds": 0.013406373000179883,
-    "peak_mb": 0.05565166473388672,
+    "seconds": 0.01550883799973235,
+    "peak_mb": 0.05691242218017578,
     "variants": "7",
     "wellformed": "6"
    }
@@ -30,20 +34,23 @@
    "shape": "pool",
    "size": 2,
    "family": {
-    "seconds": 0.0011634370000592753,
-    "peak_mb": 0.08283138275146484,
+    "seconds": 0.0011522519998834468,
+    "seconds_min": 0.0011167799993927474,
+    "seconds_max": 0.001347921000160568,
+    "peak_mb": 0.08093929290771484,
     "variants": "32",
     "digits": 2,
     "wellformed": "26",
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": {
     "structural": "544",
     "tree_nodes": 48,
-    "seconds": 0.07558732000006785,
-    "peak_mb": 0.6898956298828125,
+    "seconds": 0.06293372300024203,
+    "peak_mb": 0.68914794921875,
     "variants": "32",
     "wellformed": "26"
    }
@@ -52,20 +59,23 @@
    "shape": "pool",
    "size": 3,
    "family": {
-    "seconds": 0.0016200770000978082,
-    "peak_mb": 0.0831136703491211,
+    "seconds": 0.0010729329997047898,
+    "seconds_min": 0.0008831319992168574,
+    "seconds_max": 0.001330127000073844,
+    "peak_mb": 0.0824728012084961,
     "variants": "123",
     "digits": 3,
     "wellformed": "98",
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": {
     "structural": "8736",
     "tree_nodes": 91,
-    "seconds": 1.2961532869999246,
-    "peak_mb": 13.810026168823242,
+    "seconds": 1.0015509300001213,
+    "peak_mb": 13.80994987487793,
     "variants": "123",
     "wellformed": "98"
    }
@@ -74,20 +84,23 @@
    "shape": "pool",
    "size": 4,
    "family": {
-    "seconds": 0.0014246659998207178,
-    "peak_mb": 0.08339595794677734,
+    "seconds": 0.0010189490003540413,
+    "seconds_min": 0.0009841000000960776,
+    "seconds_max": 0.0015257529994414654,
+    "peak_mb": 0.0833120346069336,
     "variants": "460",
     "digits": 3,
     "wellformed": "370",
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": {
     "structural": "139808",
     "tree_nodes": 148,
-    "seconds": 34.20469644400009,
-    "peak_mb": 246.85678672790527,
+    "seconds": 31.01636381299977,
+    "peak_mb": 246.85671043395996,
     "variants": "460",
     "wellformed": "370"
    }
@@ -96,14 +109,17 @@
    "shape": "pool",
    "size": 5,
    "family": {
-    "seconds": 0.0021161339998343465,
-    "peak_mb": 0.08409786224365234,
+    "seconds": 0.0011437999992267578,
+    "seconds_min": 0.0008995490006782347,
+    "seconds_max": 0.0016457189994980581,
+    "peak_mb": 0.0841054916381836,
     "variants": "1727",
     "digits": 4,
     "wellformed": "1426",
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": {
     "structural": "2236960",
@@ -115,14 +131,17 @@
    "shape": "pool",
    "size": 6,
    "family": {
-    "seconds": 0.001760138999998162,
-    "peak_mb": 0.08431148529052734,
+    "seconds": 0.0010840190007002093,
+    "seconds_min": 0.0010149829995498294,
+    "seconds_max": 0.0014770309999221354,
+    "peak_mb": 0.0844259262084961,
     "variants": "6552",
     "digits": 4,
     "wellformed": "5586",
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": "skipped"
   },
@@ -130,14 +149,17 @@
    "shape": "pool",
    "size": 10,
    "family": {
-    "seconds": 0.001750575999949433,
-    "peak_mb": 0.08789730072021484,
+    "seconds": 0.00113438500011398,
+    "seconds_min": 0.0010842390001926105,
+    "seconds_max": 0.0012328470002103131,
+    "peak_mb": 0.0880270004272461,
     "variants": "1486672",
     "digits": 7,
     "wellformed": "1400146",
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": "skipped"
   },
@@ -145,14 +167,17 @@
    "shape": "pool",
    "size": 30,
    "family": {
-    "seconds": 0.002195235000044704,
-    "peak_mb": 0.1006002426147461,
+    "seconds": 0.0013429939999696217,
+    "seconds_min": 0.0013114659996062983,
+    "seconds_max": 0.0015963409996402333,
+    "peak_mb": 0.10072994232177734,
     "variants": "1537537509507271272",
     "digits": 19,
     "wellformed": "1537228674956612946",
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": "skipped"
   },
@@ -160,14 +185,17 @@
    "shape": "pool",
    "size": 100,
    "family": {
-    "seconds": 0.0034873909999078023,
-    "peak_mb": 0.1270437240600586,
+    "seconds": 0.0021912459997111,
+    "seconds_min": 0.002163765000659623,
+    "seconds_max": 0.0026499699997657444,
+    "peak_mb": 0.12717342376708984,
     "variants": "214258...(61 digits)",
     "digits": 61,
     "wellformed": null,
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": "skipped"
   },
@@ -175,14 +203,17 @@
    "shape": "pool",
    "size": 300,
    "family": {
-    "seconds": 0.007899954000095022,
-    "peak_mb": 0.25281810760498047,
+    "seconds": 0.004948929000420321,
+    "seconds_min": 0.004829270000300312,
+    "seconds_max": 0.005301186000906455,
+    "peak_mb": 0.2529478073120117,
     "variants": "553268...(181 digits)",
     "digits": 181,
     "wellformed": null,
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": "skipped"
   },
@@ -190,14 +221,17 @@
    "shape": "pool",
    "size": 1000,
    "family": {
-    "seconds": 0.02937417400016784,
-    "peak_mb": 0.5151090621948242,
+    "seconds": 0.017952946000150405,
+    "seconds_min": 0.01770157500050118,
+    "seconds_max": 0.018544018000284268,
+    "peak_mb": 0.5153226852416992,
     "variants": "153084...(603 digits)",
     "digits": 603,
     "wellformed": null,
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": "skipped"
   },
@@ -205,14 +239,17 @@
    "shape": "pool",
    "size": 3000,
    "family": {
-    "seconds": 0.12243775600018125,
-    "peak_mb": 1.7568044662475586,
+    "seconds": 0.11071453799922892,
+    "seconds_min": 0.09686454600068828,
+    "seconds_max": 0.12024174100042728,
+    "peak_mb": 1.7570180892944336,
     "variants": "201796...(1807 digits)",
     "digits": 1807,
     "wellformed": null,
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": "skipped"
   },
@@ -220,14 +257,17 @@
    "shape": "pool",
    "size": 10000,
    "family": {
-    "seconds": 2.0916540069999883,
-    "peak_mb": 6.526209831237793,
+    "seconds": 1.2131873070002257,
+    "seconds_min": 1.0465090130001045,
+    "seconds_max": 1.282982204000291,
+    "peak_mb": 6.526423454284668,
     "variants": "530703...(6021 digits)",
     "digits": 6021,
     "wellformed": null,
     "wellformed_equals_variants": false,
     "k1": 1,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": "skipped"
   },
@@ -235,20 +275,23 @@
    "shape": "chain",
    "size": 1,
    "family": {
-    "seconds": 0.001030650000075184,
-    "peak_mb": 0.04937267303466797,
+    "seconds": 0.0007462900002792594,
+    "seconds_min": 0.0007082259999151574,
+    "seconds_max": 0.0008195489999707206,
+    "peak_mb": 0.04945659637451172,
     "variants": "3",
     "digits": 1,
     "wellformed": "3",
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 1
    },
    "enumeration": {
     "structural": "9",
     "tree_nodes": 12,
-    "seconds": 0.00643178799987254,
-    "peak_mb": 0.026411056518554688,
+    "seconds": 0.005083493999336497,
+    "peak_mb": 0.026456832885742188,
     "variants": "3",
     "wellformed": "3"
    }
@@ -257,20 +300,23 @@
    "shape": "chain",
    "size": 2,
    "family": {
-    "seconds": 0.001418493000073795,
-    "peak_mb": 0.0780477523803711,
+    "seconds": 0.0010294960002283915,
+    "seconds_min": 0.0010185579994868021,
+    "seconds_max": 0.0015083810003488907,
+    "peak_mb": 0.07839107513427734,
     "variants": "7",
     "digits": 1,
     "wellformed": "7",
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 2
    },
    "enumeration": {
     "structural": "121",
     "tree_nodes": 34,
-    "seconds": 0.020144795000078375,
-    "peak_mb": 0.13626861572265625,
+    "seconds": 0.014418789000046672,
+    "peak_mb": 0.13623046875,
     "variants": "7",
     "wellformed": "7"
    }
@@ -279,20 +325,23 @@
    "shape": "chain",
    "size": 3,
    "family": {
-    "seconds": 0.001620378000097844,
-    "peak_mb": 0.10718059539794922,
+    "seconds": 0.0013367310002649901,
+    "seconds_min": 0.0012765270003001206,
+    "seconds_max": 0.0018345059997955104,
+    "peak_mb": 0.10778331756591797,
     "variants": "15",
     "digits": 2,
     "wellformed": "15",
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 3
    },
    "enumeration": {
     "structural": "15129",
     "tree_nodes": 78,
-    "seconds": 0.6554376379999667,
-    "peak_mb": 25.302522659301758,
+    "seconds": 0.6567271940002684,
+    "peak_mb": 25.302339553833008,
     "variants": "15",
     "wellformed": "15"
    }
@@ -301,33 +350,39 @@
    "shape": "chain",
    "size": 4,
    "family": {
-    "seconds": 0.0015760039998440334,
-    "peak_mb": 0.1331319808959961,
+    "seconds": 0.0015484399991692044,
+    "seconds_min": 0.0014908310004102532,
+    "seconds_max": 0.002097511000101804,
+    "peak_mb": 0.13393306732177734,
     "variants": "31",
     "digits": 2,
     "wellformed": "31",
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 4
    },
    "enumeration": {
     "structural": "228947161",
     "tree_nodes": 166,
-    "stopped": "memory"
+    "stopped": "time"
    }
   },
   {
    "shape": "chain",
    "size": 5,
    "family": {
-    "seconds": 0.0021043219999228313,
-    "peak_mb": 0.16435527801513672,
+    "seconds": 0.0019115669992970652,
+    "seconds_min": 0.0017802969996409956,
+    "seconds_max": 0.0022707800007992773,
+    "peak_mb": 0.16541576385498047,
     "variants": "63",
     "digits": 2,
     "wellformed": "63",
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 5
    },
    "enumeration": "skipped"
   },
@@ -335,14 +390,17 @@
    "shape": "chain",
    "size": 6,
    "family": {
-    "seconds": 0.0021336319998681574,
-    "peak_mb": 0.1919240951538086,
+    "seconds": 0.002146754999557743,
+    "seconds_min": 0.002100745999996434,
+    "seconds_max": 0.0027076350006609573,
+    "peak_mb": 0.19324398040771484,
     "variants": "127",
     "digits": 3,
     "wellformed": "127",
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 6
    },
    "enumeration": "skipped"
   },
@@ -350,14 +408,17 @@
    "shape": "chain",
    "size": 8,
    "family": {
-    "seconds": 0.0028577160001077573,
-    "peak_mb": 0.22551441192626953,
+    "seconds": 0.0028408100006345194,
+    "seconds_min": 0.002771221000330115,
+    "seconds_max": 0.002905448000092292,
+    "peak_mb": 0.22683429718017578,
     "variants": "511",
     "digits": 3,
     "wellformed": "511",
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 8
    },
    "enumeration": "skipped"
   },
@@ -365,14 +426,17 @@
    "shape": "chain",
    "size": 10,
    "family": {
-    "seconds": 0.0035844320000251173,
-    "peak_mb": 0.26849842071533203,
+    "seconds": 0.003382015000170213,
+    "seconds_min": 0.0033107809995271964,
+    "seconds_max": 0.0037000920001446502,
+    "peak_mb": 0.2708559036254883,
     "variants": "2047",
     "digits": 4,
     "wellformed": "2047",
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 10
    },
    "enumeration": "skipped"
   },
@@ -380,14 +444,17 @@
    "shape": "chain",
    "size": 20,
    "family": {
-    "seconds": 0.006247423000104391,
-    "peak_mb": 0.5594816207885742,
+    "seconds": 0.006282038999415818,
+    "seconds_min": 0.00617808100014372,
+    "seconds_max": 0.006452425000134099,
+    "peak_mb": 0.5644330978393555,
     "variants": "2097151",
     "digits": 7,
     "wellformed": "2097151",
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 20
    },
    "enumeration": "skipped"
   },
@@ -395,14 +462,17 @@
    "shape": "chain",
    "size": 40,
    "family": {
-    "seconds": 0.012774239000009402,
-    "peak_mb": 1.2525510787963867,
+    "seconds": 0.012871943000391184,
+    "seconds_min": 0.01267142699998658,
+    "seconds_max": 0.013419283000075666,
+    "peak_mb": 1.262690544128418,
     "variants": "2199023255551",
     "digits": 13,
     "wellformed": "2199023255551",
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 40
    },
    "enumeration": "skipped"
   },
@@ -410,14 +480,17 @@
    "shape": "chain",
    "size": 80,
    "family": {
-    "seconds": 0.02800630199999432,
-    "peak_mb": 3.4401235580444336,
+    "seconds": 0.0281516550003289,
+    "seconds_min": 0.02777760800017859,
+    "seconds_max": 0.028480060000219964,
+    "peak_mb": 3.460638999938965,
     "variants": "2417851639229258349412351",
     "digits": 25,
     "wellformed": "2417851639229258349412351",
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 80
    },
    "enumeration": "skipped"
   },
@@ -425,14 +498,17 @@
    "shape": "chain",
    "size": 160,
    "family": {
-    "seconds": 0.07358436599997731,
-    "peak_mb": 8.900649070739746,
+    "seconds": 0.07328252600018459,
+    "seconds_min": 0.07223137599976326,
+    "seconds_max": 0.08987549699941155,
+    "peak_mb": 8.941916465759277,
     "variants": "2923003274661805836407369665432566039311865085951",
     "digits": 49,
     "wellformed": "2923003274661805836407369665432566039311865085951",
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 160
    },
    "enumeration": "skipped"
   },
@@ -440,14 +516,17 @@
    "shape": "chain",
    "size": 320,
    "family": {
-    "seconds": 0.1946079770000324,
-    "peak_mb": 28.205920219421387,
+    "seconds": 0.21112006499970448,
+    "seconds_min": 0.17426494099981937,
+    "seconds_max": 0.22510406099991087,
+    "peak_mb": 28.288691520690918,
     "variants": "427197...(97 digits)",
     "digits": 97,
     "wellformed": null,
     "wellformed_equals_variants": true,
     "k1": 0,
-    "dead": 0
+    "dead": 0,
+    "open": 320
    },
    "enumeration": "skipped"
   }

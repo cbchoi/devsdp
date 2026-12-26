@@ -22,6 +22,8 @@ check_document(d) 는 파이썬 사전으로 준 문서 하나에서 다음을 �
       (bounded_literal.py) 와 같다.
   (7) 정리 6.  folded.analyze 가 변이를 열거하지 않고 낸 것(변이 수, 변이가 있는 변수 값, 어떤 변이와 어떤 핵 적격 변이에서
       일어난 일들, 부적격의 원인)이 열거한 변이에서 본 것과 같다. 일에는 고른 선택지와 정할 수 없는 구성요소가 든다.
+      구성원 사이의 열린 선택(13 문서 6.8절)도 견준다. 뜻을 그대로 열거한 것, 열거하는 진단, analyze 의 셋이 같고,
+      사람이 볼 줄로 모은 것이 쌍들과 같은 것을 말한다.
 
 (통계, 실패들)을 낸다. 실패는 (검사, 글)의 목록이고 모두 성립하면 비어 있다.
 독립된 검토에서 만든 것을 저장소로 옮겼다.
@@ -44,9 +46,10 @@ from ses_core import LoadError, classic, load_ses_dict  # noqa: E402
 from ses_core import folded as F  # noqa: E402
 from ses_core import model as m  # noqa: E402
 from ses_core.algebra import ASP, ENT, AlgebraError, sem  # noqa: E402
+from ses_core.diagnose import open_pairs  # noqa: E402
 from ses_core.skeleton import UNDECIDED as MARK_UNDECIDED  # noqa: E402
 from ses_core.skeleton import component_path, core_violations, skeleton  # noqa: E402
-from ses_core.unfold import unfold_annotated  # noqa: E402
+from ses_core.unfold import unfold_annotated, variable_domains  # noqa: E402
 
 import bounded_literal  # noqa: E402
 
@@ -323,6 +326,29 @@ def swaps_in(doc, s, variants, paths=()) -> set:
             if a < b and a[0] != b[0]}
 
 
+def rows_problem(doc, s, rows, pairs: dict, named, variants) -> str:
+    """사람이 볼 줄(folded.open_choices)이 쌍들과 꼭 같은 것을 말하는가. 다르면 무엇이 다른지를, 같으면 빈 글을 낸다.
+
+    줄을 다시 쌍으로 풀면 쌍도, 쌍마다의 변수 값도, 자리도 주어진 것과 같아야 한다. 뺀 자리로는 그 정의가 놓이는 변이가
+    있으나 줄이 말하지 않는, 따로 본 자리가 모두 들어야 한다.
+    """
+    told: dict = {}
+    for c in rows:
+        for p in c.places:
+            for x in c.own:
+                for other in c.others:
+                    key = p, *sorted(((c.member, x), other))
+                    if key in told:
+                        return f"두 번 말한 쌍 {key}"
+                    told[key] = c.example
+        stands = {pos for _, kappa in variants for pos, k in kappa.walk((s.root,)) if k.member.name == c.component}
+        if (c.excluded and None not in c.places) or not set(c.excluded) <= set(named) - set(c.places):
+            return f"뺀 자리 {c.excluded}, 말한 자리 {c.places}"
+        if None in c.places and not stands & set(named) - set(c.places) <= set(c.excluded):
+            return f"뺀 자리에 {sorted(stands & set(named) - set(c.places) - set(c.excluded))} 가 없다"
+    return "" if told == pairs else f"줄이 말하는 쌍 {told}, 주어진 쌍 {pairs}"
+
+
 # ---------------------------------------------------------------------------
 # 검사들
 # ---------------------------------------------------------------------------
@@ -478,6 +504,13 @@ def check_document(d: dict, functions=None) -> tuple:
                 fail("T6-open", f"{tag}: 열린 선택 {sorted(set(pairs) ^ want, key=str)[:3]}")
             if not swaps <= want or (swaps != want and not has_selected(doc)):
                 fail("T6-open-swap", f"{tag}: 분해만 다른 변이로 본 것 {sorted(swaps ^ want, key=str)[:3]}")
+            wrong = rows_problem(doc, s, F.open_choices(doc, pairs, fam.named), pairs, asked_places(doc), seen)
+            if wrong:
+                fail("T6-open-rows", f"{tag}: {wrong}")
+        if S is not None:                                    # 열거하는 진단. 쌍도 변수 값의 예도 같다
+            found = open_pairs(doc, S.tree, sem(S), variable_domains(doc))
+            if found != fam.open_pairs:
+                fail("T6-open-diagnose", f"열거하는 진단 {found} analyze {fam.open_pairs}")
         stats["docs_with_open"] += bool(fam.open_pairs_wf)
         stats["open_pairs"] += len(fam.open_pairs_wf)
     except Exception as e:                                   # noqa: BLE001

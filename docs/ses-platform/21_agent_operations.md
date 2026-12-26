@@ -103,7 +103,7 @@
 | `pack_new` | `files`(만든 파일들)와 `pack_check`의 결과 |
 | `pack_check` | `name`, `family`(변이의 수 `variants`, 적격인 변이의 수 `wellformed`, 그 수의 범위 `scope`), `cases`(사례마다 `built`, `ran`, `variables`, `components`. 돌린 사례는 `atoms`, `links`, `events`, `last`, `digest`, `executors`. 돌리지 않는 사례는 구조의 지문 `structure`), `errors`, `warnings`. `record`를 켰으면 `recorded`(기록이 있는 사례의 이름들) |
 | `pack_show` | `name`, `title`, `document`, `profile`, `model_base`, `binding`, `executors`, `cases`(사례마다 `name`, `decisions`, `defaults`, `until`, `max_steps`, `recorded`), `experiments`, `files`, `files_count`, `files_truncated` |
-| `pack_choices` | `variants`, `core_wellformed`, `points`(선택 지점마다 `owner`, `kind`, `group`, `state`, `remaining`, `remaining_count`, `options`, `options_count`, 잘렸으면 `truncated`), `between_members`(서로 다른 정의의 분해가 함께 남은 곳마다 `component`, `member`, `own`, `others`, `inherited`, `places`, `elsewhere`, `assignment`) |
+| `pack_choices` | `variants`, `core_wellformed`, `points`(선택 지점마다 `owner`, `kind`, `group`, `state`, `remaining`, `remaining_count`, `options`, `options_count`, 잘렸으면 `truncated`), `between_members`(서로 다른 정의의 분해가 함께 남은 곳마다 `component`, `member`, `own`, `others`, `inherited`, `places`, `elsewhere`, `excluded`, `assignment`) |
 | `pack_build` | `variables`, `components`, `nodes`, `structure`(구조의 지문), `tree`(구성요소마다 `name`, `labels`, `attributes`, `ports`, `absent`, `parts`. 부분이 있으면 `couplings`, 모델에 묶였으면 `module`과 `params`, 잘렸으면 `parts_not_listed`), `truncated` |
 | `pack_run` | `variables`, `atoms`, `until`, `events`, `last`, `digest`, `offset`, `log`(사건마다 `t`, `at`, `port`, `value`), `truncated` |
 | `formats` | `pack`, `document`, `profile`, `attribute_types`, `decisions`, `binding`, `model`, `shapes`(항목마다 값의 모양과 본보기), `checks`(줄의 `data.check`에 오는 부호의 뜻), `templates`, `example` |
@@ -114,7 +114,15 @@
 - `pack_check`의 `cases`. `built`는 그 사례의 변이를 만들었다는 뜻이고 `ran`은 돌렸다는 뜻이다. 검사가 통과해도 `ran`이 거짓인 사례는 돌려 본 것이 아니다. 모델 베이스의 경고(P2의 warning)는 사례를 건너뛰게 하지 않는다. 건너뛰는 것은 모델 베이스나 바인딩에 오류가 있을 때뿐이다.
 - `pack_check`의 `executors`. 실행기마다 reference, same, different, skipped, skipped_native, violates_convention, stopped 가운데 하나다. skipped는 그 실행기가 이 컴퓨터에 없다는 뜻이고 오류가 아니다.
 - `pack_choices`의 `state`. open, decided, decided_per_place, none_left 가운데 하나다. 표는 정의마다 한 줄이다. decided_per_place는 변이가 하나로 정해졌고 그 정의가 놓인 자리마다 다른 것이 골라졌다는 뜻이다. 더 정할 것은 없다.
-- `pack_choices`의 `between_members`. 2026-12-26에 더했다. 대안이 바탕의 분해를 물려받고 자기 분해도 가지면 하나를 골라야 하는데, 정의마다 보면 분해가 하나씩이라 `points`에는 줄이 없다. `points`가 모두 decided인데 `variants`가 둘 이상이면 이것을 본다. 고르는 결정은 `{at: member, aspect: 남길 분해}`다. `member`의 분해를 쓰지 않으려면 `aspect`에 `"~"`를 적는다. `pack_check`는 같은 것을 종류 `open_choice`의 알림으로 낸다. 뜻은 13 문서의 6.8절이다.
+- `pack_choices`의 `between_members`. 2026-12-26에 더했다. 대안이 바탕의 분해를 물려받고 자기 분해도 가지면 하나를 골라야 하는데, 정의마다 보면 분해가 하나씩이라 `points`에는 줄이 없다. `points`가 모두 decided인데 `variants`가 둘 이상이면 이것을 본다. 고르는 결정은 아래의 표와 같다. 같은 `component`의 줄이 여럿이면 한 번의 선택이 나뉘어 보이는 것일 수 있다. 줄마다 하나씩 고르면 결정들이 서로 어긋날 수 있으므로, 하나를 정하고 다시 부른다. `elsewhere`가 참이고 `excluded`가 비지 않았으면 그 자리들에는 이 줄이 맞지 않는다. 그때는 `at`이 아니라 `path`로 고른다. `pack_check`도 종류 `open_choice`의 알림으로 낸다. 다만 결정 없이 족 전체를 보고 적격인 변이만 보므로(`family.scope`가 full이면 결합, 속성, 프로파일까지, core이면 핵만) 두 목록은 다를 수 있다. 뜻은 13 문서의 6.8절이다.
+
+  | 남기려는 것 | 결정 | 걸리는 곳 |
+  |---|---|---|
+  | `own`의 하나 | `{at: member, aspect: 그 분해}` | `member`가 후보를 가진 모든 자리에서 `member`가 그 분해를 낸다 |
+  | 물려받은 것 | `{at: member, aspect: "~"}` | `member`가 든 모든 자리에서 `member`는 분해를 내지 않는다. `others`가 둘 이상이면 그 사이의 선택이 남는다 |
+  | `others`의 하나 | `{path: 자리, aspect: 그 분해}` | 그 자리 하나 |
+  | `others`의 하나 | `{at: 그 owner, aspect: 그 분해}` | `owner`가 후보를 가진 모든 자리. 다른 대안의 자기 분해도 함께 물리친다 |
+
 - `pack_choices`는 사례의 `defaults`를 쓰지 않는다. 적힌 결정만 본다. 문서의 기본값이 채우는 것까지 보려면 `pack_build`를 부른다.
 - `pack_build`의 `attributes`와 `params`. `attributes`는 문서의 속성 값이다(식과 사례의 `set`을 거친 것). `params`는 묶인 모델이 실제로 받는 값이다. 속성의 이름이 모델의 매개변수 이름과 다르면 그 값은 모델에 가지 않고, 둘이 달라진다.
 - `pack_build`는 조립은 되지만 실행 가능하지 않은 변이(묶이지 않은 구성요소, 시간 단위에 어긋난 값)를 오류(P5)로 알린다. 그때도 `tree`는 온다. `module`과 `params`는 구할 수 있는 구성요소에만 싣는다.
