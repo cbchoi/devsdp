@@ -649,6 +649,9 @@ KIND = {"kind": {"alternatives": ["A", "B"]}}
     (lined({"specializations": {**KIND, "has": {"alternatives": ["Z"]}}}, [{"name": "c", "require": {"selected": "Line/kind=B"}}],
            A={"extends": "Line", "aspects": {"a": OTHER}}, B={"extends": "Line"}, Z=VOID),
      [("Line", "A", [], "규칙이나 제약 때문에 어떤 변이에도")]),
+    # 부품 K 의 분해를 제약이 막아 개수가 0 인 변이만 남는다. K 는 놓이지 않았으므로, 그 분해가 빠졌다고 하지 않는다
+    (lined({"multi_aspects": {"r": {"part": "K", "cardinality": {"min": 0, "max": 1}}}}, [{"name": "c", "forbid": {"selected": {"at": "K", "aspect": "only"}}}],
+           K={"aspects": ONLY}), [("Line", 1, [], "때문에 어떤 변이에도")]),
     (lined({"multi_aspects": {"r": {"part": "K", "cardinality": 0}}}, K={"aspects": ONLY, "specializations": {"kind": {"alternatives": ["Z"]}}},
            Z={"extends": "K", "stereotype": "void"}), []),
     # 규칙이 늘 거짓인 분해 옆에 쓰이는 분해가 있다. 제약은 없다
