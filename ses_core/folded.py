@@ -201,6 +201,7 @@ def replica_index(ma: m.MultiAspect, name: str, n: int) -> Optional[int]:
 # ---------------------------------------------------------------------------
 
 MAX_ROWS = 20000                 # 조건 하나를 미리 평가해 보는 변수 값 조합의 수. 넘으면 미리 보지 않는다
+STORED = 100000                  # 변수 값이 달라도 다시 쓰려고 담아 두는 항과 물은 규칙의 수(Evaluator.terms). 넘으면 버리고 새로 담는다
 
 
 def reach(doc: m.SesDocument, d: str) -> list:
@@ -370,9 +371,13 @@ def conditions(e) -> list:
     return [e]
 
 
+def weight(*exprs) -> int:
+    """식들을 한 번 셈하는 데 드는 양. 조건 넷에 드는 시간이 항의 쌍 하나를 곱하는 시간쯤이다."""
+    return 1 + sum(len(conditions(x)) + len(selected_atoms(x)) for x in exprs) // 4
+
+
 def size(c: m.Constraint) -> int:
-    """제약에 든 조건과 selected 의 수. 그것을 한 번 셈하는 데 드는 양이다."""
-    return sum(len(conditions(x)) + len(selected_atoms(x)) for x in (c.when, c.require, c.forbid))
+    return weight(c.when, c.require, c.forbid)
 
 
 def variables_of(e) -> list:
@@ -614,6 +619,14 @@ class Semantics:
         self.doc, self.functions = doc, functions
         self.root = doc.root.name
         self.names = list(doc.variables)
+        self.asked: Optional[dict] = None         # 셈이 물은 규칙과 개수를 물은 순서대로 적는 곳(Evaluator.terms)
+
+    def truth(self, rule: m.Expr, sigma: dict) -> bool:
+        """규칙이 맞는가."""
+        out = bool(value(rule, sigma, self.functions))
+        if self.asked is not None:
+            self.asked[id(rule)] = rule, out
+        return out
 
     # 변수 --------------------------------------------------------------
 
@@ -627,7 +640,7 @@ class Semantics:
         """선택 규칙이 정하는 대안. 규칙이 정하지 않으면 모든 대안이다."""
         rule = sp.select
         while rule is not None:
-            if value(rule.when, sigma, self.functions):
+            if self.truth(rule.when, sigma):
                 return [rule.then]
             if isinstance(rule.otherwise, m.SelectRule):
                 rule = rule.otherwise
@@ -660,7 +673,7 @@ class Semantics:
     def outcomes(self, mu: Member, sigma: dict) -> tuple:
         """(Dec, Amb). Dec 는 후보 가운데 규칙이 없거나 규칙이 참인 것들이다. Amb 는 후보가 있는데 Dec 가 빈 것이다."""
         cand = self.candidates(mu)
-        dec = [(y, x) for y, x in cand if x.rule is None or value(x.rule, sigma, self.functions)]
+        dec = [(y, x) for y, x in cand if x.rule is None or self.truth(x.rule, sigma)]
         return dec, bool(cand) and not dec
 
     def counts(self, ma: m.MultiAspect, sigma: dict):
@@ -668,6 +681,8 @@ class Semantics:
         if isinstance(card, m.Fixed):
             return [card.n]
         if isinstance(card, m.VarCard):
+            if self.asked is not None:
+                self.asked[card.var] = card.var, sigma[card.var]
             return [sigma[card.var]]
         if card.max is None:
             raise AlgebraError(f"multi-aspect {ma.name} 의 개수에 상한이 필요하다")
@@ -968,6 +983,7 @@ class Evaluator:
             asked = asked_variables(doc)
             self.space = {name: values if name in asked else values[:1] for name, values in self.space.items()}
         self.focus = prefixes(self.sites)         # 따로 계산해야 하는 자리들
+        self.tree, self.stored = [], 0            # 앞서 센 것들(terms)과 거기 든 것의 수
         self.contested = False                    # 서로 다른 구성원의 분해가 함께 Dec 에 든 구성요소를 만났는가. live 일 때만 본다
         self.below: dict = {}                     # 따로 계산해야 하는 자리에서, 그 바로 아래의 그런 자리의 이름들로
         for q in self.focus:
@@ -1057,7 +1073,7 @@ class Evaluator:
             ents = self.doc.entities
             pairs = sorted(cand)
             fams = [(y, next(x for x in decompositions(ents[y]) if x.name == n)) for y, n in pairs]
-            dec = [(y, x) for y, x in fams if x.rule is None or value(x.rule, sigma, self.sem.functions)]
+            dec = [(y, x) for y, x in fams if x.rule is None or self.sem.truth(x.rule, sigma)]
             memo[key] = dec, bool(fams) and not dec
         return memo[key]
 
@@ -1140,14 +1156,46 @@ class Evaluator:
             yield sigma, [(seen, n, live) for seen, (n, live) in self.comp(sem.root, (sem.root,), sigma, {}).items()
                           if all(self._satisfied(c, sigma, seen) for c in self.late)]
 
+    def terms(self, sigma: dict) -> dict:
+        """뿌리의 항들. 규칙과 개수의 답이 모두 같았던 변수 값이 앞에 있었으면 그때 센 것을 낸다. work 를 준 셈에서 쓴다.
+
+        셈이 다음에 무엇을 묻는가는 앞의 답들에만 달려 있다. 그래서 물은 것과 답을 나무로 적어 두고 따라간다. 셈이 묻지 않을 규칙은
+        여기서도 셈하지 않는다. 그런 규칙은 많을 수 있고, 그 변수 값에서 실패할 수도 있다. 마디는 [물은 것, 드는 양, {답: 마디}]이거나
+        [None, 항들]이고, 아직 가 보지 않은 것은 비어 있다.
+        """
+        node, known = self.tree, 0
+        while node and node[0] is not None:
+            what, cost, after = node
+            self.spend(cost)
+            node = after.setdefault(sigma[what] if isinstance(what, str) else self.sem.truth(what, sigma), [])
+            known += 1
+        if node:
+            return node[1]
+        self.sem.asked = asked = {}
+        try:
+            terms = self.comp(self.sem.root, (self.sem.root,), sigma, {})
+        finally:
+            self.sem.asked = None
+        if self.stored > STORED:
+            self.tree, self.stored = [], 0
+            node, known = self.tree, 0
+        for what, answer in list(asked.values())[known:]:
+            cost = 1 if isinstance(what, str) else weight(what)
+            self.spend(cost)
+            node += [what, cost, {answer: []}]
+            node = node[2][answer]
+        node += [None, terms]
+        self.stored += len(terms) + len(asked) - known
+        return terms
+
     def witness(self) -> list:
         """제약을 만족하는 변이가 있는 첫 변수 값의 조합 하나를 담은 목록. 그런 조합이 없으면 빈 목록이다. work 를 준 셈에서 쓴다."""
-        root, early, late = self.sem.root, sum(map(size, self.early)), sum(map(size, self.late))
+        early, late = sum(map(size, self.early)), sum(map(size, self.late))
         for sigma in self.assignments():
             self.spend(1 + early)
             if all(self.sem.satisfied(c, sigma, set()) for c in self.early):
-                for seen in self.comp(root, (root,), sigma, {}):
-                    self.spend(late)
+                for seen in self.terms(sigma):
+                    self.spend(1 + late)
                     if all(self._satisfied(c, sigma, seen) for c in self.late):
                         return [sigma]
         return []

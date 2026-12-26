@@ -446,7 +446,11 @@ def why_none(doc: m.SesDocument, ds: Optional[DecisionSet], functions=None, use_
     if none == ds or _seek(doc, none, functions, CAUSE_WORK + CAUSE_TIMES * once)[0] == []:
         return ". ".join(x for x in (_constraints_that_leave_none(doc, none, functions)[0], NOT_THE_DECISIONS) if x)
     text, lean = _constraints_that_leave_none(doc, ds, functions)
-    why = _decisions_that_leave_none(lean, ds, functions) or ("" if text else _decisions_that_leave_none(doc, ds, functions))
+    why = _decisions_that_leave_none(lean, ds, functions)
+    if not (text or why):
+        why = _decisions_that_leave_none(doc, ds, functions)     # 제약이 까닭인지 가리지 못했다. 모든 제약과 함께 가린다
+        if doc.constraints and why and not why.endswith(NOT_THE_DECISIONS):
+            why += MAYBE_CONSTRAINTS
     return ". ".join(x for x in (text, why) if x) or stopped
 
 
@@ -610,12 +614,12 @@ def _least_constraints(doc: m.SesDocument, ds: Optional[DecisionSet], functions)
         return [], []                                            # 변이가 남아 있다
     free = folded.Evaluator(replace(doc, constraints=()), functions, decisions=ds, checked=True).space
     many = prod(len(free[v]) for v in s.ruled)                   # 제약이 없으면 돌아볼 값이 많아진다. 아주 많으면 어차피 다 보지 못한다
-    once = sys.maxsize - s.left + (many * (2 + len(s.counts) + len(s.rules)) if many <= INFER_ASSIGNMENTS else 0)
+    once = sys.maxsize - s.left + (3 * many if many <= INFER_ASSIGNMENTS else 0)
     s.left = CAUSE_WORK + CAUSE_TIMES * once
     # 변수 하나만 보는 제약을 지키는 값부터 본다. 까닭이 아닌 제약을 덜 뽑는다
     good = {v: set(values) for v, values in ev.space.items()}
     whole = {v: sorted(values, key=lambda x: x not in good[v]) for v, values in free.items()}
-    if s.alone(whole):
+    if s.alone(whole, 4):                                        # 볼 것이 많으면 한도를 다 쓸 수 있으므로 일부만 쓴다
         return s.keep, []
     s.trim(s.late, s.early, ev.space)
     if s.scan(s.keep, whole, s.early) is None:
@@ -638,10 +642,7 @@ class _Search:
         self.late = {i for i, c in enumerate(doc.constraints) if any(folded.selected_atoms(x) for x in (c.when, c.require, c.forbid))}
         self.early = set(range(len(doc.constraints))) - self.late                        # 변수만 보는 것
         self.size = [folded.size(c) for c in doc.constraints]
-        bare = replace(doc, constraints=())
-        self.rules = [x for x in folded.expressions(bare) if x is not None]
-        self.counts = folded.count_variables(doc)
-        self.ruled = folded.asked_variables(bare)                                        # 규칙이 묻거나 개수를 주는 변수
+        self.ruled = folded.asked_variables(replace(doc, constraints=()))                # 규칙이 묻거나 개수를 주는 변수
         self.keep: list = []                      # 뽑은 것
         self.met: list = []                       # 뽑게 한 변이마다 (지키지 않는 제약들, 셈하지 못했거나 보지 않은 제약들)
         self.needed: set = set()                  # keep 에서 빼 보니 변이가 있던 것
@@ -659,17 +660,6 @@ class _Search:
                 unknown.add(i)
         return out, unknown
 
-    def shape(self, sigma: dict) -> tuple:
-        """그 변수 값에서 규칙마다 맞는가와, 개수를 주는 변수의 값. 변이들은 이것에만 달려 있다."""
-        from . import folded
-        out: list = [sigma[v] for v in self.counts]
-        for x in self.rules:
-            try:
-                out.append(bool(folded.value(x, sigma, self.functions)))
-            except AlgebraError:
-                out.append(None)
-        return tuple(out)
-
     def scan(self, held, space: dict, grow: Optional[set] = None) -> Optional[bool]:
         """held 를 모두 지키는 변이가 있는가. 모르면 None. 남은 한도의 절반까지만 센다.
 
@@ -677,13 +667,13 @@ class _Search:
         없으면 None 이다. 이때는 한도를 다 쓴다.
 
         변수 값을 하나씩 바꾸며 돌아본다. 어긴 제약이 묻지 않는 뒤의 변수와, 규칙도 held 도 묻지 않는 변수는 바꾸어도 같으므로 넘긴다.
-        규칙이 묻는 변수를 앞에 둔다. 규칙이 같은 답을 내는 변수 값에서는 변이들(terms)을 다시 세지 않는다.
+        규칙이 묻는 변수를 앞에 두고, 그 값이 그대로이면 변이들(terms)도 그대로 쓴다.
         """
         from . import folded
         plain, asking = [i for i in held if i not in self.late], [i for i in held if i in self.late]      # 변수 값마다 볼 것, 변이마다 볼 것
         shown = {*asking, *(self.late & grow if grow else ())}                           # 셈은 이것이 묻는 선택만 가른다
         names, unsure = sorted(space, key=lambda v: v not in self.ruled), False
-        at, fixed, terms, cache, stored = [0] * len(names), None, {}, {}, 0
+        at, fixed, terms = [0] * len(names), None, {}
         most = self.left if grow is not None else self.left // 2
         self.ev = ev = folded.Evaluator(replace(self.doc, constraints=tuple(self.doc.constraints[i] for i in shown)), self.functions,
                                         decisions=self.ds, work=most, checked=True)
@@ -699,14 +689,7 @@ class _Search:
                 out, lost = self.broken(plain, sigma)
                 level = min(map(last, out), default=len(names) - 1)
                 if not out and fixed != at[:len(self.ruled)]:
-                    fixed, shape = at[:len(self.ruled)], self.shape(sigma)
-                    ev.spend(len(shape))
-                    if shape not in cache:
-                        if stored > CAUSE_TERMS:
-                            cache, stored = {}, 0
-                        cache[shape] = ev.comp(ev.sem.root, (ev.sem.root,), sigma, {})
-                        stored += len(cache[shape])
-                    terms = cache[shape]
+                    fixed, terms = at[:len(self.ruled)], ev.terms(sigma)
                 for seen in () if out else terms:
                     ev.spend(1 + sum(self.size[i] for i in asking))
                     out, unknown = self.broken(asking, sigma, seen)
@@ -754,14 +737,20 @@ class _Search:
         keep = set(self.keep)
         return self.needed.union(*(out & keep for out, unknown in self.met if len(out & keep) == 1 and not unknown & keep))
 
-    def alone(self, space: dict) -> bool:
-        """하나로 변이를 모두 지우는 제약이 있으면 그것만 keep 에 둔다. 그런 것은 met 의 어느 변이도 지키지 않는다."""
+    def alone(self, space: dict, share: int = 1) -> bool:
+        """하나로 변이를 모두 지우는 제약이 있으면 그것만 keep 에 둔다. 그런 것은 met 의 어느 변이도 지키지 않는다.
+
+        남은 한도를 share 로 나눈 만큼만 쓴다."""
+        aside = self.left - self.left // share
+        self.left -= aside
+        found = None
         if len(self.keep) > 1:
             for i in sorted(set.intersection(*(out | unknown for out, unknown in self.met))):
                 if self.left > 1 and self.scan([i], space) is False:
-                    self.keep = [i]
-                    return True
-        return False
+                    found = self.keep = [i]
+                    break
+        self.left += aside
+        return found is not None
 
     def trim(self, these: set, also, space: dict) -> None:
         """also 를 함께 둔 채, 없어도 되는 these 를 keep 에서 뺀다."""
@@ -777,10 +766,10 @@ class _Search:
 UNCOUNTABLE = (AlgebraError, AttributeError, TypeError)          # 함수가 실패하거나, 결정의 모양이 틀렸거나, 개수에 상한이 없다
 NOT_THE_DECISIONS = "결정이 하나도 없어도 이 문서에는 변이가 없다. 문서를 먼저 고친다"
 NOT_TRIED = ". 이 가운데 {} 는 까닭이 아닐 수 있다. 셀 것이 많거나 셀 수 없어 빼 보지 못했다"
+MAYBE_CONSTRAINTS = ". 제약도 까닭일 수 있다. 셀 것이 많거나 셀 수 없어 가리지 못했다"
 INFER_ASSIGNMENTS = 200000         # 정해진 것을 찾아 줄 때 돌아보는 변수 값의 조합의 한도
 CAUSE_WORK = 300000                # 까닭이 되는 결정과 제약을 저마다 가리며 하는 셈의 양의 한도(folded.Evaluator 의 work)
 CAUSE_TIMES = 4                    # 문서가 커서 한 번 세는 데도 많이 들면 그 몇 배까지 더 센다
-CAUSE_TERMS = 100000               # 까닭이 되는 제약을 가리며 다시 쓰려고 담아 두는 항의 수의 한도
 INFER_STEPS = 200                  # 자리마다 하나씩 채워 갈 때의 걸음 수의 한도
 INFER_OPTIONS = 40                 # 한 선택 지점에서 하나씩 시험해 보는 선택지의 수의 한도
 DEFAULTS_CLASH = ("문서의 기본값을 쓰면 만들 수 있는 변이가 없다. 결정을 따르는 변이는 남아 있으므로, 기본값과 달라야 하는 것을 결정으로 적는다. "

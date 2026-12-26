@@ -519,15 +519,15 @@ ONE = {"root": True, "aspects": {"m": {"parts": ["P"]}}}
 
 def told_by(entities: dict, chosen: list, build=True, **extra) -> tuple:
     """(문서, 결정 집합, 조립이 막힌 까닭의 글). build 가 거짓이면 변이가 없는 까닭의 글이다."""
-    values = extra.pop("values", {})
+    values, functions = extra.pop("values", {}), extra.pop("functions", None)
     how = {k: extra.pop(k) for k in ("infer", "use_defaults") if k in extra}
     doc = load_ses_dict({"ses": "1.0", "name": "R", "entities": {"R": ONE, "X": {}, **entities}, **extra})
     ds = DecisionSet(variables={k: (v,) for k, v in values.items()}, choose=tuple(Choice(**c) for c in chosen))
     if not build:
-        assert direct._family(doc, ds, None).variants == 0
-        return doc, ds, direct.why_none(doc, ds)
+        assert direct._family(doc, ds, functions).variants == 0
+        return doc, ds, direct.why_none(doc, ds, functions)
     with pytest.raises(Contradiction) as e:
-        direct.build(doc, ds, **how)
+        direct.build(doc, ds, functions=functions, **how)
     return doc, ds, str(e.value)
 
 
@@ -808,10 +808,10 @@ def test_a_large_constraint_is_counted_by_its_size(monkeypatch):
         table = {"any": [{"all": [{"var": "a", "eq": i}, {"var": "b", "eq": i}]} for i in range(1, rows + 1)]}
         return told_with_work(monkeypatch, [{"name": "pairs", "require": table}, {"name": "apart", "require": {"var": "a", "lt": {"var": "b"}}}], ints(a=50, b=50))
     small, large = spent(1), spent(50)
-    assert small[:2] == large[:2] == (["pairs", "apart"], []) and large[2] > 10 * small[2]
+    assert small[:2] == large[:2] == (["pairs", "apart"], []) and large[2] > 8 * small[2]
     # 선택을 묻는 제약과, 새로 뽑으려고 확인하는 제약도 그렇다
     wide = [{"name": f"w{x}", "forbid": {"all": [AT_D, {"selected": f"Q/k={x}"}, *[{"var": "a", "ne": 99}] * 100]}} for x in "AB"]
-    assert told_with_work(monkeypatch, wide, ints(a=1))[2] > 4 * 100 > 4 * told_with_work(monkeypatch, BOTH, ints(a=1))[2]
+    assert told_with_work(monkeypatch, wide, ints(a=1))[2] > 100 > 2 * told_with_work(monkeypatch, BOTH, ints(a=1))[2]
 
 
 def test_values_of_a_variable_that_a_broken_constraint_does_not_ask_about_are_skipped(monkeypatch):
@@ -849,12 +849,58 @@ def test_the_variants_are_not_counted_again_when_the_rules_say_the_same(monkeypa
     assert told_with_work(monkeypatch, BOTH, ints(n=20), many)[:2] == (["zA", "zB"], [])
 
 
+def test_rules_that_the_count_never_asks_are_left_alone(monkeypatch):
+    """결정이 막은 대안 아래의 규칙과, 앞의 규칙이 늘 맞아 가지 않는 규칙이다. 많을 수 있고, 참인지 거짓인지 말할 수 없는 값을 낼 수도 있다."""
+    class Odd:
+        def __bool__(self):
+            raise ValueError("참도 거짓도 아니다")
+
+    first = {"when": {"var": "a", "ge": 1}, "then": "A", "else": {"when": {"call": "f", "args": [{"var": "a"}]}, "then": "B"}}
+    ruled = {**TWO, "Q": {"specializations": {"k": {"alternatives": ["A", "B"], "select": first}}}}
+    doc, ds, text = told_by(ruled, RIVAL[:1], build=False, constraints=BOTH, variables=ints(a=3), functions={"f": lambda a: Odd()})
+    assert text == ALONE.format("zA") + ". 다음 결정을 따르는 변이가 없다. at/P (k: ['D'])"
+    half = {"when": {"var": "a", "ge": 20}, "then": "A", "else": "B"}
+    few = {**TWO, "Q": {"specializations": {"k": {"alternatives": ["A", "B"], "select": half}}}}
+    many = {**few, "E": {"extends": "P", "aspects": {f"e{i}": {**BODY, "rule": {"var": "a", "eq": i}} for i in range(1, 41)}}}
+    plain, more = (told_with_work(monkeypatch, BOTH, ints(a=40), ents) for ents in (few, many))
+    assert plain[:2] == more[:2] == (["zA", "zB"], []) and more[2] < plain[2] + 40
+
+
+def test_the_first_search_for_one_constraint_leaves_most_of_the_limit(monkeypatch):
+    """하나로 되는 것 같은 제약이 많으면 그것들을 하나씩 보느라 한도를 다 쓰고, 정작 까닭이 아닌 제약을 빼 보지 못할 수 있다."""
+    late = [{"name": f"s{i}", "forbid": {"all": [AT_D, {"not": {"all": [{"var": "a", "eq": 70 - i}, {"var": "b", "eq": 70}]}}]}} for i in range(30)]
+    pins = [{"name": f"p{x}", "require": {"var": x, "eq": 1}} for x in "ab"]
+    monkeypatch.setattr(direct, "CAUSE_WORK", 100000)
+    assert constraint_told([*BOTH, *pins, *late], ints(a=70, b=70)) == WITHIN.format("['zA', 'zB']")
+
+
+def test_constraints_that_could_not_be_examined_are_not_passed_over_in_silence():
+    """제약을 빼면 함수가 실패하는 변수 값을 보게 되어, 거기에 변이가 있는지 모른다. 결정만 까닭인 것처럼 적지 않는다."""
+    rule = {"when": {"call": "f", "args": [{"var": "a"}, {"var": "b"}]}, "then": "D", "else": "E"}
+    ruled = {**TWO, "P": {"specializations": {"k": {"alternatives": ["D", "E"], "select": rule}}}}
+    how = dict(build=False, variables=ints(a=150, b=150), functions={"f": lambda a, b: 1 / (b - 51) > 0 and b >= 100})
+    cap = [{"name": "cap", "require": {"var": "b", "le": 50}}]
+    decided = "다음 결정을 따르는 변이가 없다. at/P (k: ['D'])"
+    assert told_by(ruled, RIVAL[:1], constraints=cap, **how)[2] == decided + direct.MAYBE_CONSTRAINTS
+    # 제약이 없거나 까닭이 아닌 것을 알면 그런 말을 하지 않는다
+    never = {**ruled, "P": {"specializations": {"k": {"alternatives": ["D", "E"], "select": {"when": {"var": "a", "ge": 200}, "then": "D", "else": "E"}}}}}
+    assert told_by(never, RIVAL[:1], constraints=cap, **how)[2] == told_by(never, RIVAL[:1], **how)[2] == decided
+
+
+def test_a_document_with_a_table_of_allowed_pairs_is_still_blamed():
+    """허용하는 짝이 100개인 제약도 조합 2,500개쯤은 다 돌아본다. 결정이 없어도 변이가 없는 것을 안다."""
+    table = {"any": [{"all": [{"var": "a", "eq": i}, {"var": "b", "eq": i}]} for i in range(1, 101)]}
+    cons = [{"name": "pairs", "require": table}, {"name": "less", "require": {"var": "a", "lt": {"var": "b"}}}]
+    assert told_by(TWO, RIVAL[:1], build=False, constraints=cons, variables=ints(a=50, b=50), values={"a": 1})[2] == (
+        WITHIN.format("['pairs', 'less']") + ". " + direct.NOT_THE_DECISIONS)
+
+
 def test_stored_variants_are_given_up_when_there_are_many(monkeypatch):
     """변이들을 담아 두는 데는 기억이 든다. 많으면 버리고 다시 센다. 답은 같다."""
     odd = {"any": [{"var": "a", "eq": i} for i in range(1, 40, 2)]}
     ruled = {**TWO, "Q": {"specializations": {"k": {"alternatives": ["A", "B"], "select": {"when": odd, "then": "A", "else": "B"}}}}}
     few = told_with_work(monkeypatch, BOTH, ints(a=40), ruled)
-    monkeypatch.setattr(direct, "CAUSE_TERMS", 0)
+    monkeypatch.setattr(folded, "STORED", 0)
     again = told_with_work(monkeypatch, BOTH, ints(a=40), ruled)
     assert few[:2] == again[:2] == (["zA", "zB"], []) and again[2] > few[2]
 
@@ -869,7 +915,7 @@ def test_nothing_more_is_tried_once_the_limit_is_reached(monkeypatch):
     # 하나로 되는지 볼 것이 많아도 그렇다. v 가 1 이면 cI 가 모두 변이를 지우지만 v 가 I 이면 아니다
     seem = [{"name": f"c{i}", "forbid": {"all": [AT_D, {"not": {"var": "v", "eq": i}}]}} for i in range(2, 61)]
     keep, unsure, _, times = told_with_work(monkeypatch, [*BOTH, {"name": "pin", "require": {"var": "v", "eq": 1}}, *seem], ints(v=60))
-    assert keep[:2] == ["zA", "zB"] and times <= 15
+    assert keep[:2] == ["zA", "zB"] and times <= 20
 
 
 @pytest.mark.parametrize("no", [{"forbid": AT_D}, {"require": {"var": "a", "lt": {"var": "b"}}}])
@@ -880,7 +926,7 @@ def test_one_constraint_that_is_enough_is_looked_for_first(monkeypatch, no):
     variables = ints(v=n, a=1, b=1)
     said = told_with_work(monkeypatch, nested, variables)
     assert said[:2] == ([f"n{n}"], []) and said[3] <= 4
-    monkeypatch.setattr(direct, "CAUSE_WORK", 2 * said[2])
+    monkeypatch.setattr(direct, "CAUSE_WORK", 10 * said[2])
     monkeypatch.setattr(direct, "CAUSE_TIMES", 0)
     assert told_with_work(monkeypatch, nested, variables)[:2] == ([f"n{n}"], [])
 
@@ -1026,11 +1072,12 @@ def test_everything_that_takes_time_is_counted():
     assert worked(CLASH, RIVAL, variables=v)[0] < 50 <= worked(CLASH, RIVAL, variables=v, constraints=never[:1])[0]     # 아무도 묻지 않는 변수의 값은 돌아보지 않는다
     assert worked(CLASH, RIVAL, variables=v, constraints=never)[0] >= 50 * 20
     two = [{**c, "forbid": {"var": "w", "eq": 1}} for c in never]
-    assert worked(CLASH, RIVAL, variables={**v, **ints(w=2)}, constraints=two)[0] >= 50 * 2 * 20 * 2                                       # 변수 둘을 보는 제약은 조합마다 확인한다
+    assert worked(CLASH, RIVAL, variables={**v, **ints(w=2)}, constraints=two)[0] >= 50 * 2 * 20                                           # 변수 둘을 보는 제약은 조합마다 확인한다
     assert worked(CLASH, RIVAL, variables=v, constraints=[{"name": "one", "require": {"var": "v", "eq": 1}}])[0] >= 50                    # 변수 하나만 보는 제약으로 값을 줄이는 일
     assert worked(CLASH, RIVAL[:1], variables=v, constraints=asks + never[:1])[0] >= 50 * 30
     wide = {**CLASH, "P": {"specializations": {"k": {"alternatives": ["D", "E", *(f"A{i}" for i in range(80))]}}}, **{f"A{i}": {"extends": "P"} for i in range(80)}}
-    assert worked(wide, RIVAL[:1], variables=v, constraints=asks[:1] + never[:1])[0] >= 50 * 80
+    how = dict(variables=v, constraints=asks[:1] + never[:1])
+    assert worked(wide, RIVAL[:1], **how)[0] >= worked(CLASH, RIVAL[:1], **how)[0] + 78
 
 
 def test_a_search_for_one_variant_does_not_carry_large_numbers():
