@@ -189,14 +189,14 @@ def cmd_check(args, out) -> int:
 def _family(args):
     from .algebra import AlgebraError
     from .decisions import apply
-    from .unfold import unfold, variable_domains
+    from .unfold import unfold_annotated, variable_domains
     doc = _document(args.document)
     try:
-        S = unfold(doc, _resolve(args.functions, "--functions"))
+        S, ann = unfold_annotated(doc, _resolve(args.functions, "--functions"))
         pruned = apply(S, _decisions(args.decisions))
     except AlgebraError as e:
         raise Stop(FAILED, f"변이 공간을 만들 수 없다. {e}")
-    return doc, S, pruned, variable_domains(doc)
+    return doc, S, pruned, variable_domains(doc), ann.void
 
 
 def _count(n: int) -> str:
@@ -243,6 +243,12 @@ def _print_table(points, out, single: bool = False) -> None:
         print(f"{where}: {state}. 남은 선택지 {_short(p.remaining)} / 전체 {_short(everything)}", file=out)
 
 
+def _print_buildable(variants: int, wellformed: int, out) -> None:
+    """남은 변이 가운데 만들 수 없는 것이 있으면 만들 수 있는 것의 수를 적는다. 하나 남은 변이가 만들 수 없는 것일 수도 있다."""
+    if wellformed != variants:
+        print(f"그 가운데 만들 수 있는 것 {_count(wellformed)}개. 나머지에는 규칙이 분해를 정하지 못한 곳이 있거나 뿌리가 빠져 있다", file=out)
+
+
 def _print_open(rows, out) -> None:
     """구성원 사이의 열린 선택(folded.OpenChoice). 정의 하나의 분해만 늘어놓는 위의 표에는 없는 것이다."""
     for c in rows:
@@ -257,7 +263,7 @@ def cmd_choices(args, out) -> int:
     from .algebra import count_variants, sem
     from .decisions import ChoicePoint, choice_table
     from .diagnose import open_pairs
-    from .skeleton import component_path
+    from .skeleton import component_path, core_violations
     doc, ds, fam = _on_definitions(args)
     if fam is not None:                                      # 정의 표 위에서. 족을 펼치지 않는다
         if not fam.variants:
@@ -267,26 +273,31 @@ def cmd_choices(args, out) -> int:
                 print(f"어긋난 곳: {why}", file=out)
             return FAILED
         print(f"남은 변이 {_count(fam.variants)}개", file=out)
+        _print_buildable(fam.variants, fam.wellformed, out)
         _print_table([ChoicePoint(*row) for row in folded.choice_rows(doc, fam)], out, single=fam.variants == 1)
         _print_open(folded.open_choices(doc, fam.open_pairs, fam.named), out)
         if doc.profile:                                      # 이 표는 선택의 핵만 본다. 프로파일의 규칙이 지우는 변이도 센다
             print(f"문서가 프로파일 {doc.profile} 을 가리킨다. 이 표는 프로파일의 규칙을 보지 않았다. ses check --profile 로 본다",
                   file=out)
         return OK
-    doc, S, pruned, domains = _family(args)
+    doc, S, pruned, domains, void = _family(args)
     if pruned is None:
         print("남은 변이가 없다", file=out)
         return FAILED
     n = count_variants(pruned.tree)
-    print(f"남은 변이 {len(sem(pruned))}개" if n <= args.max_variants else
-          f"구조상 남은 변이 {n}개 (한도 {args.max_variants}개를 넘어 제약은 세지 않았다)", file=out)
+    if n <= args.max_variants:
+        left = sem(pruned)
+        print(f"남은 변이 {len(left)}개", file=out)
+        _print_buildable(len(left), sum(not core_violations(S.tree, void, V) for V in left), out)
+    else:
+        print(f"구조상 남은 변이 {n}개 (한도 {args.max_variants}개를 넘어 제약은 세지 않았다)", file=out)
     _print_table(choice_table(S, pruned, domains), out)
     if n > args.max_variants:                                # 이 길에서는 변이를 돌아보아야 안다. 보지 않았으면 그렇게 적는다
         print("구성원 사이의 열린 선택은 보지 않았다", file=out)
         return OK
     T, chosen = S.tree, _decisions(args.decisions).choose
     places = [component_path(T, c.node) if c.node is not None else c.path for c in chosen if c.at is None]
-    _print_open(folded.open_choices(doc, open_pairs(doc, T, sem(pruned), domains, places), folded.named_places(doc, places)), out)
+    _print_open(folded.open_choices(doc, open_pairs(doc, T, left, domains, places), folded.named_places(doc, places)), out)
     return OK
 
 
@@ -300,7 +311,7 @@ def cmd_variants(args, out) -> int:
             return FAILED
         if fam.variants > args.max_variants:
             raise Stop(FAILED, f"변이가 {_count(fam.variants)}개로 한도 {args.max_variants}개를 넘어 열거하지 않는다")
-    doc, S, pruned, domains = _family(args)
+    doc, S, pruned, domains, _ = _family(args)
     if pruned is None:
         print("남은 변이가 없다", file=out)
         return FAILED

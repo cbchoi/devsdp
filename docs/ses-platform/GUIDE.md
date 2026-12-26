@@ -109,7 +109,7 @@ ses choices mylab.ses.yaml --decisions cases/slow.decisions.yaml
 Worker alternative speed: 정해짐. 남은 선택지 ['Slow'] / 전체 ['Fast', 'Slow']
 ```
 
-남은 변이가 하나이면 조립할 수 있다.
+남은 변이가 하나이면 `ses build`가 그 구조를 만든다. 규칙이 분해를 정하지 못하는 변이가 섞여 있으면 `ses choices`가 만들 수 있는 것의 수를 다음 줄에 따로 적는다. 결합이 맞는지는 `ses check`가 본다.
 
 ```bash
 ses build mylab.ses.yaml --decisions cases/slow.decisions.yaml
@@ -503,7 +503,7 @@ ses pack check . --record
 사례 direct: 원자 구성요소 3개, 연결 2개. 사건 19개, 지문 253f991d865d276f. 실행기 devs 기준, pyevsim 건너뜀, cevsim 건너뜀
 ```
 
-규칙이 정하는 것은 다시 적지 않아도 된다. 변수의 값만 적으면 분해와 검사기의 대안은 규칙이 정한다. `ses choices`가 "남은 변이 1개"라고 하면 조립된다.
+규칙이 정하는 것은 다시 적지 않아도 된다. 변수의 값만 적으면 분해와 검사기의 대안은 규칙이 정한다. `ses choices`가 "남은 변이 1개"라고 하고 만들 수 있는 것의 수를 따로 적지 않으면 그 변이가 만들어진다.
 
 변수의 타입은 int, float, str, bool, enum 이다. 구조를 가르는 변수는 가질 수 있는 값이 유한해야 한다. int 는 `range: [1, 3]`으로 적고, 그 밖의 타입은 `values`로 값을 늘어놓는다. 이름 붙은 값 가운데 하나를 고르는 변수는 `control: {type: enum, values: [fixed, actuated]}`이고 규칙에서 `{var: control, eq: actuated}`로 견준다. bool 은 값을 적지 않는다. 범위가 넓은 값(씨앗, 시간, 용량)은 변수가 아니라 속성으로 두고 걸음 4의 `set`으로 준다. 정수 변수의 범위는 값 100,000개까지다.
 
@@ -652,7 +652,7 @@ Worker alternative speed: 자리마다 정해짐. 남은 선택지 ['Fast', 'Slo
     w1: Worker, Fast
 ```
 
-`ses choices`의 표는 정의마다 한 줄이다. 복제본마다 다른 것을 골랐으면 그 줄은 `자리마다 정해짐`이고 남은 선택지에 고른 것들이 모두 보인다. 더 정할 것이 있는지는 맨 윗줄의 남은 변이의 수로 본다. 복제본이 많을 때는 대안에 `default`를 적고 사례에 `defaults: true`를 두면 다른 복제본만 `path`로 적으면 된다. 이 안내서의 나머지는 pair를 처음의 `at: Worker` 한 줄로 되돌린 상태에서 이어진다.
+`ses choices`의 표는 정의마다 한 줄이다. 복제본마다 다른 것을 골랐으면 그 줄은 `자리마다 정해짐`이고 남은 선택지에 고른 것들이 모두 보인다. 더 정할 것이 있는지는 맨 윗줄의 남은 변이의 수로 본다. 복제본이 많을 때는 대안에 `default`를 적고 사례에 `defaults: true`를 두면 다른 복제본만 `path`로 적으면 된다. 이때는 그 복제본의 분해가 아니라 대안을 적는다. 조립은 그 자리의 대안을 기본값으로 먼저 정하고 나서 분해의 결정을 본다. 이 안내서의 나머지는 pair를 처음의 `at: Worker` 한 줄로 되돌린 상태에서 이어진다.
 
 같은 정의를 한 분해에서 두 번 쓰는 것은 복제가 아니다. `parts`에 `{def: Channel, alias: Forward}`처럼 다른 이름을 붙여 적는다. 그렇게 두 번 놓은 정의의 속성 값을 자리마다 다르게 하는 것은 문서에 적을 수 없다. 사례의 `set`에 `path`로 적는다.
 

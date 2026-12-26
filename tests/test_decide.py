@@ -29,7 +29,7 @@ from ses_core.diagnose import open_pairs  # noqa: E402
 from ses_core.decisions import (Choice, DecisionSet, apply, choice_table, choices_on_definitions,  # noqa: E402
                                 component_path, family, problems, witness)
 from ses_core.folded import NO_DECOMPOSITION  # noqa: E402
-from ses_core.skeleton import PUSHED, UNDECIDED, real_aspects  # noqa: E402
+from ses_core.skeleton import PUSHED, UNDECIDED, is_component, members, real_aspects  # noqa: E402
 from ses_core.extension import Layered, violations  # noqa: E402
 from ses_core.unfold import unfold_annotated, variable_domains  # noqa: E402
 
@@ -332,6 +332,40 @@ def test_a_decision_on_a_decomposition_requires_that_member_to_give_it():
     assert F.count(ruled, None, stuck) == (1, 0)
 
 
+def abstainers(doc) -> tuple:
+    """펼친 나무에서 (바탕, 구성원)의 쌍들과, 그 가운데 "분해를 내지 않는다"의 표시를 가진 것들."""
+    T = unfold_annotated(doc)[0].tree
+    pairs, marked = set(), set()
+    for e in (q for q in T.kinds if T.kind(q) == ENT and is_component(T, q)):
+        for y in members(T, e):
+            pairs.add((T.label(e), T.label(y)))
+            if any(a[-1] in (PUSHED, UNDECIDED) for a in T.aspects(y)):
+                marked.add((T.label(e), T.label(y)))
+    return pairs, marked
+
+
+@pytest.mark.parametrize("seed", range(60))
+def test_who_can_abstain_is_read_off_the_definitions(seed):
+    """정의 표에서 본 것이 펼친 나무의 표시와 같은가. 길 위의 구성원, 길 옆의 구성원, 규칙을 가진 분해."""
+    rng = random.Random(seed)
+    names = ["P", *(f"Q{i}" for i in range(rng.randint(2, 6)))]
+    x = {"parts": ["X"]}
+    ents = {"R": {"root": True, "aspects": {"m": {"parts": ["P"]}}}, "X": {}}
+    for i, n in enumerate(names):
+        ents[n] = {"extends": rng.choice(names[:i])} if i else {}
+        if rng.random() < 0.4:
+            ents[n]["aspects"] = {f"d{i}": {**x, **({"rule": {"var": "v", "eq": 1}} if rng.random() < 0.15 else {})}}
+    for i, n in enumerate(names[1:], 1):
+        specs = ents[ents[n]["extends"]].setdefault("specializations", {})
+        specs.setdefault(f"s{names.index(ents[n]['extends'])}{rng.randint(1, 2)}", {"alternatives": []})["alternatives"].append(n)
+    doc = load_ses_dict({"ses": "1.0", "name": "R", "variables": {"v": {"type": "int", "range": [0, 1]}}, "entities": ents})
+    pairs, marked = abstainers(doc)
+    found = {(b, y) for b, y in pairs if F.decompositions(doc.entities[y]) and F.can_abstain(doc, b, y)}
+    assert found == marked, (found ^ marked, ents)
+    STATS["can_abstain"] += len(found)
+    STATS["never_abstain"] += sum(bool(F.decompositions(doc.entities[y])) for _, y in pairs - found)
+
+
 def test_decisions_are_counted_without_enumeration():
     """복제본이 1,000개까지인 풀. 결정을 따르는 변이의 수가 닫힌 식과 같다. 변이를 열거했다면 끝나지 않는다."""
     doc = load_ses_dict(pool(1000, 3))
@@ -412,6 +446,7 @@ def test_decision_samples_are_not_vacuous():
     assert STATS["variables"] >= 100 and STATS["refused"] >= 150, STATS
     assert STATS["open"] >= 20 and STATS["open_closed_by_decisions"] >= 20, STATS
     assert STATS["abstain"] >= 30 and STATS["witnesses"] >= 500 and STATS["witness_abstain"] >= 50, STATS
+    assert STATS["can_abstain"] >= 60 and STATS["never_abstain"] >= 15, STATS
     if STATS["small_docs"]:                                  # 작은 문서의 시험도 함께 돌았을 때
         assert STATS["small_docs"] >= 650 and STATS["small_decisions"] >= 8000 and STATS["small_emptied"] >= 500, STATS
         assert STATS["small_must_give"] >= 300, STATS

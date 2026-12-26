@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from docgen import two_open_components  # noqa: E402
 
-from ses_core import cli, ops  # noqa: E402
+from ses_core import cli, direct, ops  # noqa: E402
 from ses_core import pack as P  # noqa: E402
 
 PACKS = os.path.join(ROOT, "packs")
@@ -222,6 +222,29 @@ def test_one_remaining_variant_is_built_by_the_pack(lab):
     assert (r["variants"]["value"], r["core_wellformed"]["value"], r["between_members"]) == (1, 1, [])
     env = call("pack_build", {"dir": "lab", "decisions": "all.yaml"}, root=lab)
     assert not [f for f in env["findings"] if f.get("kind") in ("contradiction", "undecided")] and env["result"]["components"] == 9
+
+
+def test_one_remaining_variant_is_built_by_a_case_with_defaults(lab):
+    """기본값은 결정이 정한 것을 뒤집지 않는다. 여럿 남았는데 기본값이 막히면 그 줄이 기본값을 말한다."""
+    x = {"parts": ["X"]}
+    write(lab, "w.ses.yaml", {"ses": "1.0", "name": "R", "entities": {
+        "R": {"root": True, "aspects": {"m": {"parts": [{"def": "W", "alias": "w1"}, {"def": "W", "alias": "w2"}]}}}, "X": {},
+        "W": {"aspects": {"r": x}, "specializations": {"k": {"alternatives": ["Dual", "Plain"], "default": "Plain"}}},
+        "Dual": {"extends": "W", "aspects": {"b": x}}, "Plain": {"extends": "W"}}})
+    edit(os.path.join(lab, "lab", "pack.yaml"), "lab.ses.yaml", "w.ses.yaml")
+
+    def tried(*choose):
+        write(lab, "one.yaml", {"decisions": "1.0", "choose": [{"path": ["R", "w1"], "aspect": "b"}, *choose]})
+        n = call("pack_choices", {"dir": "lab", "decisions": "one.yaml"}, root=lab)["result"]["variants"]["value"]
+        env = call("pack_build", {"dir": "lab", "decisions": "one.yaml", "defaults": True}, root=lab)
+        return n, env["result"], [f for f in env["findings"] if f.get("kind") in ("contradiction", "undecided")]
+    n, r, wrong = tried({"path": ["R", "w2"], "aspect": "b"})
+    assert n == 1 and r["components"] == 5 and not wrong
+    n, r, wrong = tried()                                        # w2 에 셋이 남는다
+    assert n == 3 and r is None and [f["kind"] for f in wrong] == ["contradiction"]
+    assert "문서의 기본값을 쓰면" in wrong[0]["message"] and "기본값과 달라야 하는 대안" in wrong[0]["next"]
+    n, r, wrong = tried({"path": ["R", "w1"], "specialization": "k", "alternative": "Dual"})     # 줄이 시키는 대로
+    assert n == 3 and r["components"] == 5 and not wrong
 
 
 def test_a_choice_between_members_is_in_the_check_and_in_the_choices(lab):
@@ -1179,6 +1202,7 @@ def test_the_document_says_what_the_code_does():
     for limit in (ops.COMPONENTS_LIMIT, ops.LOG_LIMIT, ops.MAX_ASSIGNMENTS, ops.OUTPUT_LIMIT):
         assert f"{limit:,}" in text, limit
     assert f"| `pack_show`가 늘어놓는 파일의 수 | {ops.FILES_LIMIT} |" in text
+    assert f"한 자리에서 시험하는 선택지의 수 | {direct.INFER_OPTIONS} |" in text and f"선택지의 수의 합 | {direct.INFER_STEPS} |" in text
     assert f'"version": "{ops.VERSION}"' in text
     for key in ops.ENVELOPE["properties"]:
         assert f"| `{key}` |" in text

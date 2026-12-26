@@ -205,14 +205,14 @@ MAX_ROWS = 20000                 # 조건 하나를 미리 평가해 보는 변�
 
 def reach(doc: m.SesDocument, d: str) -> list:
     """d 와, d 의 specialization 들의 대안에서 다시 닿는 정의들. d 가 놓인 자리의 병합체에 들 수 있는 정의들이다."""
-    out, stack = [], [d]
+    out, stack = {}, [d]
     while stack:
         y = stack.pop()
         if y in out:
             continue
-        out.append(y)
+        out[y] = None
         stack += [alt for sp in doc.entities[y].specializations.values() for alt in sp.alternatives]
-    return out
+    return list(out)
 
 
 def all_counts(doc: m.SesDocument, ma: m.MultiAspect) -> list:
@@ -292,26 +292,33 @@ def can_abstain(doc: m.SesDocument, base: str, y: str) -> bool:
         return True
     if any(decompositions(ents[z]) for z in reach(doc, y) if z != y):
         return True
-    owning = {u: any(decompositions(ents[z]) for z in reach(doc, u)) for u in reach(doc, base)}
-    memo: dict = {}
+    order = reach(doc, base)
+    up: dict = {}                                        # 대안에서 그것을 대안으로 둔 정의들로
+    for u in order:
+        for sp in ents[u].specializations.values():
+            for a in sp.alternatives:
+                up.setdefault(a, []).append(u)
 
-    def via(u: str) -> bool:
-        """u 에서 y 로 가는 대안의 길 가운데, 길 위나 길 옆에 분해를 가진 다른 구성원이 있는 것이 있는가."""
-        if u == y:
-            return False
-        if u not in memo:
-            memo[u] = False
-            for sp in ents[u].specializations.values():
-                for a in sp.alternatives:
-                    if y not in reach(doc, a):
-                        continue
-                    beside = any(owning[b] for t in ents[u].specializations.values() if t is not sp
-                                 for b in t.alternatives)
-                    if decompositions(ents[u]) or beside or via(a):
-                        memo[u] = True
-        return memo[u]
+    def above(start) -> set:
+        """start 의 정의들과, 거기로 가는 대안의 길이 있는 정의들."""
+        seen, stack = set(), list(start)
+        while stack:
+            u = stack.pop()
+            if u not in seen:
+                seen.add(u)
+                stack += up.get(u, ())
+        return seen
 
-    return via(base)
+    onto = above([y])
+    owning = above(u for u in order if decompositions(ents[u]))
+    for u in onto - {y}:                                 # base 에서 y 로 가는 길 위의 구성원들
+        if decompositions(ents[u]):
+            return True
+        for sp in ents[u].specializations.values():      # 길이 지나는 specialization 과 그 옆의 것들
+            if any(a in onto for a in sp.alternatives) and any(
+                    b in owning for t in ents[u].specializations.values() if t is not sp for b in t.alternatives):
+                return True
+    return False
 
 
 def bases_of(doc: m.SesDocument) -> dict:

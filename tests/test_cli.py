@@ -356,6 +356,23 @@ def test_choices_say_which_places_a_line_does_not_speak_of(tmp_path):
         assert rows[0] == "남은 변이 2개" and rows[-1] == line.format(" (Line/first 를 뺀 자리)")
 
 
+def test_choices_say_how_many_of_the_remaining_variants_can_be_built(tmp_path):
+    """하나 남은 변이가 만들 수 없는 것일 수 있다. 규칙이 분해를 정하지 못하는 곳이 있으면 그렇다."""
+    x = {"parts": ["X"]}
+    f = written(tmp_path, "stuck.ses.yaml", {"ses": "1.0", "name": "Line", "variables": {"n": {"type": "int", "range": [1, 2]}}, "entities": {
+        "Line": {"root": True, "aspects": {"l": {"parts": ["M"]}, "alone": x}}, "X": {},
+        "M": {"aspects": {"big": {**x, "rule": {"var": "n", "eq": 2}}}}}})
+    note = "그 가운데 만들 수 있는 것 {}개. 나머지에는 규칙이 분해를 정하지 못한 곳이 있거나 뿌리가 빠져 있다"
+    assert ses("choices", f)[1].splitlines()[:2] == ["남은 변이 4개", note.format(3)]
+
+    def left(n: int, **where) -> list:
+        g = written(tmp_path, "l.yaml", {"decisions": "1.0", "variables": {"n": n}, "choose": [{**where, "aspect": "l"}]})
+        return ses("choices", f, "--decisions", g)[1].splitlines()[:2]
+    for where in ({"at": "Line"}, {"node": ["Line"]}):           # 정의 표 위에서, 그리고 족을 펼쳐서
+        assert left(1, **where) == ["남은 변이 1개", note.format(0)]
+        assert left(2, **where)[0] == "남은 변이 1개" and "만들 수 있는 것" not in left(2, **where)[1]
+
+
 def test_choices_print_every_line_with_all_its_options_and_its_own_places(tmp_path):
     """정의마다 닫힌 자리가 다르고, 한 줄에 선택지가 여럿이다. 노드를 가리킨 결정이 있어 열거하는 길도 같은 줄을 낸다."""
     f = written(tmp_path, "two.ses.yaml", two_open_components())

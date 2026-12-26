@@ -648,6 +648,154 @@ def test_a_decomposition_that_no_replica_gives_is_not_asked_replica_by_replica(o
     assert len(b.variant) == 1802
 
 
+@pytest.mark.parametrize("seed", range(80))
+def test_the_defaults_are_blamed_only_when_they_are_in_the_way(seed):
+    """문서의 기본값을 쓰는 조립. 하나 남은 변이는 기본값과 상관없이 만든다. 변이가 남았는데 만들 수 없다고 하면 까닭이
+    기본값임을 적는다. 독립된 검토에서 나왔다. 변이가 남았는데도 결정을 따르는 변이가 없다고 했다."""
+    rng = random.Random(seed)
+    d = shared_document(rng)
+    kind = d["entities"]["P"]["specializations"]["k"]
+    kind["default"] = rng.choice(kind["alternatives"])
+    if rng.random() < 0.5:
+        d["variables"]["v"]["default"] = rng.randint(1, 2)
+    first = next(iter(d["entities"]["Line"]["aspects"]["l"]["parts"]))["alias"]
+    if rng.random() < 0.6 and (owners := [y for y in ("P", *kind["alternatives"]) if d["entities"][y].get("aspects")]):
+        y = rng.choice(owners)
+        d.setdefault("constraints", []).append({"name": "here", rng.choice(["forbid", "require"]): {
+            "selected": {"path": ["Line", first], "aspect": rng.choice(list(d["entities"][y]["aspects"]))}}})
+    doc = load_ses_dict(d)
+    L = unfold_layered(doc)
+    owned = [(y, x) for y, e in doc.entities.items() if y != "Line" for x in e.aspects]
+    for _ in range(8):
+        ds = DecisionSet()
+        for y, x in rng.sample(owned, min(len(owned), rng.randint(0, 2))):
+            ds = ds.decide(Choice(path=("Line", rng.choice(doc.root.aspects["l"].parts).part_name), aspect=(x,)))
+        try:
+            pruned = apply(L.ses, ds)
+        except AlgebraError:
+            continue
+        left = sem(pruned) if pruned is not None else []
+        good = [V for V in left if mergeable(L, V)]
+        STATS["defaults"] += 1
+        try:
+            V = direct.build(doc, ds, use_defaults=True, infer=True).variant
+        except Undecided as e:
+            STATS["defaults_asked"] += 1
+            assert len(left) > 1 and all(sem(apply(L.ses, direct._with(ds, e, o))) for o in e.options)
+        except Contradiction as e:
+            STATS["defaults_clash"] += bool(good)
+            assert str(e).startswith(direct.DEFAULTS_CLASH) == bool(good), (str(e), len(left), len(good))
+        else:
+            STATS["defaults_built"] += 1
+            assert V in good
+
+
+def test_a_default_is_not_used_where_one_variant_remains():
+    """결정, 제약, 변수가 기본값과 다른 것을 정한 문서 셋. 결정을 따르는 변이가 하나이면 그것을 만든다."""
+    x = {"parts": ["X"]}
+    ents = {"R": {"root": True, "aspects": {"m": {"parts": ["W"]}}}, "X": {}, "Plain": {"extends": "W"},
+            "W": {"aspects": {"r": x}, "specializations": {"k": {"alternatives": ["Dual", "Plain"], "default": "Plain"}}},
+            "Dual": {"extends": "W", "aspects": {"b": x}}}
+    own = DecisionSet().decide(Choice(path=("R", "W"), aspect=("b",)))
+
+    def built(d, ds) -> frozenset:
+        return direct.build(load_ses_dict({"ses": "1.0", "name": "R", **d}), ds, use_defaults=True, infer=True).variant
+    assert ("R", "m", "W", "k", "Dual", "b") in built({"entities": ents}, own)
+    ruled = json.loads(json.dumps(ents))
+    ruled["Dual"]["aspects"]["b"]["rule"] = {"var": "v", "eq": 2}
+    del ruled["W"]["specializations"]["k"]["default"]
+    v = {"v": {"type": "int", "range": [1, 2], "default": 1}}
+    assert ("R", "m", "W", "k", "Dual", "b") in built({"entities": ruled, "variables": v}, own)
+    no = [{"name": "no", "forbid": {"selected": {"at": "W", "specialization": "k", "alternative": "Plain"}}}]
+    assert ("R", "m", "W", "k", "Dual", "b") in built({"entities": ents, "constraints": no}, own)
+    two = json.loads(json.dumps(ents))                           # 한 자리는 기본값을 따르고 다른 자리는 따르지 않는다
+    two["R"]["aspects"]["m"]["parts"] = [{"def": "W", "alias": "w1"}, {"def": "W", "alias": "w2"}]
+    two["Dual"]["redefines"] = "*"
+    V = built({"entities": two}, DecisionSet().decide(Choice(path=("R", "w1"), aspect=("b",))).decide(Choice(path=("R", "w2"), aspect=("r",))))
+    assert ("R", "m", "w1", "k", "Dual", "b") in V and ("R", "m", "w2", "k", "Plain") in V
+
+
+def test_a_variant_that_cannot_be_built_is_still_a_variant():
+    """M 의 분해는 n 이 2 나 3 일 때만 있다. n 이 1 이면 정할 수 없는 변이다. 채우는 쪽이 그 변이를 없애 n 을 정해 버리지 않는다."""
+    x = {"parts": ["X"]}
+    doc = load_ses_dict({"ses": "1.0", "name": "R", "variables": {"n": {"type": "int", "range": [1, 3], "default": 1}}, "entities": {
+        "R": {"root": True, "aspects": {"m": {"parts": ["M", "Q"]}}}, "X": {}, "Q": {"specializations": {"k": {"alternatives": ["Q1", "Q2"]}}},
+        "Q1": {"extends": "Q"}, "Q2": {"extends": "Q"},
+        "M": {"aspects": {"two": {**x, "rule": {"var": "n", "eq": 2}}, "three": {**x, "rule": {"var": "n", "eq": 3}}}}}})
+    with pytest.raises(Undecided) as e:
+        direct.build(doc, DecisionSet().assign("n", 1, 2), infer=True)
+    assert (e.value.group, e.value.options) == ("n", [1, 2])
+    # n 이 1 인 변이 둘은 어느 것도 만들 수 없다. 기본값의 탓이 아니다
+    with pytest.raises(Contradiction) as e:
+        direct.build(doc, DecisionSet().assign("n", 1), use_defaults=True, infer=True)
+    assert str(e.value).startswith("R/M: 분해를 정할 수 없다")
+    with pytest.raises(Contradiction) as e:                      # n 이 2 이면 만들 수 있다. 기본값의 탓이다
+        direct.build(doc, use_defaults=True, infer=True)
+    assert str(e.value).startswith(direct.DEFAULTS_CLASH) and "R/M: 분해를 정할 수 없다" in str(e.value)
+
+
+@pytest.mark.parametrize("rules, where, asked", [
+    ([{"name": "p1 gives a", "require": {"selected": {"path": ["Line", "p1"], "aspect": "a"}}}], "Line/p1", ("p2", ["b1", "b2"])),
+    ([{"name": "E b2", "forbid": {"selected": {"at": "E", "aspect": "b2"}}},
+      {"name": "p1 b1", "forbid": {"selected": {"path": ["Line", "p1"], "aspect": "b1"}}}], "제약 p1 b1", ("p1", ["a", "a2"]))])
+def test_the_message_names_the_defaults(rules, where, asked):
+    """기본값 E 를 고르면 p1 에 남는 분해가 없다. 결정을 따르는 변이가 없다고 하지 않는다. 결정은 하나도 없다."""
+    x = {"parts": ["X"]}
+    doc = load_ses_dict({"ses": "1.0", "name": "Line", "constraints": rules, "entities": {
+        "Line": {"root": True, "aspects": {"l": {"parts": [{"def": "P", "alias": "p1"}, {"def": "P", "alias": "p2"}]}}},
+        "P": {"specializations": {"k": {"alternatives": ["D", "E"], "default": "E"}}}, "X": {},
+        "D": {"extends": "P", "aspects": {"a": x, "a2": x}}, "E": {"extends": "P", "aspects": {"b1": x, "b2": x}}}})
+    with pytest.raises(Contradiction) as e:
+        direct.build(doc, use_defaults=True, infer=True)
+    assert str(e.value).startswith(direct.DEFAULTS_CLASH) and where in str(e.value)
+    with pytest.raises(Undecided):
+        direct.build(doc, infer=True)
+    other = DecisionSet().decide(Choice(path=("Line", "p1"), specialization="k", alternative=("D",)))
+    with pytest.raises(Undecided) as e:                          # 글이 시키는 대로 하면 이어진다
+        direct.build(doc, other, use_defaults=True, infer=True)
+    assert (e.value.where[-1], e.value.options) == asked
+
+
+def test_the_places_that_are_filled_in_are_limited():
+    """대안이 둘인 자리는 100곳까지 찾아 준다. 넘으면 묻고, 대안을 적으면 만들어진다. 21 문서의 한도가 이것이다."""
+    x = {"parts": ["X"]}
+
+    def pool(n):
+        return load_ses_dict({"ses": "1.0", "name": "R", "entities": {
+            "R": {"root": True, "multi_aspects": {"m": {"part": "W", "naming": "w{i}", "cardinality": n}}}, "X": {},
+            "W": {"aspects": {"r": x}, "specializations": {"k": {"alternatives": ["Dual", "Plain"]}}},
+            "Dual": {"extends": "W", "aspects": {"b": x}, "redefines": "*"}, "Plain": {"extends": "W"}}})
+
+    def chosen(n) -> DecisionSet:
+        return DecisionSet(choose=tuple(Choice(path=("R", f"w{i}"), aspect=("br"[i % 2],)) for i in range(n)))
+    assert direct.INFER_STEPS == 200 and direct.build(pool(100), chosen(100), infer=True)
+    with pytest.raises(Undecided) as e:
+        direct.build(pool(101), chosen(101), infer=True)
+    assert e.value.where == ("R", "w100") and e.value.options == ["Dual", "Plain"]
+    more = chosen(101).decide(Choice(path=("R", "w100"), specialization="k", alternative=("Dual",)))
+    assert direct.build(pool(101), more, infer=True)
+
+
+def test_filling_in_does_not_grow_with_the_cube_of_the_alternatives():
+    """대안이 많은 정의와 대안이 겹겹이 이어진 정의. 독립된 검토에서 18초와 15초가 걸렸다. 지금은 1초가 되지 않는다."""
+    x = {"parts": ["X"]}
+    line = {"root": True, "aspects": {"l": {"parts": [{"def": "P", "alias": "p1"}, {"def": "P", "alias": "p2"}]}}}
+    wide = {"Line": line, "X": {}, "P": {"aspects": {"b": x}, "specializations": {"k": {"alternatives": [f"A{i}" for i in range(800)]}}},
+            **{f"A{i}": {"extends": "P", "aspects": {f"a{i}": x}} for i in range(800)}}
+    comb = {"Line": line, "X": {}, "P": {"aspects": {"b": x}, "specializations": {"s1": {"alternatives": ["C1", "D1"]}}}}
+    for i in range(1, 201):
+        base = f"C{i - 1}" if i > 1 else "P"
+        comb[f"D{i}"] = {"extends": base, "aspects": {f"a{i}": x}}
+        comb[f"C{i}"] = {"extends": base, **({"specializations": {f"s{i + 1}": {"alternatives": [f"C{i + 1}", f"D{i + 1}"]}}} if i < 200 else {})}
+    start = time.time()
+    for ents, choose in ((wide, [Choice(path=("Line", "p1"), specialization="k", alternative=("A0",)),
+                                 Choice(path=("Line", "p2"), specialization="k", alternative=("A1", "A2"))]),
+                         (comb, [Choice(path=("Line", p), aspect=("b",)) for p in ("p1", "p2")])):
+        with pytest.raises(Undecided):
+            direct.build(load_ses_dict({"ses": "1.0", "name": "Line", "entities": ents}), DecisionSet(choose=tuple(choose)), infer=True)
+    assert time.time() - start < 10
+
+
 def test_direct_samples_are_not_vacuous():
     if STATS["witness_built"] + STATS["witness_unmergeable"] < 1000 or STATS["plans"] < 300:
         pytest.skip("앞의 시험과 함께 실행할 때만 센다")
@@ -663,6 +811,8 @@ def test_direct_samples_are_not_vacuous():
     assert STATS["infer_still_undecided"] == 0 and STATS["infer_asked"] >= 100, STATS
     assert STATS["infer_asked_aspect"] >= 100, STATS
     assert STATS["shared"] >= 700 and STATS["shared_built"] >= 100, STATS
+    assert STATS["defaults"] >= 400 and STATS["defaults_built"] >= 100 and STATS["defaults_asked"] >= 100, STATS
+    assert STATS["defaults_clash"] >= 10, STATS
 
 
 FLAGGED = {"ses": "1.0", "name": "Sys",

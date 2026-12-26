@@ -13,8 +13,8 @@
 족 전체를 펼치는 길과 다른 점
 - 되돌아가지 않는다. 선택지가 둘 이상 남으면 Undecided 로 멈춘다. 제약이 나중에 걸러 낼 선택도
   미리 정해 주어야 한다. 다만 infer 를 켜면, 결정 집합이 족을 변이 하나로 줄일 때 규칙과 제약이 정한
-  나머지를 정의 표 위의 분석으로 찾아 채운다(completed). 선택지 표가 "남은 변이 1개"라고 하는 결정
-  집합이 만들어지지 않는 일이 없게 하기 위해서다.
+  나머지를 정의 표 위의 분석으로 찾아 채운다(_narrowed). 선택지 표가 "남은 변이 1개"라고 하고 그 변이가
+  핵 적격이면 만들어지게 하기 위해서다. 자리마다 찾아야 하는 것이 많으면 묻는다(INFER_STEPS).
 - 분해를 정하지 못하는 구성요소(후보 분해의 규칙이 모두 거짓)는 만들지 않고 Contradiction 으로 멈춘다.
   족 전체를 펼친 길에서는 그런 변이가 있되 핵 부적격(K1)이다.
 - 없음이 된 구성요소의 아래는 만들지 않는다. 거기에 대한 결정과 규칙은 평가하지 않는다.
@@ -60,7 +60,7 @@ class Built:
     layered: Layered            # 그 변이 하나만 담은 SES와 확장들. 결정 집합의 속성 재정의가 얹혀 있다
     variant: frozenset          # 그 변이. 나무의 모든 노드다
     sigma: dict                 # 변수 값
-    used: tuple                 # 만드는 데 쓰인 결정의 열쇠들
+    used: tuple                 # 만드는 데 쓰인 결정의 열쇠들. infer 가 찾아 더한 결정도 든다
     unused: tuple               # 한 번도 쓰이지 않은 결정과 재정의의 열쇠들
 
 
@@ -268,6 +268,8 @@ def _constraint_that_leaves_none(doc: m.SesDocument, ds: Optional[DecisionSet], 
 INFER_ASSIGNMENTS = 200000         # 정해진 것을 찾아 줄 때 돌아보는 변수 값의 조합의 한도
 INFER_STEPS = 200                  # 자리마다 하나씩 채워 갈 때의 걸음 수의 한도
 INFER_OPTIONS = 40                 # 한 선택 지점에서 하나씩 시험해 보는 선택지의 수의 한도
+DEFAULTS_CLASH = ("문서의 기본값을 쓰면 만들 수 있는 변이가 없다. 결정을 따르는 변이는 남아 있으므로, 기본값과 달라야 하는 것을 결정으로 적는다. "
+                  "막힌 곳은 ")
 
 
 def _family(doc: m.SesDocument, ds: DecisionSet, functions):
@@ -286,8 +288,8 @@ def _narrowed(doc: m.SesDocument, ds: DecisionSet, fam) -> DecisionSet:
 
     변수, 대안, 개수는 놓인 자리마다 반드시 하나를 고르므로, 남은 선택지가 하나이면 모든 남은 변이가 그것을 골랐다.
     분해는 다르다. 구성원은 자리에 따라 분해를 내기도 하고 밀리기도 한다. 그래서 어떤 변이에서든 낸 분해를 모두
-    남기고, 분해를 내지 않을 수 있는 구성원이면 "분해를 내지 않는다"도 함께 남긴다. 그것을 빼면 다른 자리에서 밀린
-    구성원이 그 분해를 내야 하게 되어, 남아 있던 변이가 없어진다.
+    남기고, 분해를 내지 않은 일이 있으면(밀렸거나 정하지 못했으면) "분해를 내지 않는다"도 함께 남긴다. 그것을 빼면
+    다른 자리에서 밀린 구성원이 그 분해를 내야 하게 되어, 남아 있던 변이가 없어진다.
     """
     from . import folded
     more: dict = {}                                              # 열쇠에서 결정으로. 여럿을 남기는 같은 열쇠의 결정이 있으면 좁힌 것으로 바꾼다
@@ -302,20 +304,14 @@ def _narrowed(doc: m.SesDocument, ds: DecisionSet, fam) -> DecisionSet:
         c = (Choice(at=owner, specialization=group, alternative=(left[0],)) if kind == "alternative" else
              Choice(at=owner, multi_aspect=group, count=(left[0],)))
         more[c.key] = c
-    given: dict = {}
-    for c in ds.choose:
-        given.setdefault(c.key, []).append(c)
-    bases = folded.bases_of(doc)
+    quiet = {e[1] for e in fam.live if e[0] == "pushed"} | {z for e in fam.live if e[0] == "stuck" for z in e[2]}
     for owner in folded.occurring(doc):
         names = [x.name for x in folded.decompositions(doc.entities[owner])]
         gave = tuple(x for x in names if ("aspect", owner, "", x) in fam.live)         # 어떤 변이에서든 이 구성원이 낸 분해들
         if len(gave) == len(names):                              # 분해가 없거나, 낸 것이 분해 모두다. 좁힐 것이 없다
             continue
-        old = given.get(Choice(at=owner, aspect=(NO_DECOMPOSITION,)).key)
-        idle = (all(NO_DECOMPOSITION in c.aspect for c in old) if old else
-                any(folded.can_abstain(doc, b, owner) for b in bases.get(owner, ())))
-        if gave or idle:
-            c = Choice(at=owner, aspect=gave + ((NO_DECOMPOSITION,) if idle else ()))
+        if gave or owner in quiet:
+            c = Choice(at=owner, aspect=gave + ((NO_DECOMPOSITION,) if owner in quiet else ()))
             more[c.key] = c
     return replace(ds, choose=tuple(c for c in ds.choose if c.key not in more) + tuple(more.values()))
 
@@ -353,7 +349,8 @@ def build(doc: m.SesDocument, ds: Optional[DecisionSet] = None, profile: Profile
 
     infer 이면, 적힌 결정만으로는 선택 지점이 남아도 결정 집합이 족을 변이 하나로 줄일 때 그 변이를 만든다.
     남은 변이가 하나라는 것은 족 전체를 세어야 알 수 있으므로 그때만 정의 표 위의 분석을 한다.
-    명령줄 도구와 묶음의 검사는 이것을 켠다. 그래서 선택지 표가 "남은 변이 1개"라고 한 결정 집합은 만들어진다.
+    명령줄 도구와 묶음의 검사는 이것을 켠다. 그래서 선택지 표가 "남은 변이 1개"라고 하고 그 변이가 핵 적격이면,
+    아래의 한도 안에서 그 결정 집합은 만들어진다.
 
     채우는 법은 둘이다. 먼저 선택지 표에서 남은 선택지가 하나인 지점을 정의를 가리킨 결정으로 더한다. 그래도
     조립이 어떤 자리를 물으면(한 정의가 자리마다 다르게 정해진 경우), 그 자리의 선택지를 하나씩 더해 족을 다시
@@ -361,20 +358,25 @@ def build(doc: m.SesDocument, ds: Optional[DecisionSet] = None, profile: Profile
 
     infer 일 때 조립이 물었는데 결정을 따르는 변이가 없으면 Contradiction 을 낸다. 모자란 것이 아니라 어긋난 것이다.
     변이가 남는 선택지가 둘 이상인 자리에서는 Undecided 를 내되, 그 선택지들만 적는다. 고르면 변이가 없어지는
-    선택지는 남은 선택지가 아니다.
+    선택지는 남은 선택지가 아니다. 한 지점의 선택지가 INFER_OPTIONS 개를 넘거나 시험해 본 선택지가 모두 INFER_STEPS 개를
+    넘으면 가려내지 않고 조립이 물은 그대로 낸다. 자리마다 다른 대안이 많을 때다. 그 자리의 대안을 결정으로 적으면 된다.
+
+    남은 변이가 하나이면 기본값이 정할 것이 없으므로 use_defaults 여도 그 변이를 만든다. 여럿 남았는데 기본값을 따르는
+    변이가 없으면 Contradiction 을 내고, 결정이 아니라 기본값이 걸렸다고 적는다.
     """
     try:
         return _build(doc, ds, profile, functions, use_defaults)
-    except Undecided as first:
-        if not infer:
+    except (Undecided, Contradiction) as first:
+        if not infer or (isinstance(first, Contradiction) and not use_defaults):
             raise
         asked = first
     given = ds or DecisionSet()
     fam = _family(doc, given, functions)
-    if fam is None:
+    if fam is None or (fam.variants == 0 and isinstance(asked, Contradiction)):
         raise asked
     if fam.variants == 0:
         raise Contradiction("결정을 따르는 변이가 없다. 결정들이 서로 어긋나거나 규칙과 제약에 걸린다")
+    use_defaults = use_defaults and fam.variants > 1
     more = _narrowed(doc, given, fam)                            # 모든 남은 변이가 따르는 결정만 더한다. 족은 그대로다
     budget = INFER_STEPS
     while True:
@@ -387,11 +389,15 @@ def build(doc: m.SesDocument, ds: Optional[DecisionSet] = None, profile: Profile
             if len(e.options) > INFER_OPTIONS or budget < 0:
                 raise
             alive = [o for o in e.options if getattr(_family(doc, _with(more, e, o), functions), "variants", 1)]
-            if not alive:
-                raise Contradiction("결정을 따르는 변이가 없다. 결정들이 서로 어긋나거나 규칙과 제약에 걸린다")
+            if not alive:                                        # 족에는 변이가 있다. 기본값을 따라왔기 때문이다
+                raise Contradiction(f"{DEFAULTS_CLASH}{'/'.join(e.where)} 다") from e
             if len(alive) > 1:
                 raise Undecided(e.where, e.kind, e.group, alive)
             more = _with(more, e, alive[0])                      # 하나만 남는다. 그 자리의 결정으로 더하고 이어 간다
+        except Contradiction as e:
+            if use_defaults and fam.wellformed:
+                raise Contradiction(f"{DEFAULTS_CLASH}다음과 같다. {e}") from e
+            raise
     mine = {c.key for c in given.choose} | {o.key for o in given.set}
     return Built(built.layered, built.variant, built.sigma, built.used,
                  tuple(k for k in built.unused if k in mine))       # 찾아 준 결정이 쓰이지 않았다고 알리지 않는다
