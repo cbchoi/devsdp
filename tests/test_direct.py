@@ -470,7 +470,7 @@ def test_what_was_not_checked_to_be_a_cause_is_said_so():
     head, tail = text.split(". 이 가운데 ")
     named = re.findall(r"변수 (w\d) = ", head)
     assert head.startswith(TOGETHER + "at/Pool (k: ['Dual']), at/Dual (분해: ['b']), at/Pool (분해: ['own']), 변수 w") and 0 < len(named) < 4
-    assert tail == f"{', '.join(f'변수 {x}' for x in named)} 는 까닭이 아닐 수 있다. 셀 것이 많아 빼 보지 못했다"
+    assert tail == f"{', '.join(f'변수 {x}' for x in named)} 는 까닭이 아닐 수 있다. 셀 것이 많거나 셀 수 없어 빼 보지 못했다"
 
 
 @pytest.mark.parametrize("chosen, v, says, silent", [
@@ -585,7 +585,7 @@ def test_a_place_without_a_decomposition_is_not_why_no_variant_is_left():
     assert told_by(d, chosen, build=False, **v)[2] == TOGETHER + "at/D (분해: ['b']), at/P (분해: ['own'])"
 
 
-@pytest.mark.parametrize("top, work, unsure", [(3, None, ""), (2000, None, ""), (2000, 2000, ". 이 가운데 at/H (분해: ['x']), at/G (k: ['G1']) 는 까닭이 아닐 수 있다. 셀 것이 많아 빼 보지 못했다")])
+@pytest.mark.parametrize("top, work, unsure", [(3, None, ""), (2000, None, ""), (2000, 2000, ". 이 가운데 at/H (분해: ['x']), at/G (k: ['G1']) 는 까닭이 아닐 수 있다. 셀 것이 많거나 셀 수 없어 빼 보지 못했다")])
 def test_what_fails_for_different_reasons_at_different_values_is_named_whole(monkeypatch, top, work, unsure):
     """v 가 1 이면 G 의 결정이, 크면 F 의 결정이 막는다. 한 값에서 가린 것으로는 모자라므로 모든 값에서 가린다. H 의 결정과 G 의 대안은 상관이 없다.
 
@@ -644,6 +644,7 @@ def linked(n: int, more=()) -> dict:
             "constraints": [{"name": f"c{i}", "when": {"selected": f"M{i}/t=M{i}x"}, "require": {"selected": f"M{i + 1}/t=M{i + 1}x"}} for i in range(n - 1)] + list(more)}
 
 
+@pytest.mark.parametrize("free", [False, True])
 @pytest.mark.parametrize("more, chosen, says", [
     ([], RIVAL, TOGETHER + "at/P (k: ['D']), at/D (분해: ['b']), at/P (분해: ['own'])"),
     # 제약 하나가 까닭이다. 그것만 둔 문서에서 센다
@@ -652,12 +653,14 @@ def linked(n: int, more=()) -> dict:
     ([{"name": f"z{x}", "forbid": {"all": [{"selected": "P/k=D"}, {"selected": f"Q/k={x}"}]}} for x in "AB"], RIVAL[:1],
      "다음 결정을 따르는 변이가 없다. at/P (k: ['D'])"),
 ])
-def test_the_cause_is_found_without_counting_every_free_choice(more, chosen, says):
-    """까닭이 아닌 결정을 빼 보면 고를 것이 는다. 서로 이어진 선택 30개를 모두 풀어 놓고 세면 끝나지 않는다."""
+def test_the_cause_is_found_without_counting_every_free_choice(more, chosen, says, free):
+    """까닭이 아닌 결정을 빼 보면 고를 것이 는다. 서로 이어진 선택 30개를 모두 풀어 놓고 세면 끝나지 않는다. 정하지 않은 변수가 있어도 같다."""
     d = linked(30, more)
+    if free:
+        d["variables"] = {"v": {"type": "int", "range": [1, 2]}}
     rest = [dict(at=f"M{i}", specialization="t", alternative=(f"M{i}x",)) for i in range(30)]
     for cs in (chosen + rest, rest + chosen):
-        doc, ds, text = told_by(d["entities"], cs, build=False, constraints=d["constraints"])
+        doc, ds, text = told_by(d["entities"], cs, build=False, constraints=d["constraints"], variables=d.get("variables", {}))
         assert text.endswith(says)
         with pytest.raises(Contradiction, match=re.escape(says)):
             direct.build(doc, ds, infer=True)
@@ -672,9 +675,75 @@ def test_the_search_for_the_cause_stops_at_a_limit(monkeypatch):
     monkeypatch.setattr(direct, "_seek", lambda *a: spent.append(seek(*a)) or spent[-1])
     doc, ds, text = told_by(d["entities"], rest + RIVAL, build=False, constraints=d["constraints"])
     once = spent[0][1]
-    assert text.startswith(TOGETHER) and text.endswith("는 까닭이 아닐 수 있다. 셀 것이 많아 빼 보지 못했다")
+    assert text.startswith(TOGETHER) and text.endswith("는 까닭이 아닐 수 있다. 셀 것이 많거나 셀 수 없어 빼 보지 못했다")
     assert sum(n for _, n in spent[1:]) <= 40 + direct.CAUSE_TIMES * once and any(found is None for found, _ in spent)
     assert direct._least(doc, ds, None)[0] == ds                 # 확인하지 못한 것은 남긴다
+
+
+def worked(entities: dict, chosen: list, **extra) -> tuple:
+    """(셈의 양, 셈). 결정을 따르는 변이가 있는지를 한도를 두고 세어 본 것이다."""
+    doc = load_ses_dict({"ses": "1.0", "name": "R", "entities": {"R": ONE, "X": {}, **entities}, **extra})
+    ev = folded.Evaluator(doc, decisions=DecisionSet(choose=tuple(Choice(**c) for c in chosen)), work=10 ** 9)
+    ev.witness()
+    return 10 ** 9 - ev.work, ev
+
+
+def test_everything_that_takes_time_is_counted():
+    """곱한 항만이 아니다. 대안이 많은 specialization, 제약이 많은 문서, 개수의 범위가 큰 multi-aspect 도 시간이 든다."""
+    v = {"v": {"type": "int", "range": [1, 50]}}
+    never = [{"name": f"e{i}", "when": {"var": "v", "eq": 99}, "forbid": {"var": "v", "eq": 1}} for i in range(20)]
+    asks = [{"name": f"l{i}", "forbid": {"selected": "P/k=D"}} for i in range(30)]
+    assert worked(CLASH, RIVAL, variables=v)[0] >= 50
+    assert worked(CLASH, RIVAL, variables=v, constraints=never)[0] >= 50 * 20
+    assert worked(CLASH, RIVAL[:1], variables=v, constraints=asks)[0] >= 50 * 30
+    wide = {**CLASH, "P": {"specializations": {"k": {"alternatives": ["D", "E", *(f"A{i}" for i in range(80))]}}}, **{f"A{i}": {"extends": "P"} for i in range(80)}}
+    assert worked(wide, RIVAL[:1], variables=v, constraints=asks[:1])[0] >= 50 * 80
+
+
+def test_a_search_for_one_variant_does_not_carry_large_numbers():
+    """복제본이 많으면 변이의 수가 수천 자리의 수가 된다. 변이가 있는지만 물을 때는 그 수를 곱하지 않는다."""
+    many = {"P": {"multi_aspects": {"r": {"part": "Q", "cardinality": {"min": 1, "max": 3000}}}}, "Q": {"specializations": {"k": {"alternatives": ["A", "B"]}}},
+            "A": {"extends": "Q"}, "B": {"extends": "Q"}}
+    ev = worked(many, [])[1]
+    assert ev.witness() == [{}] and max(n for n, _ in ev.comp("R", ("R",), {}, {}).values()) < 10 ** 6
+    assert folded.count(ev.doc)[0] == 2 ** 3001 - 2              # 한도 없이 세면 변이의 수다
+
+
+def test_only_the_counts_that_a_decision_keeps_are_looked_at():
+    """개수의 범위는 아주 클 수 있다. 결정이 있으면 늘어놓지 않는다."""
+    class Big:
+        def __contains__(self, n):
+            return n >= 1
+
+        def __iter__(self):
+            raise AssertionError("범위를 늘어놓았다")
+
+    doc, big = load_ses_dict({"ses": "1.0", "name": "R", "entities": {
+        "R": ONE, "X": {}, "P": {"multi_aspects": {"r": {"part": "X", "cardinality": {"min": 1, "max": 9}}}}}}), Big()
+    keep = folded.Restriction(doc, DecisionSet(choose=(Choice(at="P", multi_aspect="r", count=(2, 3, 9)), Choice(path=("R", "P"), multi_aspect="r", count=(3, 4, 9)))))
+    assert sorted(keep.kept_counts(("R", "P"), "P", "r", big)) == [3, 9] and keep.kept_counts(("R", "P"), "P", "r", range(1, 5)) == [3]
+    assert sorted(keep.kept_counts(("R", "Q"), "P", "r", big)) == [2, 3, 9] and keep.kept_counts(("R", "P"), "P", "s", big) is big
+
+
+def test_the_document_is_examined_once(monkeypatch):
+    """문서를 살피는 데는 규칙과 제약마다 변수 값을 돌아보는 시간이 든다. 결정을 하나씩 빼 볼 때마다 되풀이하지 않는다."""
+    seen, validate = [], folded.validate
+    monkeypatch.setattr(folded, "validate", lambda *a: seen.append(a) or validate(*a))
+    d = linked(6)
+    doc = load_ses_dict({"ses": "1.0", "name": "R", **d, "entities": {"X": {}, **d["entities"]}})
+    seen.clear()
+    assert len(direct._least(doc, DecisionSet(choose=tuple(Choice(**c) for c in RIVAL)), None)[0].choose) == 3 and len(seen) == 1
+
+
+def test_a_choice_that_cannot_be_counted_is_not_said_to_be_too_much():
+    """함수가 어떤 변수 값에서 실패하면 그 변수를 빼 보지 못한다. 셀 것이 많아서가 아니다."""
+    def f(x):
+        return {1: 1}[x]
+    doc = load_ses_dict({"ses": "1.0", "name": "R", "variables": {"a": {"type": "int", "range": [1, 30000]}},
+                         "entities": {"R": {"root": True, "aspects": {"m": {"parts": ["U", "F", "P"]}}}, "X": {}, **CLASH, "U": {"aspects": {"one": BODY, "two": BODY}},
+                                      "F": {"aspects": {"x": {**BODY, "rule": {"call": "f", "args": [{"var": "a"}]}}, "y": BODY}}}})
+    text = direct.why_none(doc, DecisionSet(variables={"a": (1,)}, choose=tuple(Choice(**c) for c in RIVAL)), {"f": f})
+    assert text.endswith("변수 a = [1]. 이 가운데 변수 a 는 까닭이 아닐 수 있다. 셀 것이 많거나 셀 수 없어 빼 보지 못했다")
 
 
 @pytest.mark.parametrize("chosen, says", [

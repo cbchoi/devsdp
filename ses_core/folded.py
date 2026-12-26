@@ -526,10 +526,9 @@ class Restriction:
 
     # 선택 하나가 결정을 따르는가 -------------------------------------------
 
-    def value_ok(self, sigma: dict, only: Optional[str] = None) -> bool:
-        """변수 값이 변수의 결정을 따르는가. only 를 주면 그 변수의 결정만 본다."""
-        return all(str(sigma[name]) in keep for name, keeps in self.values.items()
-                   if only is None or name == only for keep in keeps)
+    def value_ok(self, sigma: dict) -> bool:
+        """변수 값이 변수의 결정을 따르는가."""
+        return all(str(sigma[name]) in keep for name, keeps in self.values.items() for keep in keeps)
 
     def alt_ok(self, pos: tuple, d: str, s: str, a: str) -> bool:
         """자리 pos 의 구성원 d 가 specialization s 에서 대안 a 를 골라도 되는가."""
@@ -540,6 +539,11 @@ class Restriction:
         """자리 pos 의 구성원 y 가 multi-aspect x 를 개수 n 으로 내도 되는가."""
         return all(n in keep for keep in self.count_at.get((y, x), ())) and \
             all(n in keep for name, keep in self.count_on.get(pos, ()) if name == x)
+
+    def kept_counts(self, pos: tuple, y: str, x: str, counts):
+        """counts 가운데 count_ok 인 것. 결정이 있으면 결정이 남긴 것만 본다. 범위는 아주 클 수 있다."""
+        keeps = [*self.count_at.get((y, x), ()), *(keep for name, keep in self.count_on.get(pos, ()) if name == x)]
+        return [n for n in frozenset.intersection(*keeps) if n in counts] if keeps else counts
 
     def give_ok(self, pos: tuple, y: str, x: str) -> bool:
         """자리 pos 의 구성원 y 가 분해 x 를 그 병합체의 분해로 내도 되는가."""
@@ -581,10 +585,11 @@ class Restriction:
 
 
 class Semantics:
-    """정준 문서의 뜻. 정의 2에서 7을 그대로 옮겼다."""
+    """정준 문서의 뜻. 정의 2에서 7을 그대로 옮겼다. checked 는 이 문서를 이미 validate 로 보았다는 뜻이다."""
 
-    def __init__(self, doc: m.SesDocument, functions=None) -> None:
-        validate(doc, functions)
+    def __init__(self, doc: m.SesDocument, functions=None, checked: bool = False) -> None:
+        if not checked:
+            validate(doc, functions)
         self.doc, self.functions = doc, functions
         self.root = doc.root.name
         self.names = list(doc.variables)
@@ -637,7 +642,7 @@ class Semantics:
         dec = [(y, x) for y, x in cand if x.rule is None or value(x.rule, sigma, self.functions)]
         return dec, bool(cand) and not dec
 
-    def counts(self, ma: m.MultiAspect, sigma: dict) -> list:
+    def counts(self, ma: m.MultiAspect, sigma: dict):
         card = ma.cardinality
         if isinstance(card, m.Fixed):
             return [card.n]
@@ -645,7 +650,7 @@ class Semantics:
             return [sigma[card.var]]
         if card.max is None:
             raise AlgebraError(f"multi-aspect {ma.name} 의 개수에 상한이 필요하다")
-        return list(range(card.min, card.max + 1))
+        return range(card.min, card.max + 1)
 
     # 정의 4. 구성요소 선택 -----------------------------------------------
 
@@ -896,14 +901,15 @@ class Evaluator:
     """정의 표 위에서 변이에 대한 합을 구한다. 변이를 열거하지 않는다.
 
     live 가 참이면 변이들에서 일어난 일(어떤 선택지가 쓰였는가, 어디서 분해를 정할 수 없는가)도 함께 모은다.
-    work 를 주면 돌아본 변수 값의 조합과 곱한 항의 쌍을 세어, 그 수가 work 를 넘을 때 TooMuchWork 를 낸다. 제약이 묻는
-    선택이 많으면 조합이 하나여도 항이 아주 많을 수 있다.
+    work 는 변이가 있는지만 물을 때(witness) 준다. 셈의 양이 work 를 넘으면 TooMuchWork 를 낸다. 제약이 묻는 선택이 많으면
+    변수 값의 조합이 하나여도 항이 아주 많을 수 있다. 그때 항의 개수는 변이의 수가 아니다. 0 이 아닌지만 맞다.
     """
 
-    def __init__(self, doc: m.SesDocument, functions=None, live: bool = False, decisions=None, work: Optional[int] = None) -> None:
+    def __init__(self, doc: m.SesDocument, functions=None, live: bool = False, decisions=None, work: Optional[int] = None,
+                 checked: bool = False) -> None:
         self.work = work                          # 남은 한도
         self.mul = p_mul if work is None else self._mul
-        self.sem = Semantics(doc, functions)
+        self.sem = Semantics(doc, functions, checked)
         self.doc = doc
         self.rest = Restriction(doc, decisions) if decisions is not None else None   # 결정을 따르는 변이만 센다
         self.one = ONE_LIVE if live else ONE
@@ -927,8 +933,8 @@ class Evaluator:
         self.space: dict = {}
         for name in doc.variables:
             values = domain(doc, name)
-            if self.rest:
-                values = [v for v in values if self.rest.value_ok({name: v}, only=name)]
+            for keep in self.rest.values.get(name, ()) if self.rest else ():
+                values = [v for v in values if str(v) in keep]
             for c in self.early:
                 if all(variables_of(x) in ([], [name]) for x in (c.when, c.require, c.forbid) if x is not None):
                     values = [v for v in values if self.sem.satisfied(c, {name: v}, set())]
@@ -946,8 +952,9 @@ class Evaluator:
             raise TooMuchWork()
 
     def _mul(self, a: dict, b: dict) -> dict:
+        """곱한 뒤 개수를 1 로 줄인다. 복제본이 많으면 개수가 수만 자리의 수가 된다."""
         self.spend(len(a) * len(b))
-        return p_mul(a, b)
+        return {k: (1, live) for k, (_, live) in p_mul(a, b).items()}
 
     # 한 선택이 보게 하는 것 ------------------------------------------------
 
@@ -981,6 +988,8 @@ class Evaluator:
         for sp in ent.specializations.values():
             options: dict = {}
             for alt in self.sem.alternatives(sp, sigma):
+                if self.work is not None:
+                    self.spend(1)
                 if self.rest and not self.rest.alt_ok(pos, d, sp.name, alt):
                     continue                             # 결정이 금한 대안: 무게 0
                 for s, p in self.cluster(alt, pos, sigma, memo).items():
@@ -1066,9 +1075,8 @@ class Evaluator:
                     watched = self.below.get(pos, ())
                     one = None                               # 복제본 하나의 값. 개수가 0 뿐이면 구하지 않는다
                     power, at = self.one, 0
-                    for n in sorted(self.sem.counts(x, sigma)):
-                        if limit and not limit.count_ok(pos, y, x.name, n):
-                            continue                     # 결정이 금한 개수: 무게 0
+                    counts = self.sem.counts(x, sigma)
+                    for n in sorted(limit.kept_counts(pos, y, x.name, counts) if limit else counts):    # 결정이 금한 개수: 무게 0
                         if watched:
                             # 따로 세야 하는 이름 가운데 이 개수에서 복제본인 것. 복제본의 이름을 늘어놓지 않는다
                             special = [nm for nm in sorted(watched) if replica_index(x, nm, n) is not None]
@@ -1099,12 +1107,22 @@ class Evaluator:
         """
         sem = self.sem
         for sigma in self.assignments():
-            if self.work is not None:
-                self.spend(1)
             if not all(sem.satisfied(c, sigma, set()) for c in self.early):
                 continue
             yield sigma, [(seen, n, live) for seen, (n, live) in self.comp(sem.root, (sem.root,), sigma, {}).items()
                           if all(self._satisfied(c, sigma, seen) for c in self.late)]
+
+    def witness(self) -> list:
+        """제약을 만족하는 변이가 있는 첫 변수 값의 조합 하나를 담은 목록. 그런 조합이 없으면 빈 목록이다. work 를 준 셈에서 쓴다."""
+        root = self.sem.root
+        for sigma in self.assignments():
+            self.spend(1 + len(self.early))
+            if all(self.sem.satisfied(c, sigma, set()) for c in self.early):
+                for seen in self.comp(root, (root,), sigma, {}):
+                    self.spend(len(self.late))
+                    if all(self._satisfied(c, sigma, seen) for c in self.late):
+                        return [sigma]
+        return []
 
     def assignments(self) -> Iterator[dict]:
         """돌아볼 변수 값들. 결정과, 변수 하나만 보는 제약으로 줄인 값들의 조합이다."""

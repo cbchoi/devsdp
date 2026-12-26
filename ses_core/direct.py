@@ -448,14 +448,14 @@ def _seek(doc: m.SesDocument, ds: DecisionSet, functions, most: Optional[int] = 
     """(결정을 따르는 변이가 있는 변수 값의 조합 하나를 담은 목록, 셈의 양). 그런 조합이 없으면 빈 목록이다.
 
     셀 수 없으면 목록 대신 None 이다. 셈의 양이 most 를 넘을 때와, most 가 없고 변수 값의 조합이 아주 많을 때도 그렇다.
+    most 를 주는 것은 most 없이 이미 세어 본 문서이거나 거기서 제약을 뺀 것이다. 그래서 문서를 다시 살피지 않는다.
     """
     from . import folded
     full = sys.maxsize if most is None else most
     ev = None
     try:
-        ev = folded.Evaluator(doc, functions, decisions=ds, work=full)
-        few = most is not None or ev.assignment_count() <= INFER_ASSIGNMENTS
-        found = next(([sigma] for sigma, n, _ in ev.per_assignment() if n), []) if few else None
+        ev = folded.Evaluator(doc, functions, decisions=ds, work=full, checked=most is not None)
+        found = ev.witness() if most is not None or ev.assignment_count() <= INFER_ASSIGNMENTS else None
     except (folded.TooMuchWork, AlgebraError, AttributeError, TypeError):
         found = None
     return found, 0 if ev is None else full - max(ev.work, 0)
@@ -496,10 +496,13 @@ def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> Optional
 
     def lean(trial: DecisionSet) -> None:
         """docs 의 가운데에, trial 을 따르는 변이가 없게 하는 제약만 남긴 문서를 넣는다."""
-        keep = [] if seek(docs[0], trial) == [] else late
+        def none(cs: list) -> bool:
+            return seek(replace(doc, constraints=(*early, *cs)), trial) == []
+
+        keep = [] if none([]) else late
         for c in list(keep):
             less = [x for x in keep if x is not c]
-            if seek(replace(doc, constraints=(*early, *less)), trial) == []:
+            if none(less):
                 keep = less
         docs[1:-1] = [replace(doc, constraints=(*early, *keep))] if keep else []
 
@@ -528,10 +531,8 @@ def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> Optional
             ds = without(ds, _in_words(c), replace(ds, choose=tuple(x for x in ds.choose if x is not c)))
         return ds
 
-    if folded.Evaluator(doc, functions, decisions=ds).assignment_count() == 1:
-        lean(ds)
-        ds = fewer(ds)
-    elif first := seek(doc, replace(ds, choose=())):
+    several = folded.Evaluator(doc, functions, decisions=ds, checked=True).assignment_count() > 1
+    if several and (first := seek(doc, replace(ds, choose=()))):
         one = replace(ds, variables={v: (x,) for v, x in first[0].items()})
         lean(one)
         one = fewer(one)
@@ -539,6 +540,7 @@ def _least(doc: m.SesDocument, ds: Optional[DecisionSet], functions) -> Optional
         some = replace(ds, choose=one.choose)
         ds = some if empty(some) else fewer(ds)
     else:
+        lean(ds)
         ds = fewer(ds)
     for v in list(ds.variables):
         ds = without(ds, f"변수 {v}", replace(ds, variables={k: x for k, x in ds.variables.items() if k != v}))
@@ -556,7 +558,7 @@ def _decisions_that_leave_none(doc: m.SesDocument, ds: Optional[DecisionSet], fu
         return "결정이 하나도 없어도 이 문서에는 변이가 없다. 문서를 먼저 고친다"
     out = ("다음 결정들은 함께 따를 수 없다. " if len(told) > 1 else "다음 결정을 따르는 변이가 없다. ") + ", ".join(told)
     if unsure:
-        out += f". 이 가운데 {', '.join(dict.fromkeys(unsure))} 는 까닭이 아닐 수 있다. 셀 것이 많아 빼 보지 못했다"
+        out += f". 이 가운데 {', '.join(dict.fromkeys(unsure))} 는 까닭이 아닐 수 있다. 셀 것이 많거나 셀 수 없어 빼 보지 못했다"
     return out
 
 
@@ -587,7 +589,7 @@ def _constraint_that_leaves_none(doc: m.SesDocument, ds: Optional[DecisionSet], 
 
 
 INFER_ASSIGNMENTS = 200000         # 정해진 것을 찾아 줄 때 돌아보는 변수 값의 조합의 한도
-CAUSE_WORK = 300000                # 까닭이 되는 결정을 가리며 하는 셈의 한도. 돌아본 변수 값의 조합과 곱한 항의 쌍을 모두 더한다
+CAUSE_WORK = 300000                # 까닭이 되는 결정을 가리며 하는 셈의 양의 한도(folded.Evaluator 의 work)
 CAUSE_TIMES = 4                    # 문서가 커서 한 번 세는 데도 많이 들면 그 몇 배까지 더 센다
 INFER_STEPS = 200                  # 자리마다 하나씩 채워 갈 때의 걸음 수의 한도
 INFER_OPTIONS = 40                 # 한 선택 지점에서 하나씩 시험해 보는 선택지의 수의 한도
