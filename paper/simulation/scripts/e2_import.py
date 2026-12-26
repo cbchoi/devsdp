@@ -6,7 +6,7 @@
 
 그 도구의 코드는 부르지 않는다. 예제 파일을 글로만 읽는다. 그 도구의 디렉터리 밖에서 격리 모드로 돌린다.
 
-쓰는 법: python3 -I paper/simpat/scripts/e2_import.py [EXAMPLES_DIR]
+쓰는 법: python3 -I paper/simulation/scripts/e2_import.py [EXAMPLES_DIR]
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from ses_core import folded as F  # noqa: E402
 from ses_core.decisions import DecisionSet  # noqa: E402
 
 DEFAULT = "/tmp/claude-0/s/902587832518/scratchpad/lit/sestopy/repo/Examples"
-OUT = os.path.join(ROOT, "paper", "simpat", "results", "e2_import.json")
+OUT = os.path.join(ROOT, "paper", "simulation", "results", "e2_import.json")
 COMMIT = "28ec67d"
 MAX_ASSIGNMENTS = 100000
 

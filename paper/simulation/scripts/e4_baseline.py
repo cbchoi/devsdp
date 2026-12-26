@@ -6,7 +6,7 @@
    도구가 읽는 형식 그대로(extends 를 둔 것)의 줄 수와 변경도 따로 적는다. extends 를 빼는 것이 고전 쪽에 유리하기 때문이다.
 3. 집약 모델이 없던 문서에 그것을 더하는 변경의 크기를 두 쪽에서 잰다. 이 지표는 가림에 유리한 것을 고른 것이다.
 
-쓰는 법: python paper/simpat/scripts/e4_baseline.py     (결과: results/e4_baseline.json)
+쓰는 법: python paper/simulation/scripts/e4_baseline.py     (결과: results/e4_baseline.json)
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from e4_effort import OUT, declarations, lines  # noqa: E402
 from ses_core import folded as F  # noqa: E402
 from ses_core import load_ses_dict  # noqa: E402
 
-CASES = os.path.join(ROOT, "paper", "simpat", "cases")
+CASES = os.path.join(ROOT, "paper", "simulation", "cases")
 MIDDLE = "Distributed"
 
 

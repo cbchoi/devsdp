@@ -3,7 +3,7 @@
 processing_oo.ses.yaml 의 변이마다 그것을 고르는 결정 집합을 적고, 열거 없이 조립(direct.build)한 뒤
 pyevsim 실행기로 시각 HORIZON 까지 돌린다. 처리량과 평균 체류 시간을 낸다. 결과는 results/e4_runs.json.
 
-쓰는 법: python paper/simpat/scripts/e4_case.py
+쓰는 법: python paper/simulation/scripts/e4_case.py
 """
 
 from __future__ import annotations
@@ -23,8 +23,8 @@ from ses_core import folded as F  # noqa: E402
 from ses_core.decisions import Choice, DecisionSet  # noqa: E402
 from ses_core.pyevsim_executor import PyevsimExecutor  # noqa: E402
 
-CASES = os.path.join(ROOT, "paper", "simpat", "cases")
-OUT = os.path.join(ROOT, "paper", "simpat", "results")
+CASES = os.path.join(ROOT, "paper", "simulation", "cases")
+OUT = os.path.join(ROOT, "paper", "simulation", "results")
 HORIZON = 200.0
 NO_DECOMPOSITION = "~"
 

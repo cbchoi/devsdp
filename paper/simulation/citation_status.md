@@ -1,6 +1,6 @@
 # 인용 문헌의 열람 상태
 
-초안 `main.tex`가 인용하는 문헌마다 원문을 열었는지 적는다. 원문은 저장소 `reference/`의 PDF나 원 저장소의 파일을 읽었다는 뜻이다. 열람 기록은 `docs/ses-platform/references.md`에 있다. 투고 전에 "열지 못함"인 것은 원문을 확인하거나 인용을 빼야 한다.
+초안 `main.tex`와 보충 자료 `supplement.tex`가 인용하는 문헌마다 원문을 열었는지 적는다. 원문은 저장소 `reference/`의 PDF나 원 저장소의 파일을 읽었다는 뜻이다. 열람 기록은 `docs/ses-platform/references.md`에 있다. 투고 전에 "열지 못함"인 것은 원문을 확인하거나 인용을 빼야 한다.
 
 | 키 | 문헌 | 상태 | 비고 |
 |---|---|---|---|
@@ -52,6 +52,8 @@
 | zhang1988knowledge | Zhang (1988). University of Arizona 석사학위논문 | 원문의 SES를 소개한 절 | 위의 장을 전하는 문장에만 인용한다. https://repository.arizona.edu/handle/10150/292001 |
 | kim1988knowledge | Kim (1988). University of Arizona 박사학위논문 | 원문의 6.1절에서 6.3절 | 공리의 목록에 인용한다. 6.3.3절의 가지치기도 읽었고 부모와 대안이 둘 다 분해를 가진 경우는 없다. 저장소가 주는 추출 텍스트로 읽었다 |
 | rozenblit1993representing | Rozenblit, Zeigler (1993). WSC 1993 | 원문 | 공리의 목록에만 인용한다 |
+| santucci2016extension | Santucci, Capocchi, Zeigler (2016). SIMULATION 92(8) | 초록(Crossref) | 추상화 계층과 시간 해상도로 SES를 확장했다는 말에만 인용한다. 초안의 7절이 초록만 읽었다고 밝힌다. 투고 전에 원문을 읽어야 한다(https://doi.org/10.1177/0037549716657168, 구독). HAL의 기록(hal-01326253)에서는 서지와 초록만 확인했다 |
+| schmidt2016testing | Schmidt, Durak, Pawletta (2016). SIMULATION 92(8) | 초록(Crossref) | MATLAB/Simulink 모델의 모델 기반 시험에 SES를 썼다는 말에만 인용한다. 초안의 7절이 초록만 읽었다고 밝힌다 |
 | park1997rases | Park et al. (1997). Simulation Practice and Theory 5 | 초록 | 관계 대수 정식화. 위와 같다. 저자의 이름은 Hyu Chan Park, Wan Bok Lee, Tag Gon Kim이다(Crossref) |
 | batory2005grammars | Batory (2005). SPLC | 초록 | 명제식 부호화의 표준 문헌 |
 | benavides2010automated | Benavides et al. (2010). Information Systems 35(6) | 초록 | 특징 모델 분석의 표준 조사 |
@@ -76,7 +78,7 @@
 
 ## 무료로 열어 읽은 가까운 문헌 (같은 날)
 
-초안의 1절, 2.1절, 4절, 7절, 결론이 아래 여섯을 인용한다. 첫 문헌의 알고리즘은 `scripts/rases1994.py`에 옮겼고 `tests/test_prior_work.py`가 그 논문의 그림 6을 재현한다.
+초안의 1절, 2.1절, 4절, 7절, 결론과 보충 자료의 S5절이 아래 여섯을 인용한다. 첫 문헌의 알고리즘은 `scripts/rases1994.py`에 옮겼고 `tests/test_prior_work.py`가 그 논문의 그림 6을 재현한다.
 
 | 문헌 | 위치 | 읽은 범위와 내용 |
 |---|---|---|

@@ -1,6 +1,6 @@
 """논문의 그림을 결과 파일에서 그린다. results/*.json 을 읽어 figures/*.pdf 를 쓴다.
 
-쓰는 법: python paper/simpat/scripts/figures.py
+쓰는 법: python paper/simulation/scripts/figures.py
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def scale_figure() -> None:
     """여섯 모양에서 크기에 따른 시간. 멈춘 방법은 처음 멈춘 크기에, 한도의 선 위에 빈 표식을 단다."""
     data = json.load(open(os.path.join(RES, "e3_counters.json")))
     fig, axes = plt.subplots(2, 3, figsize=(6.6, 4.6), sharey=True)
-    series = (("family", "definition table (this work)", BLUE, "o", "-"), ("modular", "Ganak, by definition", ORANGE, "P", "-"),
+    series = (("family", "our evaluator", BLUE, "o", "-"), ("modular", "Ganak, definition by definition", ORANGE, "P", "-"),
               ("ganak", "Ganak, whole formula", ORANGE, "s", "--"),
               ("bdd", "BDD, automatic order", AQUA, "^", "-."), ("bdd_order", "BDD, order by place", AQUA, "D", ":"),
               ("direct", "enumeration", MUTED, "v", "-"))

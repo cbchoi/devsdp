@@ -17,8 +17,8 @@
 안에서 돈다. 한도를 넘긴 방법은 그 모양의 더 큰 크기를 돌리지 않는다.
 
 준비: pip install pyganak==2.11.0 dd==0.6.0
-쓰는 법: python paper/simpat/scripts/e3_counters.py         (결과: results/e3_counters.json. 다른 일이 없는 기계에서 돌린다)
-         python paper/simpat/scripts/e3_counters.py --add modular processing wsn
+쓰는 법: python paper/simulation/scripts/e3_counters.py         (결과: results/e3_counters.json. 다른 일이 없는 기계에서 돌린다)
+         python paper/simulation/scripts/e3_counters.py --add modular processing wsn
                                                           (그 방법과 그 사례만 다시 재어 결과 파일에 더한다)
 """
 
@@ -43,7 +43,7 @@ import by_definition  # noqa: E402
 import place_cnf  # noqa: E402
 from e3_scale import chain, pool  # noqa: E402
 
-OUT = os.path.join(ROOT, "paper", "simpat", "results")
+OUT = os.path.join(ROOT, "paper", "simulation", "results")
 LIMIT, MEMORY, ONCE = 60.0, 3 * 2 ** 30, 20.0
 METHODS = ("family", "ganak", "bdd", "bdd_sched", "bdd_order", "direct", "modular")
 
@@ -95,7 +95,7 @@ SHAPES = {"pool": (pool, [1, 3, 10, 30, 100, 300, 1000, 3000, 10000]),
           "wide": (wide, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 40, 80]),
           "variables": (variables, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 40, 80]),
           "linked": (linked, [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 40, 80])}
-CASES = {"processing": "paper/simpat/cases/processing_oo.ses.yaml", "wsn": "packs/wsn/wsn.ses.yaml",
+CASES = {"processing": "paper/simulation/cases/processing_oo.ses.yaml", "wsn": "packs/wsn/wsn.ses.yaml",
          "tandem": "research/fidelity/cases/tandem.ses.yaml",
          "feedback": "packs/feedback_control/feedback_control.ses.yaml"}
 

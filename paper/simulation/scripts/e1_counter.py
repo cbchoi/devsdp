@@ -5,7 +5,7 @@
 쓴 스무 줄짜리 되짚기로, 확률에 기대지 않는다. 족 수준 계산(folded.count)의 변이 수, 핵 적격인 변이 수와 견준다. 부호화의 조항을 하나씩 뺀 것도 돌려, 이 대조가
 어긋남을 잡는지 본다.
 
-준비: pip install pyganak==2.11.0      쓰는 법: python paper/simpat/scripts/e1_counter.py   (4 코어에서 5분쯤)
+준비: pip install pyganak==2.11.0      쓰는 법: python paper/simulation/scripts/e1_counter.py   (4 코어에서 5분쯤)
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "tests"), os.path.dirname(os.path.abspa
 import bounded_docs  # noqa: E402
 import place_cnf  # noqa: E402
 
-OUT = os.path.join(ROOT, "paper", "simpat", "results")
+OUT = os.path.join(ROOT, "paper", "simulation", "results")
 
 
 def ganak(clauses: list, nvars: int) -> int:

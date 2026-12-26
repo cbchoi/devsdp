@@ -30,8 +30,8 @@ from e4_case import configurations  # noqa: E402
 
 from ses_core import direct, folded, load_ses, load_ses_dict  # noqa: E402
 
-CASE = os.path.join(ROOT, "paper", "simpat", "cases", "processing_oo.ses.yaml")
-OUT = os.path.join(ROOT, "paper", "simpat", "results")
+CASE = os.path.join(ROOT, "paper", "simulation", "cases", "processing_oo.ses.yaml")
+OUT = os.path.join(ROOT, "paper", "simulation", "results")
 
 
 def declarations(d: dict) -> collections.Counter:

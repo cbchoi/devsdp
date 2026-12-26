@@ -1,12 +1,12 @@
 """논문의 관련 연구 절이 앞선 문헌에 대해 하는 말의 확인.
 
-Park, Lee, Kim (1994)의 가지치기(paper/simpat/scripts/rases1994.py)와 Couretas (1998, 부록 2)의 세기다."""
+Park, Lee, Kim (1994)의 가지치기(paper/simulation/scripts/rases1994.py)와 Couretas (1998, 부록 2)의 세기다."""
 import os
 import random
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "..", "paper", "simpat", "scripts")]
+sys.path[:0] = [os.path.join(HERE, "..", "paper", "simulation", "scripts")]
 
 import rases1994 as R  # noqa: E402
 

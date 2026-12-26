@@ -12,7 +12,7 @@
 분해를 정하지 못하는 곳(K1), 죽은 선택지(DEAD). 열거하는 쪽은 펼친 나무의 변이를 모두 늘어놓고 핵 적격을
 본다. 열거는 한 점에 LIMIT 초를 넘기면 그 뒤의 크기를 돌리지 않는다.
 
-쓰는 법: python paper/simpat/scripts/e3_scale.py   (결과: results/e3_scale.json)
+쓰는 법: python paper/simulation/scripts/e3_scale.py   (결과: results/e3_scale.json)
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ sys.set_int_max_str_digits(0)   # 복제본 수천 개의 변이 수는 수천 �
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, ROOT)
 
-OUT = os.path.join(ROOT, "paper", "simpat", "results")
+OUT = os.path.join(ROOT, "paper", "simulation", "results")
 LIMIT = 60.0
 MEMORY = 3 * 2 ** 30
 POOL_N = [1, 2, 3, 4, 5, 6, 10, 30, 100, 300, 1000, 3000, 10000]

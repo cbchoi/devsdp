@@ -1,0 +1,502 @@
+\documentclass[Afour,sagev,times]{sagej}
+% Draft for SIMULATION: Transactions of The Society for Modeling and Simulation International (SAGE).
+% The class sagej.cls (v1.20) and SageV.bst belong to SAGE and are not in this repository; scripts/build.sh says where to get them.
+% Every result number is a macro from numbers.tex, which scripts/make_numbers.py builds from the files in results/.
+% Section, table, figure and statement numbers with the prefix S come from supplement.aux (package xr-hyper).
+\usepackage[T1]{fontenc}
+\usepackage{listings}
+\usepackage{forest}
+\usepackage{xr-hyper}
+\usepackage[hidelinks]{hyperref}
+\externaldocument[][nocite]{supplement}
+\input{numbers}
+
+\newtheorem{definition}{Definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,frame=single,framerule=0.3pt,breaklines=true}
+\setcounter{secnumdepth}{2}
+\setlength{\emergencystretch}{2em}
+\providecommand{\doi}[1]{DOI: \href{https://doi.org/\detokenize{#1}}{\detokenize{#1}}}
+
+\begin{document}
+
+\def\journalname{SIMULATION}
+\runninghead{Author One and Author Two}
+
+\title{\input{title}}
+
+\author{Author One\affilnum{1} and Author Two\affilnum{1}}
+
+\affiliation{\affilnum{1}Affiliation to be completed. Author names and affiliations are placeholders in this draft.}
+
+\corrauth{Author One, address to be completed.}
+
+\begin{abstract}
+The System Entity Structure (SES) describes a family of simulation models; pruning selects one member for execution with the Discrete Event System Specification (DEVS). Selecting an alternative merges it into its parent entity. If both have a decomposition, some statements of the SES axioms combine them, and published pruning procedures use a priority or do not foresee the case. In the works available to us (seven relevant ones were not) we found no declarative definition of this case. We give one: inherited decompositions remain candidates unless a derived definition hides them, rules filter candidates, and a decision set fixes what remains. An unfolded SES tree with four kinds of marker nodes and a propositional constraint represents this semantics exactly; couplings are not covered. On \EoneDocs{} exhaustively generated documents our tool agrees with the model counter Ganak on an encoding that shares no code with it. Counting each definition once handles replicated and reused definitions at sizes that did not finish on one formula for the whole document; with many linked choices the whole formula is better. Hiding hardly shortens the description of our application case. Queueing-line variants assembled from a family reproduce known mean values in stochastic simulation.
+\end{abstract}
+
+\keywords{System Entity Structure, DEVS, variability modelling, inheritance, pruning, simulation model families}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+Simulation studies rarely concern one model. An engineer compares buffer policies, numbers of servers, sensor configurations or controller structures, and each alternative that is compared is a member of a family of models that share most of their structure. The System Entity Structure (SES) is the representation that the community around the Discrete Event System Specification (DEVS) uses for such families.\citep{zeigler2013guide} An SES is a tree: entity nodes are system components, aspect nodes decompose an entity into parts, multi-aspect nodes replicate a part, and specialization nodes offer alternative kinds of an entity. Pruning resolves the choices, and the pruned entity structure together with a model base yields an executable model,\citep{folkerts2019eses,folkerts2020reactive} whose execution semantics is given by DEVS.\citep{zeigler2000theory} SES has been used, for example, for the model-based testing of MATLAB/Simulink models,\citep{schmidt2016testing} and it has been extended by abstraction hierarchies and time granularity.\citep{santucci2016extension}
+
+This paper concerns one step of pruning. When \texttt{PriorityBuffer}, an alternative of the entity \texttt{Buffer}, is selected, the two are merged; in object-oriented terms the alternative is a subclass. What happens if the parent has a decomposition and the selected alternative brings its own? A subclass may add to what it inherits, so that both decompositions are available afterwards, or it may override it. The two readings describe different families of models.
+
+The SES literature knows the case but leaves its meaning open. The sources word the axiom of inheritance differently. In a narrower wording the child inherits the attributes of its parent;\citep{deatcu2019trees,folkerts2024thesis} a wider one combines the variables, aspects and specializations of both.\citep{couretas1998seae,lee2009fusion} Read literally, the wider wording makes both decompositions available. Pawletta et al.~\citep{pawletta2014ontology} report that combining the two subtrees can cause ``undecidable'' aspect nodes although all axioms are respected, and resolve them with priorities. In the descriptions of Deatcu et al.~\citep{deatcu2019trees} and Folkerts~\citep{folkerts2024thesis} the two aspects become siblings and a priority attribute selects one of them; the Python tool SESToPy \citep{sestopy} implements this step. These are descriptions of a procedure, and Deatcu et al.\ name formalised definitions of pruning algorithms as future work. An earlier formal account by Park et al.~\citep{park1994relational} prunes an SES in relational algebra. It does not discuss the case, and its algorithm then leaves two decompositions, which the definition of a pruned structure in the same article excludes. In the works that we could read we found no declarative definition, independent of an order of evaluation, that says which decompositions survive and what follows if more than one does. Section~\ref{sec:related} names seven relevant works that we have not read, or not in full.
+
+This paper makes four contributions.
+\begin{enumerate}
+\item A declarative semantics of SES with inheritance on a table of definitions (Section~\ref{sec:semantics}). An alternative is a derived definition that \texttt{extends} its parent. Inherited decompositions are candidates by default; a derived definition hides some or all of them with a \texttt{redefines} clause. Rules filter the candidates. What remains is a genuine choice, which a separate decision set can fix. There are no priorities. Documents in which the two readings could be confused are rejected.
+\item Theorems about this semantics (Section~\ref{sec:theory}). Inherit and override are the two ends of the notation (Proposition~\ref{thm:readings}). An unfolded SES tree with four kinds of marker nodes and a propositional constraint represents the semantics exactly; for each definition that is merged into a component, a marker tells whether the component is gone, whether the decompositions of this definition are hidden or pushed aside by another one's, or whether the component is \emph{stuck}, that is, every candidate has a false rule (Theorem~\ref{thm:markers}). Counting variants and finding dead options can be done on the definition table without listing variants (Theorem~\ref{thm:folded}).
+\item A tool that implements the semantics, applies decision sets, assembles one variant without enumeration and executes it on a DEVS simulator (Section~\ref{sec:tool}).
+\item An evaluation in six experiments (Section~\ref{sec:experiments}): correctness by exhaustive comparison, also with an external model counter, that is, a program that counts the satisfying assignments of a propositional formula (E1); the relation to SESToPy (E2); the gain from counting definition by definition (E3); description size and execution of an application case (E4); the effect of the choice of reading (E5); and stochastic simulation of assembled variants whose mean values are known (E6).
+\end{enumerate}
+
+Several ingredients are not new. For SES, the problem was reported before,\citep{pawletta2014ontology,deatcu2019trees} tables over entity names were used in 1994,\citep{park1994relational} and pruned structures were counted by products over aspects and sums over specializations in 1998.\citep{couretas1998seae} Propositional encodings of valid configurations and analyses on them are established in feature modelling.\citep{batory2005grammars,schobbens2007generic,benavides2010automated} As language constructs both readings exist, the inherit reading in Clafer and the removal of inherited parts in Modelica, and Clafer can express both, so writing both in one notation is not new either (Section~\ref{sec:related}). What we add is a precise answer, for SES, to the question of inherited decompositions, including rules, stuck components, alternatives that remove a component, and replication; a representation theorem that ties this answer to the SES tree; and an evaluation that reaches execution.
+
+The supplemental material contains the proofs (Section~\ref{app:proofs}), the propositional encoding that we give to external counters (Section~\ref{app:place}), the full report of the experiments (Section~\ref{S:experiments}) and a detailed comparison with related formalisms (Section~\ref{S:related}). Its sections, tables, figures and statements have numbers with the prefix S.
+
+\section{Background and running example}\label{sec:background}
+
+\subsection{SES and pruning}
+
+We follow the presentation of Deatcu et al.~\citep{deatcu2019trees} and Folkerts;\citep{folkerts2024thesis} the SES goes back to Zeigler.\citep{zeigler1984multifacetted} An SES is a labelled tree with alternating entity and descriptor nodes. An aspect node decomposes its parent entity into the entity children it carries, together with couplings among their ports. A multi-aspect node decomposes an entity into a number of copies of one child. A specialization node lists alternative kinds of its parent entity. Several aspects under one entity are alternative decompositions. The uniformity axiom requires nodes with the same entity name to have isomorphic subtrees, so in effect the tree is a table of definitions; the strict hierarchy axiom forbids a name to occur twice on a path. Pruning chooses one alternative under every specialization, one aspect where there are several, and a number for every multi-aspect, guided by SES variables and by rules attached to nodes. Selecting an alternative merges it into the parent entity (the inheritance axiom). SES variables, SES functions, priorities and rules that select among several aspects are extensions made by a group at Wismar University of Applied Sciences (extended SES, eSES);\citep{pawletta2014ontology} rules that select an alternative of a specialization are older.\citep{park1994relational,couretas1998seae}
+
+\subsection{Running example}
+
+Figure~\ref{lst:example} shows the running example in the document format of our tool, a definition table written in YAML, a text format for nested data. The entity \texttt{ServerPool} decomposes into \texttt{num\_servers} replicas of \texttt{Server} (a multi-aspect). It has three kinds. \texttt{Replicated} adds nothing. \texttt{Aggregated} replaces the replication by a single model and says so with \texttt{redefines: "*"}. \texttt{Dual} adds its own decomposition into a primary and a backup server and does not hide the inherited one.
+
+\begin{figure}[t]
+\begin{lstlisting}
+ServerPool:
+  ports: {in: ..., out: ..., done: ...}
+  multi_aspects:
+    serversMAsp:
+      part: Server
+      cardinality: {var: num_servers}
+      naming: "server_{i}"
+  specializations:
+    poolKind:
+      alternatives: [Replicated,
+                     Aggregated, Dual]
+Replicated: {extends: ServerPool}
+Aggregated:
+  extends: ServerPool
+  redefines: "*"
+  attributes: {service_time: ...}
+Dual:
+  extends: ServerPool
+  aspects:
+    dualDec:
+      parts: [{def: Server, alias: primary},
+              {def: Server, alias: backup}]
+\end{lstlisting}
+\caption{Part of the running example, without couplings. \texttt{Aggregated} hides the inherited replication; \texttt{Dual} keeps it as a candidate next to its own decomposition.}\label{lst:example}
+\end{figure}
+
+What should selecting \texttt{Dual} mean? Under the override reading the pool now consists of the primary and the backup server. Under the inherit reading the pool can still be replicated, and \texttt{dualDec} is a second way of decomposing it. With \texttt{num\_servers} ranging over 1 to 4, the first reading gives one structure for \texttt{Dual} and the second gives five (structures, not variants, which also include the values of the variables). Priority numbers would make the decision implicit and global. Our notation makes it explicit and local: \texttt{Dual} as written keeps both, and adding \texttt{redefines: [serversMAsp]} would give the override reading.
+
+The example was chosen because it is small. With our atomic models both servers of \texttt{Dual} work in parallel, so here the two readings differ in the structures and in the choices left open, not in the results of the runs (Section~\ref{sec:e4}).
+
+\section{Semantics}\label{sec:semantics}
+
+This section gives the complete definitions of variants, constraints and decisions. Ports, couplings and attributes are attached to the resulting structures and are not part of the theorems; Section~\ref{sec:ports} says what the tool does with them.
+
+\subsection{Documents}
+
+\begin{definition}[Document]\label{def:document}
+A document $D$ has a finite set of definitions with a root $r$, a finite set of variables, each with a finite nonempty set of values, and a finite set of constraints (Definition~\ref{def:constraint}). An \emph{assignment} $\sigma$ gives every variable one of its values. A definition $d$ has
+\begin{itemize}
+\item optionally the mark \emph{void}, which says that choosing $d$ removes the component;
+\item optionally a \emph{base} $\mathrm{ext}(d)$, another definition (the \texttt{extends} clause). A definition with a base is called derived;
+\item optionally, if it is derived, a \emph{hiding clause} $\mathrm{Red}(d)$ (the \texttt{redefines} clause), which is \texttt{*} or a finite nonempty set of names. We say that $d$ \emph{covers} the name $n$ if $\mathrm{Red}(d)$ is \texttt{*} or contains $n$. In a union of hiding clauses \texttt{*} counts as one more element, and the union covers $n$ if it contains \texttt{*} or $n$;
+\item a sequence of specializations. A specialization $s$ has a name, a nonempty set $\mathrm{Alt}(d,s)$ of definitions, its alternatives, and optionally a \emph{selection rule}, which for every assignment yields one alternative or nothing;
+\item a sequence of decompositions. A decomposition $x$ has a name, optionally a \emph{rule}, which is a condition on the variables, and is an aspect or a multi-aspect. An aspect has named parts $p$ with definitions $\mathrm{def}(p)$. A multi-aspect has one part definition $\mathrm{def}(x)$, for every assignment a finite nonempty set $\mathrm{Cnt}(x,\sigma)$ of admissible counts, which are natural numbers including 0 (a fixed number, the value of a variable, or a range), and distinct names $\mathrm{name}(x,i,n)$, $i<n$, for the replicas.
+\end{itemize}
+\end{definition}
+
+The definition $d$ \emph{uses} $d'$ if $d'$ is an alternative of a specialization of $d$ or the definition of a part of a decomposition of $d$. The \emph{base chain} of $d$ is $\mathrm{ext}(d)$, $\mathrm{ext}(\mathrm{ext}(d))$ and so on; it does not contain $d$. Only definitions that the root uses, directly or indirectly, matter. A document must satisfy the following conditions.
+\begin{itemize}
+\item[(W1)] The uses relation has no cycle.
+\item[(W2)] A void definition has no specializations and no decompositions, and is neither the root nor the definition of a part.
+\item[(W3)] No definition can be reached, by following alternatives, from two different specializations of the same definition.
+\item[(W4)] Names consist of letters, digits and underscores and do not start with a digit. Within a definition, the names of specializations and decompositions are pairwise different, and so are the names of the parts of a decomposition.
+\item[(W5)] The values of a variable are pairwise different, also when written as text.
+\item[(W6)] A derived definition $d$ is an alternative of exactly one specialization, and that specialization belongs to $\mathrm{ext}(d)$. A definition without a base is no alternative. Hence the chain of bases and the chain of chosen alternatives coincide.
+\item[(W7)] A derived definition is neither the root nor the definition of a part. To place it, one places the last definition of its base chain and selects the alternatives that lead to it.
+\item[(W8)] The names in a finite $\mathrm{Red}(d)$ are names of decompositions of definitions on the base chain of $d$.
+\item[(W9)] Every condition in a constraint or in a definition that can occur has a truth value under every assignment, and every selection atom in a constraint (Definition~\ref{def:constraint}) refers to a definition that can occur and has the specialization with the named alternative, or the decomposition, in question, or to a place (Definition~\ref{def:variant}) that can occur and at which some definition that can be a member has it. A definition or place can occur if it is reached from the root by choosing alternatives, decompositions and counts freely, that is, disregarding rules, hiding clauses, constraints and the removal of components by void alternatives.
+\item[(W10)] Let $y\neq z$ be definitions that can be merged into the same component: both can be reached from one definition by following zero or more alternatives, and they are not equal to, or reachable from, different alternatives of one specialization. Their specializations have different names, and no specialization name of one is a decomposition name of the other. If both have a decomposition named $n$, then one of them, say $y$, is on the base chain of $z$, and $z$ itself or a definition on this chain before $y$ covers $n$.
+\end{itemize}
+
+Of the axioms of the SES, uniformity holds by construction, because a definition is written once; the alternation of entity and descriptor nodes is part of the format; strict hierarchy is (W1); and the axioms of valid brothers and of attached variables, which require different names, are covered by (W4) and by the format. Of the axiom of inheritance, Definitions~\ref{def:merge} and \ref{def:cand} make the structural part precise. In a document without \texttt{redefines} clauses all decompositions of the merged definitions are candidates, as in the wider wording of the axiom in Section~\ref{sec:intro}. A hiding clause departs from that wording on purpose, and only where a definition states it.
+
+(W10) makes the default safe: reusing a decomposition name without \texttt{redefines} is rejected rather than silently read as an override. (W6) and (W7), and with (W6) also (W3), are stricter than the classical SES. They exclude trees in which an entity is an alternative of two specializations, or both a part and an alternative. In our notation an entity of the first kind is written once for each specialization, under different names. An entity of the second kind can be placed through its base, with the alternative fixed by a constraint or a decision, or it is written a second time without a base if it should not inherit. We accept this cost because a derived definition then has exactly one meaning, which can be read off its \texttt{extends} clause.
+
+\subsection{Merged members, hiding and candidates}
+
+We fix an assignment $\sigma$. $\mathrm{Alt}_\sigma(d,s)$ is the set that contains only the alternative that the selection rule of $s$ yields under $\sigma$, if it yields one, and is $\mathrm{Alt}(d,s)$ otherwise.
+
+\begin{definition}[Merged selection]\label{def:merge}
+A merged selection $\mu$ of a definition $d$ consists of $d$ and, for each specialization $s$ of $d$, one alternative $a_s\in\mathrm{Alt}_\sigma(d,s)$ and a merged selection $\mu_s$ of $a_s$. $\mathrm{Mem}_\sigma(d)$ is the set of all merged selections of $d$. The members $\mathrm{mem}(\mu)$ are $d$ and the members of all $\mu_s$. $\mu$ is removed if some member is void. A member $z$ is \emph{below} a member $y$ if $z$ is a member of one of the merged selections $\mu_s$ chosen at $y$.
+\end{definition}
+
+\begin{definition}[Hiding, candidates]\label{def:cand}
+Let $\mu$ be a merged selection. A decomposition $x$ of a member $y$ is \emph{hidden} in $\mu$ if some member below $y$ covers $\mathrm{name}(x)$. If $\mu$ is not removed, the candidates $\mathrm{Cand}(\mu)$ are the pairs $(y,x)$ of a member $y$ and a decomposition $x$ of $y$ that is not hidden. $\mathrm{Dec}_\sigma(\mu)$ is the set of candidates whose rule is absent or true under $\sigma$. $\mathrm{Amb}_\sigma(\mu)$ holds if $\mathrm{Cand}(\mu)$ is nonempty and $\mathrm{Dec}_\sigma(\mu)$ is empty.
+\end{definition}
+
+So rules filter candidates; they do not compete. Two elements of $\mathrm{Dec}_\sigma(\mu)$ are a choice, not an error.
+
+\begin{definition}[Component selection, variant]\label{def:variant}
+A component selection of $d$ is a merged selection $\mu\in\mathrm{Mem}_\sigma(d)$ together with a state. If $\mu$ is removed, the state is \emph{gone}. If $\mu$ is not removed and $\mathrm{Cand}(\mu)$ is empty, the state is \emph{atom}. Otherwise it is \emph{stuck} if $\mathrm{Amb}_\sigma(\mu)$ holds, and else a \emph{split} by some $(y,x)\in\mathrm{Dec}_\sigma(\mu)$, which carries one component selection of $\mathrm{def}(p)$ for every part $p$ of an aspect $x$, or a count $n\in\mathrm{Cnt}(x,\sigma)$ and $n$ component selections of $\mathrm{def}(x)$ for a multi-aspect $x$. The \emph{place} of the root is $(r)$; the place of a part or of a replica is the place of its parent component followed by the name of the part or replica.
+
+A variant of $D$ is a pair $(\sigma,\kappa)$ of an assignment and a component selection of the root that satisfies all constraints. It is well formed if the root is not gone and no component is stuck. $\mathrm{Var}(D)$ and $\mathrm{WVar}(D)$ are the sets of variants and of well-formed variants.
+\end{definition}
+
+Two variants that differ only in the value of a variable are counted separately, even if this value has no effect on the structure.
+
+\begin{definition}[Constraints]\label{def:constraint}
+Constraints are Boolean combinations of conditions on variables, which are evaluated under $\sigma$, and selection atoms. A selection atom about a definition $y$ says that at some place in $\kappa$ the member $y$ chose alternative $a$ in $s$, or that a component splits by $(y,x)$, or that it does so with count $n$. A selection atom about a place $q$ gives the specialization or decomposition by its name. It is true if $\kappa$ has a component at $q$, some member $y$ of it has a specialization or decomposition of this name, and there $y$ chose the alternative, or the component splits by this decomposition of $y$ (with count $n$, if a count is given). Otherwise it is false.
+\end{definition}
+
+Select \texttt{Dual} in the running example. The merged selection has the members \texttt{ServerPool} and \texttt{Dual}. Its candidates are \texttt{serversMAsp} of \texttt{ServerPool} and \texttt{dualDec} of \texttt{Dual}, and the component has one split state per candidate (and per count for the multi-aspect). With \texttt{Aggregated}, the inherited replication is hidden, there is no candidate and the component is an atom, bound to a single model. For each of the four values of \texttt{num\_servers} the pool alone has one variant with \texttt{Replicated}, one with \texttt{Aggregated} and two with \texttt{Dual}, 16 in total.
+
+Now give \texttt{serversMAsp} the rule $\texttt{num\_servers}\geq 2$. For one server, \texttt{Replicated} is then stuck, because its only candidate has a false rule; \texttt{Aggregated} is not, because it hides this candidate; and \texttt{Dual} can only be split by \texttt{dualDec}. The pool has 15 variants, of which 14 are well formed. A further alternative that is marked void would remove the pool from the model when it is selected.
+
+A document can have variants that are not well formed. We report them rather than removing them from the family: a stuck component means that the document admits a combination of variable values and choices for which no model can be built, which a modeller wants to know. The case that Pawletta et al.\ call undecidable, several usable decompositions, is not a stuck component but a choice.
+
+\subsection{Decisions}
+
+A decision set narrows a family without editing the document.
+
+\begin{definition}[Decisions]\label{def:decision}
+A decision keeps a nonempty set $W$ of options and is one of the following. At a place, specializations and decompositions are given by their names. A variant follows it under the stated condition.
+\begin{itemize}
+\item For a variable $v$: $\sigma(v)\in W$.
+\item For a specialization $s$ or a multi-aspect $x$, at a definition $y$ or at a place $q$: at every member $y$, or at every member of the component at $q$, that has $s$ or $x$, the chosen alternative is in $W$, or the count is in $W$ if the component splits by $x$.
+\item For the decomposition at a definition $y$: $W$ contains names of decompositions of $y$, or the token ``no decomposition'', or both. In every component that is not gone and in which $y$ has a candidate, either the component splits by some $(y,x)$ with $\mathrm{name}(x)\in W$, or it does not split by a decomposition of $y$ and $W$ contains the token.
+\item For the decomposition at a place $q$: if the component at $q$ splits by $(y,x)$, then $\mathrm{name}(x)\in W$; if it is stuck, $W$ contains the token.
+\end{itemize}
+A variant follows a decision set if it follows all its decisions.
+\end{definition}
+
+The variants that follow a decision set are the intersection of those that follow each decision, so the order of decisions does not matter, and keeping more options never removes variants (Corollary~\ref{cor:decisions}). For the pool without the rule, the decision that keeps only \texttt{dualDec} at the definition \texttt{Dual}, in the format of the tool \texttt{\{at: Dual, aspect: [dualDec]\}}, leaves 12 of the 16 variants: \texttt{Dual} is no longer replicated, and the other kinds are as before.
+
+\subsection{Ports, couplings and attributes}\label{sec:ports}
+
+The ports of a component are the union of the ports of its members. Two members that declare a port of the same name with different types or directions are a conflict, and a port is required if some member requires it. A decomposition carries its couplings, so a hidden decomposition takes them with it. The value of an attribute comes from the most specific member that gives one: the value of an alternative replaces the value of its base, and two members of which neither is on the base chain of the other must not give different values.
+
+``Well formed'' in Definition~\ref{def:variant} says nothing about these. A well-formed variant can have a required input port to which nothing is coupled. The tool checks the couplings and the conflicts separately, reports the variants that fail and refuses to execute them. The theorems of this paper make no statement about them.
+
+\section{Theory}\label{sec:theory}
+
+Section~\ref{app:proofs} gives the proofs. Theorem~\ref{thm:markers} speaks of the unfolded tree $T(D)$, the constraint $\Psi(D)$ and the map $\nu$, whose full definitions are Definitions~\ref{def:tree} to \ref{def:nu}. In short, $T(D)$ writes out every definition at every place where it can occur, has one aspect node per admissible count of a multi-aspect, and has under the root one specialization node per variable with one child per value. A \emph{selection} of a tree is a set of nodes that is closed under parents and contains the root, all specialization children and exactly one aspect child of every selected entity node that has any, all children of a selected aspect node, and exactly one child of a selected specialization node. The \emph{markers} are aspect nodes without children, named \texttt{-}, \texttt{\^{}}, \texttt{\~{}} and \texttt{?}. $\Psi(D)$ says that selection rules are obeyed, that a count given by a variable agrees with its value, that no decomposition is selected that is hidden or has a false rule, that at most one member of a component supplies the decomposition, that each marker is selected only in its case, and that the constraints of $D$ hold. For the pool, for example, it implies that $\texttt{serversMAsp[3]}$ is selected only if $\texttt{num\_servers}=3$ and \texttt{Aggregated} is not selected.
+
+\begin{proposition}[Two readings]\label{thm:readings}
+Let $\mu$ be a non-removed merged selection.
+(a) $\mathrm{Cand}(\mu)$ does not depend on $\sigma$, and whether $(y,x)$ is hidden depends only on the union of the hiding clauses of the members below $y$.
+(b) If no definition has a hiding clause, $\mathrm{Cand}(\mu)$ consists of all decompositions of all members (the inherit reading).
+(c) If every derived definition has $\mathrm{Red}=\texttt{*}$, then $(y,x)\in\mathrm{Cand}(\mu)$ if and only if no member is below $y$, so only the most specific members contribute candidates (the override reading).
+\end{proposition}
+
+Parts (a) and (b) restate Definition~\ref{def:cand}. We state the proposition because it is the precise sense in which the notation spans the two readings; every document in between mixes them per definition.
+
+\begin{proposition}[Hiding does not increase the number of variants]\label{prop:monotone}
+Let $D'$ be obtained from $D$ by adding hiding clauses or by adding names to them, let both satisfy (W1) to (W10), and let no constraint contain a selection atom. Then $|\mathrm{Var}(D')|\leq|\mathrm{Var}(D)|$.
+\end{proposition}
+
+The statement is about numbers. The two families need not be nested: a component whose decompositions are all hidden becomes an atom, a state that it may not have in any variant without the hiding clause. With a selection atom in a constraint the inequality can fail: a constraint that forbids the inherited decomposition can leave no variant of $D$ but one of $D'$, where this decomposition is hidden. It does not hold for well-formed variants either: if a base has one decomposition, whose rule is false for some variable value, and no other member has one, then the component is stuck for that value if the selected alternative inherits the decomposition, and an atom that can be executed if the alternative hides it. So hiding can remove a defect as well as an option.
+
+\begin{theorem}[Representation with markers]\label{thm:markers}
+For every document there is an SES tree $T(D)$ with a propositional constraint $\Psi(D)$, constructed from the definition table, and a bijection $\nu$ between $\mathrm{Var}(D)$ and the selections of $T(D)$ that satisfy $\Psi(D)$. A \emph{member node} is a node that stands for a definition which can be a member of a component. Under every member node $u$ that has decompositions, $T(D)$ has, besides the decomposition nodes, up to four marker aspect nodes. For every such $u$ in $\nu(\sigma,\kappa)$, writing $y$ for the definition labelling $u$ and speaking of the component to which $u$ belongs, exactly one aspect child of $u$ is in $\nu(\sigma,\kappa)$:
+a decomposition node of $x$ iff the state of the component is a split by $(y,x)$;
+\texttt{-} iff the component is gone;
+\texttt{\^{}} iff it is not gone and all decompositions of $y$ are hidden;
+\texttt{\~{}} iff another member's decomposition was chosen and $y$ has a candidate;
+\texttt{?} iff the component is stuck and $y$ has a candidate.
+A variant is well formed iff its image selects no \texttt{?} and the root is not gone.
+\end{theorem}
+
+Figure~\ref{fig:trees} shows the pool of the running example as a classical SES tree (a) and as a part of $T(D)$ (b). $T(D)$ is the classical tree with every multi-aspect written out per count and with nodes for variables and markers added; the markers encode, as structure, why a member contributes no decomposition. With a single marker for ``pushed aside'' and ``stuck'', a reader of the tree could not tell from one member whether its component is well formed. The constraint $\Psi(D)$ is needed: in general the tree alone admits more selections than the document has variants, so an existing SES tool that reads $T(D)$ would also have to evaluate $\Psi(D)$.
+\begin{figure*}[t]
+\centering
+\footnotesize
+\begin{forest}
+for tree={font=\ttfamily\scriptsize, inner sep=1.5pt, l sep=9pt, s sep=5pt, parent anchor=south, child anchor=north},
+asp/.style={draw, rounded corners=2pt, font=\itshape\scriptsize},
+mark/.style={draw, circle, inner sep=0.8pt, font=\ttfamily\bfseries\normalsize},
+[ServerPool
+  [poolKind, asp, edge=double
+    [Replicated]
+    [Aggregated]
+    [Dual [dualDec, asp [primary] [backup]]]]
+  [serversMAsp, asp, edge={line width=1.2pt} [Server]]]
+\end{forest}
+
+(a) classical SES tree
+
+\bigskip
+\begin{forest}
+for tree={font=\ttfamily\scriptsize, inner sep=1.5pt, l sep=9pt, s sep=5pt, parent anchor=south, child anchor=north},
+asp/.style={draw, rounded corners=2pt, font=\itshape\scriptsize},
+mark/.style={draw, circle, inner sep=0.8pt, font=\ttfamily\bfseries\normalsize},
+[ServerPool
+  [poolKind, asp, edge=double
+    [Replicated]
+    [Aggregated]
+    [Dual [dualDec, asp [primary] [backup]] [\raisebox{-0.7ex}{\textasciitilde}, mark]]]
+  [{serversMAsp[1]}, asp [server\_0]]
+  [$\cdots$, no edge]
+  [{serversMAsp[4]}, asp [server\_0] [$\cdots$, no edge] [server\_3]]
+  [\raisebox{-0.7ex}{\textasciicircum}, mark]
+  [\raisebox{-0.7ex}{\textasciitilde}, mark]]
+\end{forest}
+
+(b) part of the unfolded tree $T(D)$
+
+\bigskip
+\begin{tabular}{llll}
+\toprule
+Selected kind & State of the component & Child of \texttt{ServerPool} & Child of \texttt{Dual} \\
+\midrule
+\texttt{Replicated} & split by \texttt{serversMAsp}, count $n$ & \texttt{serversMAsp[$n$]} & \\
+\texttt{Aggregated} & atom & \texttt{\^{}} & \\
+\texttt{Dual} & split by \texttt{serversMAsp}, count $n$ & \texttt{serversMAsp[$n$]} & \texttt{\~{}} \\
+\texttt{Dual} & split by \texttt{dualDec} & \texttt{\~{}} & \texttt{dualDec} \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+(c) aspect children selected in (b)
+\caption{The pool of the running example as a classical SES tree and as part of the unfolded tree. Double lines lead to a specialization, the thick line to a multi-aspect. Circles are marker nodes. $T(D)$ also has a node for the variable \texttt{num\_servers} below the root, which is not drawn; it distinguishes, for example, the four variants with \texttt{dualDec}. The marker \texttt{-} is absent because no kind is void, and \texttt{?} because no decomposition has a rule. Tree (a) does not show the clause \texttt{redefines: \textquotedbl*\textquotedbl} of \texttt{Aggregated}, for which the classical SES has no notation; without it \texttt{Aggregated} would inherit the replication. In (b) this clause is the reason for the marker \texttt{\^{}} at \texttt{ServerPool}. The aspect children in (c) follow from Theorem~\ref{thm:markers}.}\label{fig:trees}
+\end{figure*}
+
+\begin{theorem}[Family-level analysis without enumeration]\label{thm:folded}
+(a) The number of variants and of well-formed variants, the set of options (alternatives, decompositions, counts, variable values) that occur in some variant and in some well-formed variant, and the variable values for which a component is stuck, can be computed, for each assignment, by evaluating one expression per definition and, for every prefix of a place that a constraint or a decision mentions, one per definition that can be a member of the component there, in a commutative semiring. The merged selections of a definition are not enumerated but grouped by a \emph{key}: whether they are removed, their set of decompositions that are not hidden, and the union of their hiding clauses.
+(b) Without selection constraints that mention choices, the number of semiring operations for one assignment is polynomial in the size of the document, the number of admissible counts and the largest number of distinct keys that occurs at a definition, partial products over its specializations included; a fixed count $n$ costs $O(\log n)$ multiplications.
+(c) Deciding whether $\mathrm{Var}(D)$ is nonempty is NP-hard, by reduction from 3-SAT with constraints that are conjunctions of selection atoms.
+(d) The same computation, with zero weights for excluded choices, counts and analyses the variants that follow a decision set.
+\end{theorem}
+
+For an SES without variables, rules, constraints, void alternatives and replication in which every entity has at most one descriptor node, the computation reduces to the products and sums of Couretas.\citep{couretas1998seae} The new part is the key, which is needed once several members of a component can contribute decompositions. For the pool with $n$ servers and a server definition with $s$ component selections, the three kinds contribute $s^n$ (\texttt{Replicated}), 1 (\texttt{Aggregated}, whose key says that the replication is hidden) and $s^n+s^2$ (\texttt{Dual}); no variant is listed. The evaluation can be exponential in the size of the document through the number of assignments, through the number $k$ of different selection atoms in constraints (up to $2^{k+1}$ cases are kept apart), through the number of keys, which can be exponential in the number of independently selectable specializations under one definition, and through the length of the numbers, which concerns every method that writes down the exact count. Section~\ref{sec:e3} measures the first three; the first and the third are properties of our algorithm and do not follow from part (c). The number of admissible counts in part (b) is likewise exponential in the length of the written bounds of a range.
+
+What part (a) uses is that the component selections of a definition do not depend on the place where the definition is used, as long as no constraint asks about choices. This licenses a second way of computing the same numbers: let a general-purpose counter count the merged selections of one definition at a time and combine the counts by products, powers and sums. Section~\ref{sec:e3} uses it to separate the effect of the decomposition by definitions from the effect of our evaluator.
+
+\section{Tool}\label{sec:tool}
+
+The semantics is implemented in a Python package (\texttt{ses\_core}). The loader reads a YAML document, checks the conditions of Section~\ref{sec:semantics} except for a part of (W9), and rejects \texttt{priority} fields with a message that explains how to express the same intent with a decision set. Three evaluators work on the model. The \emph{literal enumerator} follows Definitions~\ref{def:merge} to \ref{def:variant} and lists variants; it is used for small documents and as a reference. The \emph{unfolder} builds $T(D)$ and $\Psi(D)$ and enumerates the satisfying selections; it also produces, for an editor, the tree of the components that remain in one variant. The \emph{family-level evaluator} implements Theorem~\ref{thm:folded}; counting always uses it. Section~\ref{S:tool} describes which condition is checked where and the limits at which the diagnostics switch from enumeration to the family-level evaluator.
+
+Diagnostics report dead options, that is, options that occur in no variant or in no well-formed variant; definitions with a stuck component, with variable values for which this happens; and hidden decompositions. A decision set is a separate file. It is checked against the document and evaluated with the same family-level code, so that a user sees how many variants remain and which options are dead under the decisions. The same file can give values of attributes, which do not change the variants that remain.
+
+To execute a variant, the tool does not enumerate. It resolves the choices directly from the decision set and the variable values, reports the first choice that is still open, and otherwise builds the pruned structure. A binding file maps leaf definitions to atomic models of a model base. An executor then constructs a coupled model and runs it, either on a small reference simulator that is part of the tool and implements the Parallel DEVS protocol \citep{chow1994pdevs} (used in E6) or on pyevsim, a Python DEVS engine \citep{pyevsim} (used in E4). Couplings of replicated parts are expanded by declared patterns, for example fan-out and fan-in.
+
+\section{Experiments}\label{sec:experiments}
+
+Section~\ref{S:experiments} is the full report, with all settings, further results and limits; here we give what is needed to judge the claims. The results are generated from result files; the settings and a few rounded remarks are typed by hand. The rules by which we judged the results were written down before the runs, unless we say otherwise. Where we say that something was added after a review, we mean reviews of earlier drafts by generative AI agents, which checked the text against the code and the result files. Runs were made in a container with 4 cores of an Intel Xeon processor (2.3\,GHz), 15\,GB of memory and Python 3.13.
+
+\subsection{E1: Correctness by exhaustive comparison}\label{sec:e1}
+
+Does the tool compute the semantics of Section~\ref{sec:semantics}? We generated twelve families of small documents exhaustively. Each varies a few structural features (specializations, decompositions, depth of \texttt{extends} chains, hiding clauses, rules, replica counts, void alternatives, constraints) within small bounds; the largest accepted document has \EoneMaxVariants{} variants. The loader rejected \EoneRejected{} of the \EoneGenerated{} different documents because they violate (W6), (W7), (W8) or (W10). The \EoneDocs{} accepted documents have \EoneVariants{} variants, of which \EoneWf{} are well formed. They contain \EoneHidden{} merged selections in which some decomposition is hidden and \EoneAmb{} in which no candidate has a true rule.
+
+For every accepted document we compared the results of:
+\begin{itemize}
+\item[(i)] direct enumeration by Definitions~\ref{def:merge} to \ref{def:variant};
+\item[(ii)] the unfolder, enumerated and decoded by $\nu$;
+\item[(iii)] a second construction of $T(D)$ and $\Psi(D)$, written separately from the text of the definitions;
+\item[(iv)] the family-level evaluator, for the numbers of variants and of well-formed variants, the occurring options and the stuck components;
+\item[(v)] the markers of Theorem~\ref{thm:markers} against the states of (i);
+\item[(vi)] if no constraint names a place, a procedure that prunes in steps, as Deatcu et al.\ and Folkerts describe pruning, extended by hiding, for the structures and choices of the well-formed variants;
+\item[(vii)] for the same two numbers as in (iv), the model counter Ganak \citep{sharma2019ganak,soos2025ganak} and a deterministic counter of our own, on the place encoding of Section~\ref{app:place}, which reads the YAML table directly and shares no code with the tool.
+\end{itemize}
+
+There were \EoneFailures{} disagreements in (i) to (vi) and \EonecDiffers{} in (vii). To see whether (vii) can detect errors, we removed one clause of the semantics at a time from the encoding and counted \EonecBrokenDocs{} documents (one in five) again. The numbers changed on \EonecNoHiding{} documents when hiding was ignored, on \EonecNoRules{} without the rules of decompositions, on \EonecNoVoid{} without void, and on \EonecNamesIgnored{} when every hiding clause was read as \texttt{*}; the comparison is weakest for clauses that name some but not all inherited decompositions. We also changed the code of the tool in \EoneMutants{} small ways (mutants). After one gap in the tests had been closed and two mutants that changed nothing had been rewritten, the test suite detected \EoneMutantsCaught{} of them; the remaining one changes only the text of an error message.
+
+Exhaustive checking is exhaustive only within the bounds. The rejections were not checked against a second implementation of the conditions, and (vii) takes from the loader which documents are accepted. Decision sets are not part of this comparison; separate tests compare them with pruning the unfolded tree (Section~\ref{S:e1}). Construction (iii) shares the loader, the condition evaluator and the enumerator of selections with the tool. Comparison (vii) is independent of the code but not of its authors, so a misreading of the definitions shared by all implementations would not be detected.
+
+\subsection{E2: Relation to SESToPy}\label{sec:e2}
+
+Can models written for SESToPy be expressed, and where does the behaviour differ? We wrote an importer that converts a SESToPy tree file into a definition table and a decision set, and converted the \EtwoExamples{} example files that are distributed with SESToPy. Constant priorities become a decision where the same decomposition always wins; ties, changing winners and priorities given by expressions are reported as not translated. Python functions embedded in a file are not executed and are reported as lost.
+
+All \EtwoExamples{} files load after conversion. For \EtwoFull{} of them the importer reports no lost or changed construct, and \EtwoPartial{} lose or change one. In one of the \EtwoFull{} it left out two conditions that mention no SES variable. What our notation cannot express are SES functions embedded in the file, rules that read the replica index, list-valued variables and attributes, couplings from a parent input directly to a parent output, and priorities that a function computes from the replica index. The examples are small, and only one of them uses constant priorities that decide a competition, so E2 says little about how often the semantics differ in practice.
+
+\emph{We have not executed SESToPy}, which is the main gap of this comparison. It evaluates code embedded in model files and can show message boxes, so it should run in an isolated environment; the script for this exists but has not been run. From reading its source we predict 18 differences, which the documentation of our tool lists. Among them: in SESToPy, priorities compete without consulting rules; its result can depend on the order of nodes in the file when three or more decompositions meet; and when no rule is true it reports a less pruned result. These are predictions. The comparison in this paper is one of what can be expressed, not of execution results.
+
+\subsection{E3: What counting by definition gains}\label{sec:e3}
+
+What does counting on the definition table gain over giving the whole document to a general-purpose counter, and does the gain come from our evaluator? We count the variants and the well-formed variants in six ways: with our family-level evaluator; with Ganak used one definition at a time, combining the numbers by products, powers and sums (this method shares no code with the tool and cannot be used if constraints contain selection atoms); with Ganak on the place encoding of the whole document; with binary decision diagrams (BDDs) \citep{bryant1986graph} of the same formula, compiled with the CUDD library,\citep{ddcudd} once with automatic reordering and once with an order that keeps the variables of a place together; and by enumeration. Six generated shapes vary what each method depends on:
+\begin{itemize}
+\item \emph{pool}: 1 to $n$ replicas of a part that has three kinds;
+\item \emph{twin}: every definition has two parts of the next definition, so that the number of places doubles with each level while the document grows linearly;
+\item \emph{chain}: definitions nested $d$ deep;
+\item \emph{wide}: $k$ specializations of one component, which give $2^k$ keys;
+\item \emph{variables}: $m$ rules, each reading a variable of its own;
+\item \emph{linked}: $k$ choices linked by $k-1$ constraints.
+\end{itemize}
+Each run had a limit of 60\,s and 3\,GiB. We also counted four cases from our repository: the processing system of Section~\ref{sec:e4}, a sensor field, the serial line of Section~\ref{sec:e6} without hiding, and a feedback control loop.
+
+\begin{table*}[t]
+\centering
+\caption{E3: largest size finished within 60\,s and 3\,GiB, with the time in seconds for that size in parentheses. Size is the largest replica count (pool), the depth (twin, chain), or the number of specializations (wide), of variables (variables) and of linked parts (linked). Ganak used one definition at a time cannot be applied to linked, whose constraints contain selection atoms.}\label{tab:e3}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Definition by definition} & \multicolumn{3}{c}{Whole formula} & & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}
+ & Our evaluator & Ganak & Ganak & BDD, automatic & BDD, order by place & Enumeration & Largest tried \\
+\midrule
+pool & \EthreecPoolFamMax{} (\EthreecPoolFamSeconds{}) & \EthreecPoolModMax{} (\EthreecPoolModSeconds{}) & \EthreecPoolGanakMax{} (\EthreecPoolGanakSeconds{}) & \EthreecPoolBddMax{} (\EthreecPoolBddSeconds{}) & \EthreecPoolBddOrderMax{} (\EthreecPoolBddOrderSeconds{}) & \EthreecPoolEnumMax{} (\EthreecPoolEnumSeconds{}) & \EthreecPoolLargest{} \\
+twin & \EthreecTwinFamMax{} (\EthreecTwinFamSeconds{}) & \EthreecTwinModMax{} (\EthreecTwinModSeconds{}) & \EthreecTwinGanakMax{} (\EthreecTwinGanakSeconds{}) & \EthreecTwinBddMax{} (\EthreecTwinBddSeconds{}) & \EthreecTwinBddOrderMax{} (\EthreecTwinBddOrderSeconds{}) & \EthreecTwinEnumMax{} (\EthreecTwinEnumSeconds{}) & \EthreecTwinLargest{} \\
+chain & \EthreecChainFamMax{} (\EthreecChainFamSeconds{}) & \EthreecChainModMax{} (\EthreecChainModSeconds{}) & \EthreecChainGanakMax{} (\EthreecChainGanakSeconds{}) & \EthreecChainBddMax{} (\EthreecChainBddSeconds{}) & \EthreecChainBddOrderMax{} (\EthreecChainBddOrderSeconds{}) & \EthreecChainEnumMax{} (\EthreecChainEnumSeconds{}) & \EthreecChainLargest{} \\
+wide & \EthreecWideFamMax{} (\EthreecWideFamSeconds{}) & \EthreecWideModMax{} (\EthreecWideModSeconds{}) & \EthreecWideGanakMax{} (\EthreecWideGanakSeconds{}) & \EthreecWideBddMax{} (\EthreecWideBddSeconds{}) & \EthreecWideBddOrderMax{} (\EthreecWideBddOrderSeconds{}) & \EthreecWideEnumMax{} (\EthreecWideEnumSeconds{}) & \EthreecWideLargest{} \\
+variables & \EthreecVariablesFamMax{} (\EthreecVariablesFamSeconds{}) & \EthreecVariablesModMax{} (\EthreecVariablesModSeconds{}) & \EthreecVariablesGanakMax{} (\EthreecVariablesGanakSeconds{}) & \EthreecVariablesBddMax{} (\EthreecVariablesBddSeconds{}) & \EthreecVariablesBddOrderMax{} (\EthreecVariablesBddOrderSeconds{}) & \EthreecVariablesEnumMax{} (\EthreecVariablesEnumSeconds{}) & \EthreecVariablesLargest{} \\
+linked & \EthreecLinkedFamMax{} (\EthreecLinkedFamSeconds{}) &  & \EthreecLinkedGanakMax{} (\EthreecLinkedGanakSeconds{}) & \EthreecLinkedBddMax{} (\EthreecLinkedBddSeconds{}) & \EthreecLinkedBddOrderMax{} (\EthreecLinkedBddOrderSeconds{}) & \EthreecLinkedEnumMax{} (\EthreecLinkedEnumSeconds{}) & \EthreecLinkedLargest{} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+All methods that finished gave the same two numbers on every document. Table~\ref{tab:e3} shows the sizes that they reached. Three conclusions follow.
+
+First, on replicated and shared definitions (pool, twin) both methods that work definition by definition finish sizes that no method on the whole formula finishes, because the encoding of the whole has variables for every replica and every place. The gain comes from the separation into definitions and not from our evaluator: Ganak used in the same way reaches the same sizes on pool, twin and chain and larger ones on wide and variables. Before the measurement we had fixed the rule that we would not claim scale as a contribution if Ganak reached our sizes on pool and chain. Ganak on the whole formula did not reach our size on pool. Ganak used one definition at a time, a method that we added after a review, reached our sizes on both. We therefore make no such claim. What the paper contributes is that the semantics, with hiding, rules, void alternatives and stuck components, allows this separation (Theorem~\ref{thm:folded}). Second, when constraints link choices at different components, or when many variables are independent, translating the whole document and calling an existing counter is the better way. Third, on our four cases both methods that work definition by definition answer in less than a second; the other methods do so on all but the sensor field.
+
+The shapes are synthetic and were chosen by us, and we compare with one counter and one encoding; an encoding that treats interchangeable replicas symmetrically may do better on pool.
+
+\subsection{E4: Application case}\label{sec:e4}
+
+Does hiding reduce the size of a family's description, and can every variant be assembled and executed? The case is a processing system with a generator, a buffer with two policies, the server pool of Section~\ref{sec:background} with 1 to 4 servers, and a collector. A constraint requires at least two servers for the priority policy. The family has \EfourVariants{} variants, all well formed, with \EfourSelections{} different component selections, because a variant includes the values of the variables and the number of servers has no effect on some kinds of the pool. We compared the description with the most compact one without hiding that we found by hand. There, the replication is moved from the pool to an intermediate alternative with the kinds \texttt{Replicated} and \texttt{Dual}, and \texttt{Aggregated} is its sibling, so that it inherits nothing that would have to be hidden. We checked with the tool that the two families are the same up to the name of the intermediate definition. Before counting the version without hiding we fixed the rule that a saving below 25\,\% of the declarations would not be reported as a benefit.
+
+Hiding saves almost nothing: the version with hiding needs \EfourDeclOO{} declarations and \EfourLinesOO{} lines, the version without hiding \EfourDeclClassic{} and \EfourLinesClassic{} (without its \texttt{extends} lines, which a classical tree expresses by position; \EfourToolLinesClassic{} with them). By our rule we claim no saving. What differs is where the intent is written. With hiding, \texttt{Aggregated} says itself that it replaces the replication, and adding it leaves the kinds that exist where they are; without hiding, the replication and the existing kinds move below an intermediate definition.
+
+Every variant was assembled directly, bound to atomic models of pyevsim and executed with three service times, \EfourRuns{} runs in total. All of them ran. The service time of the aggregated pool is computed by our script and passed with the decisions. The arrivals and service times are deterministic, so this shows that assembly and execution work for every variant and is not a performance study. For \texttt{Dual} both candidate decompositions were run: with the inherited replication its numbers of completed jobs and mean times equal those of the replicated pool, and with its own decomposition those of a pool with two servers.
+
+This is one small case, written by the authors. It cannot show how often hiding avoids restructuring, and declarations measure text, not modelling time.
+
+\subsection{E5: What the choice of reading changes}\label{sec:e5}
+
+How different are the families under the inherit reading and under an override reading? We read the same documents in three ways. \emph{Inherit}: no hiding clauses. \emph{Override own}: \texttt{redefines: "*"} on every derived definition that declares a decomposition of its own, which is close to overriding in object-oriented languages. \emph{Override all}: the clause on every derived definition, the end of the notation in Proposition~\ref{thm:readings}(c). The documents are \EfiveRandDocs{} random ones, whose unfolded trees have 2 to 200 selections and in \EfiveInherits{} of which a derived definition inherits a decomposition, and the same documents with one more variable of three values and a rule on it for about half of the aspects. An \emph{open point} is a definition that has more than one own decomposition occurring in a well-formed variant, or whose decomposition is pushed aside by another member's in some well-formed variant. There, a rule, a hiding clause or a decision is needed.
+
+\begin{table}[t]
+\centering
+\caption{E5: families under three readings of the same random documents. Variants are counted per value of the variables, and the documents with rules have one more variable, so the numbers of variants of the two groups are not comparable.}\label{tab:e5}
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lrrr}
+\toprule
+ & & Override & Override \\
+ & Inherit & own & all \\
+\midrule
+\multicolumn{4}{l}{\emph{Without rules}} \\
+Variants & \EfiveRandCFVariants{} & \EfiveRandOVariants{} & \EfiveRandAVariants{} \\
+Open points & \EfiveRandCFOpen{} & \EfiveRandOOpen{} & \EfiveRandAOpen{} \\
+Documents with a stuck component & \EfiveRandCFStuck{} & \EfiveRandOStuck{} & \EfiveRandAStuck{} \\
+\midrule
+\multicolumn{4}{l}{\emph{With rules}} \\
+Variants & \EfiveRuledCFVariants{} & \EfiveRuledOVariants{} & \EfiveRuledAVariants{} \\
+Open points & \EfiveRuledCFOpen{} & \EfiveRuledOOpen{} & \EfiveRuledAOpen{} \\
+Documents with a stuck component & \EfiveRuledCFStuck{} & \EfiveRuledOStuck{} & \EfiveRuledAStuck{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:e5} gives the numbers. That an override reading never has more variants is what Proposition~\ref{prop:monotone} says, since these documents have no constraints; the measurement tells how large the difference is. Without rules, the inherit reading has \EfiveOpenRatioOwn{} times as many open points as \emph{override own} and \EfiveOpenRatioAll{} times as many as \emph{override all}. With rules, more documents have a stuck component under \emph{override own} than under either end. Hiding can remove a stuck component, and it can create one when a usable inherited decomposition is hidden and only decompositions with false rules remain.
+
+We also read the document of E4 in the three ways, which replaces its own hiding clause. It has \EfiveCaseCF{} variants and \EfiveCaseCFOpen{} open points under \emph{inherit} and \EfiveCaseA{} variants and \EfiveCaseAOpen{} open points under both override readings. (The \EfiveCaseCF{} variants are not those of Section~\ref{sec:e4}, because \texttt{Aggregated} hides nothing here.) Compared with \emph{override own}, the additional variants are those in which \texttt{Dual} uses the inherited replication, and they behave like \texttt{Replicated}. None of the documents in this paper is one in which a modeller needs both decompositions of one component; the inherit reading is argued for in Section~\ref{sec:discussion}, not shown to be needed here. Its cost is the number of open points. Its benefit is that no inherited decomposition is dropped silently.
+
+\subsection{E6: Stochastic simulation of variants with known answers}\label{sec:e6}
+
+When variants are selected from a family, assembled and executed with random inputs, do the runs give the right answers? We use two families for which the expected value can be computed without simulation. All runs use the reference simulator of the tool, whose time is counted in integer ticks, $10^6$ per mean interarrival time; every variant is fixed by a decision set and assembled without enumeration. We report means of \EsixReps{} independent replications with 95\,\% confidence intervals.
+
+The first family is a serial line of three stations. A station has 1 to 4 servers, slow or fast, and three kinds. The \emph{detailed} kind has one queue and individual servers. The \emph{pooled} kind is a single server that is faster by the number of servers, followed by a fixed delay that corrects the mean service time. The \emph{delay} kind has no queue and holds every job for a fixed time, which includes an approximation of the mean waiting time.\citep{sakasegawa1977approximation} The pooled and the delay kinds hide the inherited decomposition with \texttt{redefines}. Their service rate and delay are attributes; our script computes them from the number and type of servers and passes them with the decisions, so the family itself does not relate them to the detailed kind. The family has \EsixVariants{} variants with \EsixSelections{} different component selections. We rewrote an existing document of our repository for this experiment so that the runs pass through hiding clauses; the case shows that hiding works in execution, not that it is needed. Interarrival and service times are exponential. Jobs arrive at rate 1; the mean service times at a slow server are 1.2, 1.8 and 0.9 at the three stations and half of that at a fast one. A slow server costs 2 and a fast one 5. We simulated all \EsixDesigns{} choices of servers that cost at most 22 and have a utilisation of at most 0.95 at every station, each three times: with all stations detailed, all pooled and all of the delay kind. Lines with mixed kinds were not run. A run has \EsixJobs{} jobs, of which \EsixWarm{} are discarded.
+
+The exact mean time in the system of the detailed line is the sum of the mean sojourn times of three M/M/$c$ queues,\citep{kleinrock1975queueing} because the departures of such a queue are again a Poisson process.\citep{burke1956output} The other two kinds have exact answers of their own (Section~\ref{S:e6}). In addition we compared, job by job, the departure times of every run with a recursion that computes them from the same random numbers without a simulation engine. The second family is a wireless sensor field whose decomposition follows Nam and Kim,\citep{nam2021wsn} with models and couplings of our own; the expected share of detected events is found by counting positions. It was run for \EsixWsnPoints{} settings of field size, number of sensors and sensing range. Before the runs we fixed the criterion: the number of designs, or of settings of the sensor field, whose interval misses the exact value must not exceed the 99\,\% quantile of the binomial distribution with probability 0.05.
+
+\begin{table}[t]
+\centering
+\caption{E6: serial line, \EsixDesigns{} designs per kind. ``Own'' is the exact mean time in the system of the kind itself, ``detailed'' that of the detailed line. The columns give absolute values of relative deviations in per cent. The interval of the delay kind has width 0.}\label{tab:e6}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+ & Misses & \multicolumn{2}{c}{Run from own} & \multicolumn{2}{c}{Own from detailed} \\
+ & (limit \EsixLimit{}) & mean & largest & mean & largest \\
+\midrule
+Detailed & \EsixDMiss{} & \EsixDOffMean{} & \EsixDOffMax{} & & \\
+Pooled & \EsixSMiss{} & \EsixSOffMean{} & \EsixSOffMax{} & \EsixSGapMean{} & \EsixSGapMax{} \\
+Delay & & \EsixPOffMean{} & \EsixPOffMax{} & \EsixPGapMean{} & \EsixPGapMax{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/e6_tandem.pdf}
+\caption{E6: serial line, one mark per design. Left and centre: simulated mean time in the system with its 95\,\% confidence interval, as deviation from the exact value of the same kind. Right: exact values of the pooled and of the delay kind, as deviation from the exact value of the detailed line. In the three groups of designs no, one and two stations have a utilisation of 0.90; the intervals widen with the load.}\label{fig:e6}
+\end{figure*}
+
+Table~\ref{tab:e6} and Figure~\ref{fig:e6} show the results. In \EsixSame{} of the \EsixRuns{} runs of the serial line every job left at exactly the clock tick that the recursion gives. In each of the other \EsixDiffers{}, two jobs left one of the first two stations at the same tick and the model does not say which joins the next queue first; with the opposite order the recursion gives the simulator's ticks in all of them. The detailed line meets the criterion with \EsixDMiss{} misses, which is close to the limit of \EsixLimit{}: if every interval covered the exact value with probability 0.95, \EsixDMiss{} or more misses would have probability \EsixDMissProb{}. We therefore looked for a bias, which was not planned. The signed deviation averaged over the designs is \EsixDBias{}\,\%, with a 95\,\% confidence interval of $\pm\EsixDBiasWidth{}$\,\%, so we see no sign of a systematic error. The pooled line meets the same limit with \EsixSMiss{} misses, but we knew this number from a review when we applied the criterion to it, so it is not evidence from a test that could have failed. In \EsixWsnInner{} settings of the sensor field some positions are not covered; \EsixWsnMiss{} of their intervals miss, with a limit of \EsixWsnLimit{}. In the other \EsixWsnEdge{} every position is covered, and every event was detected.
+
+The two simplified kinds are different models, and their own values differ from that of the detailed line (Table~\ref{tab:e6}); this follows from the formulas and says nothing about the tool. It shows the use of such a family: one decision per station would exchange a detailed model for a simpler one. Both families have textbook answers, which makes the test possible; they are not applications. For a single design the test is coarse, since the half-width of the interval of the detailed line is \EsixDWidthMean{}\,\% on average and \EsixDWidthMax{}\,\% at most.
+
+\section{Related work}\label{sec:related}
+
+Section~\ref{S:related} gives the detailed comparisons behind this section.
+
+\paragraph{SES and its tools.} Groups at Wismar University of Applied Sciences and the German Aerospace Center (DLR) systematised the definition of SES trees for variability modelling \citep{deatcu2019trees} and built the Python infrastructure with SES variables, rules, priorities and model generation for several simulators,\citep{folkerts2019eses,folkerts2021fmi} as well as automated reactive pruning,\citep{folkerts2020reactive} collected in a thesis.\citep{folkerts2024thesis} Later work specifies and selects variants by objectives.\citep{folkerts2023extension} SES has been placed in the hierarchy of system specifications,\citep{zeigler2023metases} combined with model-based systems engineering,\citep{xie2023sesx} extended by abstraction hierarchies and time granularity \citep{santucci2016extension} and applied, for example, to wireless sensor networks.\citep{nam2021wsn} Three of the works that we read treat the case of this paper,\citep{pawletta2014ontology,deatcu2019trees,folkerts2024thesis} always as a step of a pruning procedure, and a priority resolves it. Our semantics has neither priorities nor an order of nodes. Several candidates whose rules are absent or true are a choice in it, and only a component whose candidates all have false rules is stuck.
+
+The closest formal treatment that we have read is that of Park et al.\citep{park1994relational} They define an SES by sets and relations, store it in six tables whose rows are keyed by names, and prune it by an algorithm in relational algebra that replaces the name of an entity by that of the selected alternative, which in this way inherits the substructure, the couplings and the variables. If an entity and its selected alternative both have aspects, a case that the article does not mention, the algorithm selects one aspect of each, and both then belong to the same entity, whereas the article defines a pruned entity structure as one in which every entity has at most one aspect. We transcribed the algorithm, reproduced the example of the article and confirmed this on a small SES. Moreover, one run yields one pruned structure; the article gives no method for properties of the set of pruned structures and has no replication, and it leaves selection rules and constraints to further work. The number of pruned structures is computed without listing them, by products and sums, in the thesis of Couretas,\citep{couretas1998seae} for entities with at most one descriptor node and without rules, constraints or replication. So neither the table form nor querying it nor the basic form of counting is our contribution. The meaning of the open case is, and with it the extension of the counting to families in which decompositions are inherited, hidden and filtered by rules.
+
+The sources differ on the axiom of inheritance itself. With reference to the same book,\citep{zeigler1984multifacetted} Kim \citep{kim1988knowledge} and Park et al.~\citep{park1994relational} list five axioms without it, and Rozenblit and Zeigler \citep{rozenblit1993representing} list six with it. Where its content is given, Deatcu et al.~\citep{deatcu2019trees} and Folkerts~\citep{folkerts2024thesis} state it for the attributes, whereas Couretas,\citep{couretas1998seae} Lee \citep{lee2009fusion} and Pawletta et al.~\citep{pawletta2014ontology} include the substructures.
+
+\paragraph{Works that we have not read.} Seven works that a reader should compare with ours we have not read, or not in full, because we had not obtained them: the book by Zeigler that is cited as the source of the axioms;\citep{zeigler1984multifacetted} the journal article on the relational framework,\citep{park1997rases} which may treat the case that the earlier article leaves open; the book by Zeigler and Hammonds,\citep{zeigler2007data} which according to its description defines the SES in terms of sets; the book by Zeigler and Sarjoughian,\citep{zeigler2013guide} which has a chapter on managing inheritance in pruning; the chapter by Zhang and Zeigler,\citep{zhang1989ses} which according to Zhang \citep{zhang1988knowledge} builds a formal definition of the SES on set theory; the bachelor thesis to which Pawletta et al.~\citep{pawletta2014ontology} refer for the side effects of inheritance and the priorities; and the article by Santucci et al.,\citep{santucci2016extension} which extends the SES by abstraction hierarchies and time granularity and of which we read only the abstract. We also read only the abstract of Schmidt et al.,\citep{schmidt2016testing} which we cite as an application. The modelling environment MS4 Me and the prototypes for MATLAB/Simulink implement SES pruning; we know them only from descriptions in the works cited here. Our statement that we found no declarative definition is limited accordingly.
+
+\paragraph{Feature models and product lines.} Variability modelling in software engineering has a mature semantic base: feature diagrams denote sets of configurations,\citep{schobbens2007generic} cardinality-based feature models add replication,\citep{czarnecki2005cardinality} and staged configuration narrows a family step by step,\citep{czarnecki2005staged} which our decision sets resemble. Analyses are surveyed by Benavides et al.~\citep{benavides2010automated} and Th\"um et al.\citep{thum2014classification} Counting with semirings is algebraic model counting \citep{kimmig2017amc} and goes back to semiring parsing;\citep{goodman1999semiring} cardinality-based models have been mapped to weighted automata over multiset semirings.\citep{mueller2024cardinality} Counting on the diagram itself is known as well.\citep{fernandez2009inferring,fernandez2014scalable} General-purpose counters handled most industrial feature models in the evaluation of Sundermann et al.,\citep{sundermann2023sharpsat} decision diagrams depend strongly on the order of the variables,\citep{mendonca2008bdd} and compilers for pseudo-Boolean constraints,\citep{sundermann2026pseudo} with which we did not compare, address the replication on which counting definition by definition has its largest advantage. We claim only that hiding fits into these techniques with a modest extension of the key, and that the result ties to the unfolded tree of the classical SES.
+
+\paragraph{Inheritance of structure in other languages.} We compare on public definitions and did not run the tools. In Clafer \citep{bak2016clafer} a derived clafer that adds a child to an inherited \texttt{xor} group obtains a choice among the inherited and the added children,\citep{claferdoc} which is the inherit reading, and a constraint can exclude an inherited optional child, which has the effect of hiding. So both readings can be expressed there, and we do not claim more expressive power. In Modelica, selective model extension \citep{modelica38,buerger2019selective} excludes an inherited component by \texttt{extends B(break f)}, the same idea as our \texttt{redefines} clause with the same obligation to name something that exists; but the elements that remain are all present unless a condition written by the modeller removes them, whereas in an SES the remaining decompositions are alternatives of each other, so not hiding creates a choice. In the Systems Modeling Language (SysML) v2 a redefining feature replaces the redefined one, and an inherited name must not be reused otherwise,\citep{kerml} which corresponds to (W10); a variation may not specialize another variation,\citep{sysml2} so the inherit reading has no direct counterpart. Delta modelling,\citep{clarke2015adm} of which we have read only the abstract and secondary descriptions, removes elements by conditional modifications whose order of application matters; the effect of a hiding clause does not depend on an order.
+
+\section{Discussion}\label{sec:discussion}
+
+\paragraph{Choice of default.} We made the inherit reading the default and override the marked case, for four reasons. The axiom, in its wider wording, combines the aspects. Nothing then disappears silently. The loader can reject the confusing case, a decomposition name reused without \texttt{redefines}. And in Modelica, SysML v2 and Clafer, too, inherited structure is not dropped unless the derived element says so. Only in the exclusive groups of Clafer, however, does an added element become an alternative to the inherited ones; the other two languages accumulate structure and support neither default directly. The price is the open points of E5, each of which must be resolved by a rule, a hiding clause or a decision. An override default would give fewer variants and fewer open points. When rules are used, more documents of E5 have a stuck component if only definitions with a decomposition of their own override (\EfiveRuledOStuck{} against \EfiveRuledCFStuck{}), and about as many if every derived definition does (\EfiveRuledAStuck{}). An override default may match the intuition of modellers who think of a subclass as replacing. Whether modellers prefer our default is an empirical question that we have not studied.
+
+\paragraph{Removing priorities.} Priorities mix two concerns: which decompositions exist, and which one is chosen in a given study. We separate them into hiding clauses (structure) and decision sets (study). The one priority in the SESToPy examples that is given by an expression reads the index of the replica. Our rules cannot do this; a user has to decide at the place of each replica.
+
+\paragraph{Practical use.} For a simulation engineer the workflow is: write the definition table with inheritance; read the diagnostics (dead options, stuck components, open points); write a decision set for the study; let the tool count and check the remaining family; assemble and run the variants of interest. Every step is a file and a command. No step needs a list of the variants. Counting is repeated for every combination of the values that the variables can still take, so it is practical when these combinations are few.
+
+\paragraph{Threats to validity.} The encoding of E1 is independent of the code of the tool but was written by the same authors from the same definitions, so E1 detects errors in the implementation, not a misunderstanding of the definitions. The proofs have been read by generative AI agents, which found gaps that we closed, but not by a proof assistant or by an independent person. E3 uses synthetic shapes and four small cases, E4 one small case written by the authors, E5 random documents whose distribution is not that of real models, and E6 two families with textbook answers; none is an industrial model. The theorems cover structures, not ports and couplings; that the assembled models are connected and executed correctly rests on the tests and on E4 and E6. The differences to SESToPy are predictions until it has been run.
+
+\section{Conclusion}\label{sec:conclusion}
+
+We gave SES a declarative semantics of inheritance in which inherited decompositions are candidates unless a \texttt{redefines} clause hides them, rules filter the candidates, and decision sets choose among them. Inherit and override are the two ends of this notation. An unfolded SES tree with four kinds of markers and a propositional constraint represents the semantics exactly, and the marker at a member tells why it contributes no decomposition. On \EoneDocs{} small documents the evaluators of the tool agree with each other and, on an encoding that shares no code with the tool, with the model counter Ganak. Counting definition by definition, with our evaluator or with Ganak, handles replication and reuse at sizes that did not finish on the whole formula; for many linked choices or many variables one formula for the whole document is the better way. Variants that were selected by decision sets and assembled from a family gave the known answers in stochastic simulation.
+
+Three claims that we had expected to make did not survive the measurements or the literature. Hiding hardly shortens the description of our application case. Our evaluator is not needed for scale. And neither reading, nor writing both in one notation, is new as a language construct, nor were the problem, the table form and the basic counting new for SES. What we add is the precise meaning of the two readings for SES, with rules that filter the candidates, stuck components, which are reported, void alternatives and named replicas. Open work is the execution comparison with SESToPy, a study with modellers on the choice of default, and an application of industrial size.
+
+\begin{acks}
+[To be completed by the authors.]
+\end{acks}
+
+\subsection*{\normalsize\sagesf\bfseries Use of artificial intelligence}
+[To be completed by the authors.] A generative AI assistant was used in writing the software, the proofs, the experiments and this draft, and generative AI agents reviewed drafts of it. The authors must name the tool and its version, say which parts they checked and how, repeat the statement on the title page as the policy of the publisher asks, and take responsibility for the content.
+
+\begin{dci}
+[To be completed by the authors.]
+\end{dci}
+
+\begin{funding}
+[To be completed by the authors.]
+\end{funding}
+
+\begin{sm}
+The supplemental material contains the proofs, the propositional encoding, details of the tool, the full report of the experiments and the detailed comparison with related formalisms. The tool, the scripts and the result files are in the authors' repository; the licence and the public release are to be decided before submission.
+\end{sm}
+
+\bibliographystyle{SageV}
+\bibliography{refs}
+
+\begin{biogs}
+[To be completed by the authors.]
+\end{biogs}
+
+\end{document}

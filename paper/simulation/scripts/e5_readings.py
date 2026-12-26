@@ -14,7 +14,7 @@
 문서: E4 사례, 저장소의 예 두 개, 무작위 문서 300개(tests/docgen.py, 대안이 자기 분해를 가진다).
 결과: results/e5_readings.json
 
-쓰는 법: python paper/simpat/scripts/e5_readings.py
+쓰는 법: python paper/simulation/scripts/e5_readings.py
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ from docgen import rand_document  # noqa: E402
 from ses_core import LoadError, load_ses_dict  # noqa: E402
 from ses_core import folded as F  # noqa: E402
 
-OUT = os.path.join(ROOT, "paper", "simpat", "results")
+OUT = os.path.join(ROOT, "paper", "simulation", "results")
 SEEDS = 300
 KINDS = ("CF", "A", "O")
 
@@ -105,7 +105,7 @@ def row(name: str, d: dict) -> dict:
 
 def main() -> int:
     named = {
-        "E4 processing_oo": os.path.join(ROOT, "paper", "simpat", "cases", "processing_oo.ses.yaml"),
+        "E4 processing_oo": os.path.join(ROOT, "paper", "simulation", "cases", "processing_oo.ses.yaml"),
         "processing_system": os.path.join(ROOT, "docs", "ses-platform", "examples", "processing_system.ses.yaml"),
         "sensor_node": os.path.join(ROOT, "docs", "ses-platform", "examples", "sensor_node.ses.yaml"),
     }

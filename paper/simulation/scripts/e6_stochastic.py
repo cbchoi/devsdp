@@ -6,7 +6,7 @@
 2. 센서장(packs/wsn). 사건이 센서장에 고르게 떨어진다. 정답은 감지 거리 안에 센서가 있는 격자점의 비율이다.
 변이는 결정 집합으로 고르고 열거 없이 조립한다. 시뮬레이터는 도구의 참조 병렬 DEVS 시뮬레이터(ses_core.devs)다.
 
-쓰는 법: python paper/simpat/scripts/e6_stochastic.py [tandem|wsn|ties]    (4 코어에서 직렬 공정 1시간 반, 센서장 3분, 갈래 5분)
+쓰는 법: python paper/simulation/scripts/e6_stochastic.py [tandem|wsn|ties]    (4 코어에서 직렬 공정 1시간 반, 센서장 3분, 갈래 5분)
 결과: results/e6_stochastic.json. 세 부분을 따로 써 넣는다. 하나만 다시 돌릴 수 있다. ties 는 아래의 경우를 갈라 센다.
 
 직렬 공정의 재귀식과 시뮬레이터가 어긋날 수 있는 경우가 하나 있다. 일감 둘이 같은 눈금에 한 단을 나가면 다음 단의
@@ -33,8 +33,8 @@ from ses_core import devs, direct, folded, load_ses  # noqa: E402
 from ses_core import executor as X  # noqa: E402
 from ses_core.decisions import DecisionSet  # noqa: E402
 
-OUT = os.path.join(ROOT, "paper", "simpat", "results")
-engines.DOC = load_ses(os.path.join(ROOT, "paper", "simpat", "cases", "tandem_oo.ses.yaml"))   # 가림을 쓰는 사례로 바꿔 끼운다
+OUT = os.path.join(ROOT, "paper", "simulation", "results")
+engines.DOC = load_ses(os.path.join(ROOT, "paper", "simulation", "cases", "tandem_oo.ses.yaml"))   # 가림을 쓰는 사례로 바꿔 끼운다
 REPS, JOBS, WARM, LOAD = 20, 20_000, 5_000, 1.2
 T19 = 2.093024                               # t 분포의 97.5% 분위수, 자유도 19
 SENSORS, REACH, FIELD, EVENTS = (50, 100, 200, 500, 1000), (20, 40, 80), (100, 500, 1000), 200

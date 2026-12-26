@@ -1,7 +1,7 @@
 """결과 파일에서 논문의 수를 LaTeX 매크로로 만든다(numbers.tex). 논문의 수는 모두 이 매크로로 쓴다.
 
-쓰는 법: python paper/simpat/scripts/make_numbers.py          numbers.tex 를 다시 쓴다
-        python paper/simpat/scripts/make_numbers.py --check  지금의 numbers.tex 가 결과 파일과 같은지만 본다
+쓰는 법: python paper/simulation/scripts/make_numbers.py          numbers.tex 를 다시 쓴다
+        python paper/simulation/scripts/make_numbers.py --check  지금의 numbers.tex 가 결과 파일과 같은지만 본다
 tests/test_paper_numbers.py 가 --check 와 같은 일을 한다.
 """
 

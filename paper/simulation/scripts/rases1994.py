@@ -10,7 +10,7 @@
 EVAR 의 값(value) 열은 그림 6에 나오지 않으므로 뺐다. 선택 규칙과 선택 제약(SSEL, GSEL)은 그 논문의 알고리즘도 쓰지
 않는다("with some additional work"라고만 적었다). select()는 논문이 정하지 않으므로 모든 고르기를 만든다.
 
-    python3 paper/simpat/scripts/rases1994.py
+    python3 paper/simulation/scripts/rases1994.py
 """
 from itertools import product
 

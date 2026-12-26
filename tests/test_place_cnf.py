@@ -1,4 +1,4 @@
-"""자리 부호화(paper/simpat/scripts/place_cnf.py)로 센 변이 수가 족 수준 계산과 같은지 표본에서 본다.
+"""자리 부호화(paper/simulation/scripts/place_cnf.py)로 센 변이 수가 족 수준 계산과 같은지 표본에서 본다.
 
 논문의 E1은 작은 문서 전부를 Ganak 으로도 센다(e1_counter.py). 여기서는 외부 계수기 없이 돌도록 place_cnf.counted 로
 표본만 본다. 부호화는 ses_core 를 부르지 않으므로, 어긋나면 둘 가운데 하나가 정의와 다르다.
@@ -10,7 +10,7 @@ import sys
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "..", "paper", "simpat", "scripts")]
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "paper", "simulation", "scripts")]
 
 import bounded_docs  # noqa: E402
 import place_cnf  # noqa: E402
