@@ -370,6 +370,11 @@ def conditions(e) -> list:
     return [e]
 
 
+def size(c: m.Constraint) -> int:
+    """제약에 든 조건과 selected 의 수. 그것을 한 번 셈하는 데 드는 양이다."""
+    return sum(len(conditions(x)) + len(selected_atoms(x)) for x in (c.when, c.require, c.forbid))
+
+
 def variables_of(e) -> list:
     if isinstance(e, m.Var):
         return [e.name]
@@ -396,10 +401,14 @@ def expressions(doc: m.SesDocument) -> list:
     return out
 
 
+def count_variables(doc: m.SesDocument) -> list:
+    """개수를 주는 변수들."""
+    return sorted({ma.cardinality.var for e in doc.entities.values() for ma in e.multi_aspects.values() if isinstance(ma.cardinality, m.VarCard)})
+
+
 def asked_variables(doc: m.SesDocument) -> set:
     """제약과 규칙이 묻거나 개수를 주는 변수들. 변이가 있는지는 다른 변수의 값에 달려 있지 않다."""
-    return ({v for e in expressions(doc) for v in variables_of(e)}
-            | {ma.cardinality.var for e in doc.entities.values() for ma in e.multi_aspects.values() if isinstance(ma.cardinality, m.VarCard)})
+    return {v for e in expressions(doc) for v in variables_of(e)}.union(count_variables(doc))
 
 
 def validate(doc: m.SesDocument, functions=None) -> None:
@@ -927,8 +936,9 @@ class Evaluator:
         self.rest = Restriction(doc, decisions) if decisions is not None else None   # 결정을 따르는 변이만 센다
         self.one = ONE_LIVE if live else ONE
         self.live = live
-        self.late = [c for c in doc.constraints if any(selected_atoms(x) for x in (c.when, c.require, c.forbid))]
-        self.early = [c for c in doc.constraints if c not in self.late]
+        self.late, self.early = [], []            # 선택을 묻는 제약과 변수만 보는 제약
+        for c in doc.constraints:
+            (self.late if any(selected_atoms(x) for x in (c.when, c.require, c.forbid)) else self.early).append(c)
         atoms = [a for c in self.late for x in (c.when, c.require, c.forbid) for a in selected_atoms(x)]
         self.by_def: dict = {}                    # (종류, 정의, 묶음, 선택지)에서 그것을 묻는 selected 들로
         self.by_path: dict = {}                   # 구성요소 경로에서 그 자리를 묻는 selected 들로
@@ -951,7 +961,7 @@ class Evaluator:
             for c in self.early:
                 if all(variables_of(x) in ([], [name]) for x in (c.when, c.require, c.forbid) if x is not None):
                     if work is not None:
-                        self.work -= len(values)
+                        self.work -= len(values) * size(c)
                     values = [v for v in values if self.sem.satisfied(c, {name: v}, set())]
             self.space[name] = values
         if work is not None and self.assignment_count() > 1:
@@ -1132,12 +1142,12 @@ class Evaluator:
 
     def witness(self) -> list:
         """제약을 만족하는 변이가 있는 첫 변수 값의 조합 하나를 담은 목록. 그런 조합이 없으면 빈 목록이다. work 를 준 셈에서 쓴다."""
-        root = self.sem.root
+        root, early, late = self.sem.root, sum(map(size, self.early)), sum(map(size, self.late))
         for sigma in self.assignments():
-            self.spend(1 + len(self.early))
+            self.spend(1 + early)
             if all(self.sem.satisfied(c, sigma, set()) for c in self.early):
                 for seen in self.comp(root, (root,), sigma, {}):
-                    self.spend(len(self.late))
+                    self.spend(late)
                     if all(self._satisfied(c, sigma, seen) for c in self.late):
                         return [sigma]
         return []
